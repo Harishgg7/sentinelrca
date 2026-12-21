@@ -1,0 +1,69 @@
+id: generic_fallback
+class_number: null
+name: Unclassified / Generic Fallback Investigation
+version: "1.0.0"
+is_fallback: true
+description: >
+  Broad cross-layer investigation playbook invoked when no specialized failure-class
+  playbook achieves sufficient semantic match. Caps confidence conservatively and
+  prioritizes timeline correlation and honest uncertainty reporting.
+domain_keywords:
+  - anomaly
+  - failure
+  - degraded
+  - incident
+  - alert
+signal_indicators:
+  - Unrecognized symptom pattern across data platform components
+  - Insufficient domain signals to confidently map to a known class
+default_severity_hint: SEV2
+confidence_cap: 0.72
+recommended_tool_sequence:
+  - list_alerts
+  - get_lineage_graph
+  - get_run_metadata
+  - query_logs
+  - get_metrics
+  - get_change_history
+  - git_log_readonly
+  - read_config
+  - search_past_incidents
+hypothesis_templates:
+  - id: H_GEN_CHANGE
+    statement: "A recent code, configuration, or infrastructure change in {first_component} coincides with the onset of the anomaly."
+    primary_sources: [change, git_log, git_diff, config]
+    confirm_signals: [change preceded first error, diff touches failing component]
+    refute_signals: [no changes within lookback window]
+  - id: H_GEN_UPSTREAM
+    statement: "An upstream dependency degraded or stopped producing expected outputs prior to the alert on {alerted_component}."
+    primary_sources: [lineage, run_metadata, log, metric]
+    confirm_signals: [upstream timestamp precedes downstream alert]
+    refute_signals: [all upstream runs healthy and within baseline]
+  - id: H_GEN_RESOURCE
+    statement: "Transient or sustained capacity/service degradation impacted {first_component}."
+    primary_sources: [metric, log, run_metadata]
+    confirm_signals: [metric deviation from baseline, retries or timeouts]
+    refute_signals: [metrics flat near baseline]
+correlation_checks:
+  - id: C_GEN_TIMELINE
+    description: "Compare change and upstream error timestamps against downstream alert timestamp."
+    sources: [change, log, alert]
+  - id: C_GEN_BLAST
+    description: "Trace upstream/downstream lineage to separate symptom from earliest affected component."
+    sources: [lineage, run_metadata]
+evidence_requirements:
+  min_evidence_items: 4
+  min_distinct_sources: 3
+  critical_sources: [log, change]
+remediation_patterns:
+  - fix_type: escalate
+    title: "Escalate with structured evidence package and collect missing telemetry"
+    description: "Because the failure class did not match a specialized playbook, avoid speculative edits and escalate to the owning team with collected evidence."
+    risks:
+      - "Delayed mitigation if the owning team is slow to acknowledge"
+      - "Applying an unverified fix could widen blast radius"
+    validation_steps:
+      - "Gather missing logs/config/metrics listed in honest_uncertainty"
+      - "Re-run SentinelRCA after attaching additional telemetry"
+    rollback_steps:
+      - "No automated changes were applied; no rollback required"

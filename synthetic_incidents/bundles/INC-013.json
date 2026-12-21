@@ -1,0 +1,40 @@
+{
+  "bundle_id": "INC-013",
+  "metadata": {
+    "title": "Unexplained reporting drop \u2014 upstream logs and change history unavailable",
+    "environment": "production",
+    "platform": "unknown-legacy-pipeline",
+    "triggered_at": "2026-12-20T23:40:00Z",
+    "tags": [
+      "missing-telemetry"
+    ],
+    "telemetry_completeness": "truncated"
+  },
+  "alerts": [
+    {
+      "alert_id": "ALT-1301",
+      "timestamp": "2026-12-20T23:40:00Z",
+      "component": "legacy_kpi_board",
+      "severity": "warning",
+      "title": "Row volume lower than expected",
+      "message": "Downstream table row count dropped 28% with no accompanying error message."
+    }
+  ],
+  "lineage_edges": [
+    {
+      "source": "opaque_vendor_drop",
+      "target": "legacy_kpi_board",
+      "relation": "feeds"
+    }
+  ],
+  "slas": [
+    {
+      "sla_id": "SLA-13",
+      "component": "legacy_kpi_board",
+      "business_service": "Legacy KPI",
+      "criticality": "medium",
+      "freshness_target_minutes": 120,
+      "breach_minutes": 0
+    }
+  ]
+}

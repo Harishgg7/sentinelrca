@@ -1,0 +1,78 @@
+id: schema_contract_change
+class_number: 2
+name: Schema or Data-Contract Changes
+version: "1.0.0"
+is_fallback: false
+description: >
+  Breaking upstream schema evolution, renamed or dropped columns, incompatible
+  type narrowing, missing required fields, or violated producer-consumer data contracts.
+domain_keywords:
+  - schema
+  - contract
+  - column
+  - renamed
+  - dropped
+  - missing field
+  - type mismatch
+  - incompatible
+  - serialization
+  - avro
+  - parquet
+  - json schema
+  - protobuf
+  - drift
+  - migration
+  - ddl
+  - alter table
+  - field not found
+signal_indicators:
+  - Schema diff shows removed, renamed, or type-changed columns between baseline and current
+  - Downstream loaders or transformations fail referencing a missing column or incompatible type
+  - Recent schema migration commit precedes downstream breakage
+default_severity_hint: SEV1
+confidence_cap: 0.97
+recommended_tool_sequence:
+  - list_alerts
+  - get_lineage_graph
+  - sample_source_data
+  - query_logs
+  - get_change_history
+  - git_log_readonly
+  - git_diff_readonly
+  - read_repo_file
+  - get_run_metadata
+  - search_past_incidents
+hypothesis_templates:
+  - id: H_SCHEMA_BREAK
+    statement: "Upstream producer {first_component} introduced a breaking schema or contract change that downstream consumers cannot parse."
+    primary_sources: [source_data, change, git_diff, log]
+    confirm_signals: [schema_before differs from schema_current, migration commit found]
+    refute_signals: [schema unchanged across samples]
+  - id: H_SCHEMA_CONSUMER
+    statement: "A downstream transformation query references an obsolete column name or outdated type expectation."
+    primary_sources: [repo_file, git_diff, log]
+    confirm_signals: [SQL/code references removed field]
+    refute_signals: [consumer already supports both schema versions]
+correlation_checks:
+  - id: C_SCHEMA_DIFF
+    description: "Match removed/renamed/retyped columns in source_data against failing log/code references."
+    sources: [source_data, log, repo_file]
+  - id: C_SCHEMA_MIGRATION
+    description: "Verify whether schema migration timestamp immediately precedes downstream ingestion failure."
+    sources: [change, git_log, run_metadata]
+evidence_requirements:
+  min_evidence_items: 4
+  min_distinct_sources: 3
+  critical_sources: [source_data, log, change]
+remediation_patterns:
+  - fix_type: code_change
+    title: "Restore backward-compatible schema contract or update consumer mapping"
+    description: "Either restore the dropped/renamed field as a backward-compatible alias in the producer contract or update the downstream consumer with safe migration handling."
+    risks:
+      - "Downstream dashboards may show partial metrics until backfill completes"
+      - "Dual-column compatibility briefly increases storage overhead"
+    validation_steps:
+      - "Run schema-contract compatibility checks against producer and all downstream consumers"
+      - "Validate staging load completes with zero rejected records and expected row counts"
+    rollback_steps:
+      - "Revert the consumer mapping or contract patch and pin producer schema registry version"

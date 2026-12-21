@@ -1,0 +1,85 @@
+{
+  "bundle_id": "INC-009",
+  "metadata": {
+    "title": "Checkout events dead-lettering \u2014 unhandled KeyError after Python release",
+    "environment": "production",
+    "platform": "python-stream-processor",
+    "triggered_at": "2026-12-20T19:22:00Z",
+    "repository": "acme/event-enricher",
+    "tags": [
+      "python",
+      "exception",
+      "regression"
+    ]
+  },
+  "alerts": [
+    {
+      "alert_id": "ALT-901",
+      "timestamp": "2026-12-20T19:22:00Z",
+      "component": "checkout_funnel_metrics",
+      "severity": "critical",
+      "title": "Dead-letter queue spike",
+      "message": "Checkout funnel counts dropped 90% as events route to DLQ."
+    }
+  ],
+  "lineage_edges": [
+    {
+      "source": "checkout_enricher_app",
+      "target": "checkout_events_topic",
+      "relation": "feeds"
+    },
+    {
+      "source": "checkout_events_topic",
+      "target": "checkout_funnel_metrics",
+      "relation": "feeds"
+    }
+  ],
+  "logs": [
+    {
+      "log_id": "LOG-901",
+      "timestamp": "2026-12-20T19:15:00Z",
+      "component": "checkout_enricher_app",
+      "level": "ERROR",
+      "message": "Traceback (most recent call last): File 'enricher/transform.py', line 42 \u2014 KeyError: 'promo_code' (unhandled exception)."
+    }
+  ],
+  "changes": [
+    {
+      "change_id": "CHG-901",
+      "timestamp": "2026-12-20T19:10:00Z",
+      "component": "checkout_enricher_app",
+      "change_type": "code_deploy",
+      "actor": "release-ci",
+      "summary": "Deployed v2.14.0 changing safe dict .get('promo_code') to direct indexing event['promo_code'].",
+      "repository": "acme/event-enricher",
+      "file_path": "enricher/transform.py",
+      "diff": "--- a/enricher/transform.py\n+++ b/enricher/transform.py\n@@ -41,2 +41,2 @@\n-    promo = event.get('promo_code', 'NONE')\n+    promo = event['promo_code']\n"
+    }
+  ],
+  "git_commits": [
+    {
+      "commit_sha": "f9e8d7c6b5",
+      "timestamp": "2026-12-20T19:10:00Z",
+      "author": "app-dev",
+      "message": "Refactor promo_code extraction in enricher/transform.py",
+      "repository": "acme/event-enricher",
+      "files_changed": [
+        "enricher/transform.py"
+      ],
+      "diff": "--- a/enricher/transform.py\n+++ b/enricher/transform.py\n@@ -41,2 +41,2 @@\n-    promo = event.get('promo_code', 'NONE')\n+    promo = event['promo_code']\n"
+    }
+  ],
+  "repo_files": {
+    "enricher/transform.py": "def enrich(event):\n    promo = event['promo_code']\n    return {**event, 'promo': promo}\n"
+  },
+  "slas": [
+    {
+      "sla_id": "SLA-9",
+      "component": "checkout_funnel_metrics",
+      "business_service": "Checkout Conversion BI",
+      "criticality": "critical",
+      "freshness_target_minutes": 10,
+      "breach_minutes": 12
+    }
+  ]
+}

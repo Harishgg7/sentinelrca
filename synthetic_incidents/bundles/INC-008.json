@@ -1,0 +1,123 @@
+{
+  "bundle_id": "INC-008",
+  "metadata": {
+    "title": "Churn model features corrupted \u2014 sudden null spike and duplicate keys in source feed",
+    "environment": "production",
+    "platform": "feature-store",
+    "triggered_at": "2026-12-20T18:10:00Z",
+    "repository": "acme/dq-checks",
+    "tags": [
+      "data-quality",
+      "nulls",
+      "duplicates"
+    ]
+  },
+  "alerts": [
+    {
+      "alert_id": "ALT-801",
+      "timestamp": "2026-12-20T18:10:00Z",
+      "component": "churn_scoring_dashboard",
+      "severity": "high",
+      "title": "Churn risk numbers unreliable",
+      "message": "Predicted churn score distribution shifted dramatically (>4 sigma)."
+    }
+  ],
+  "lineage_edges": [
+    {
+      "source": "partner_usage_feed",
+      "target": "usage_feature_table",
+      "relation": "feeds"
+    },
+    {
+      "source": "usage_feature_table",
+      "target": "churn_scoring_dashboard",
+      "relation": "feeds"
+    }
+  ],
+  "pipeline_runs": [
+    {
+      "run_id": "RUN-8001",
+      "pipeline": "partner_feed_ingest",
+      "component": "partner_usage_feed",
+      "status": "succeeded",
+      "started_at": "2026-12-20T17:50:00Z",
+      "rows_processed": 94000,
+      "expected_rows": 48000
+    }
+  ],
+  "logs": [
+    {
+      "log_id": "LOG-801",
+      "timestamp": "2026-12-20T17:55:00Z",
+      "component": "partner_usage_feed",
+      "level": "ERROR",
+      "message": "Data quality assertion failed: null rate spike (48%) in session_duration and duplicate key rate 0.31."
+    }
+  ],
+  "source_data_samples": [
+    {
+      "dataset": "raw.partner_usage_events",
+      "component": "partner_usage_feed",
+      "sampled_at": "2026-12-20T17:54:00Z",
+      "schema_before": {
+        "user_id": "STRING",
+        "session_duration": "FLOAT64"
+      },
+      "schema_current": {
+        "user_id": "STRING",
+        "session_duration": "FLOAT64"
+      },
+      "row_count_sampled": 1000,
+      "null_rates": {
+        "user_id": 0.01,
+        "session_duration": 0.48
+      },
+      "duplicate_key_rate": 0.31,
+      "anomalies": [
+        "Negative session_duration outliers (-120.0)",
+        "Duplicate user_id+event_ts records"
+      ],
+      "sample_rows": [
+        {
+          "user_id": "u-10",
+          "session_duration": null
+        },
+        {
+          "user_id": "u-10",
+          "session_duration": -120.0
+        }
+      ]
+    }
+  ],
+  "metrics": [
+    {
+      "metric_id": "MET-801",
+      "component": "partner_usage_feed",
+      "name": "session_duration_null_pct",
+      "unit": "%",
+      "baseline_mean": 1.2,
+      "baseline_std": 0.5,
+      "threshold_upper": 10.0,
+      "points": [
+        {
+          "timestamp": "2026-12-20T17:00:00Z",
+          "value": 1.1
+        },
+        {
+          "timestamp": "2026-12-20T17:55:00Z",
+          "value": 48.0
+        }
+      ]
+    }
+  ],
+  "slas": [
+    {
+      "sla_id": "SLA-8",
+      "component": "churn_scoring_dashboard",
+      "business_service": "Retention Analytics",
+      "criticality": "high",
+      "freshness_target_minutes": 120,
+      "breach_minutes": 0
+    }
+  ]
+}

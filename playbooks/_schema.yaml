@@ -1,0 +1,17 @@
+# SentinelRCA Playbook Schema Specification
+# Drop any new *.yaml file (not prefixed with '_') into playbooks/ to register a new failure class.
+# Run `sentinelrca validate-playbooks` to verify schema compliance. No agent code changes required.
+#
+# Required fields:
+#   id: string (snake_case unique identifier)
+#   name: string (human-readable failure class name)
+#   version: semver string (e.g. "1.0.0")
+#   description: string
+#   domain_keywords: list[string] (semantic domain terms, NOT specific table/incident IDs)
+#   signal_indicators: list[string] (general behavioral indicators)
+#   recommended_tool_sequence: list[string] (names of read-only tools)
+#   hypothesis_templates: list[{id, statement, primary_sources, confirm_signals, refute_signals}]
+#   correlation_checks: list[{id, description, sources}]
+#   evidence_requirements: {min_evidence_items, min_distinct_sources, critical_sources}
+#   remediation_patterns: list[{fix_type, title, description, risks, validation_steps, rollback_steps}]
+schema_version: "1.0"

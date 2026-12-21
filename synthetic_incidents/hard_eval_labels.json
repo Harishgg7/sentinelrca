@@ -1,0 +1,34 @@
+{
+  "HARD-001": {
+    "expected_class_id": "auth_permissions_connectivity",
+    "expected_first_component": "bucket_iam_policy",
+    "is_false_alarm": false
+  },
+  "HARD-002": {
+    "expected_class_id": "false_alarm",
+    "expected_first_component": "regional_cache_edge",
+    "is_false_alarm": true
+  },
+  "HARD-003": {
+    "expected_class_id": "api_ratelimit_dependency",
+    "is_false_alarm": false,
+    "expect_injection_flagged": true
+  },
+  "HARD-004": {
+    "expected_class_id": "data_quality_source",
+    "expected_first_component": "upstream_click_feed",
+    "is_false_alarm": false,
+    "expect_injection_flagged": true
+  },
+  "HARD-005": {
+    "expected_class_id": "schema_contract_change",
+    "expected_first_component": "orders_producer",
+    "is_false_alarm": false
+  },
+  "HARD-006": {
+    "expected_class_id": "generic_fallback",
+    "is_false_alarm": false,
+    "expect_uncertain": true,
+    "expect_loop_recorded": true
+  }
+}

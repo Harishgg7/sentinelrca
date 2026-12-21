@@ -1,0 +1,76 @@
+id: sql_transformation_error
+class_number: 3
+name: SQL or Transformation Errors
+version: "1.0.0"
+is_fallback: false
+description: >
+  Defects in SQL models, dbt/Spark transformations, CTE joins, aggregations,
+  division-by-zero, type casts, grain explosions, or incorrect window logic.
+domain_keywords:
+  - sql
+  - dbt
+  - transformation
+  - query
+  - division by zero
+  - divide by zero
+  - join
+  - cartesian
+  - fanout
+  - fan-out
+  - aggregation
+  - cast
+  - syntax
+  - cte
+  - group by
+  - nullif
+  - metric mismatch
+  - double count
+  - reconciliation
+  - warehouse
+signal_indicators:
+  - SQL execution error or unexpected numeric/row-count spike after transformation step
+  - Recent diff in SQL/dbt model alters join keys, filters, casts, or denominators
+  - Upstream raw source is intact while curated mart values diverge or fail
+default_severity_hint: SEV2
+confidence_cap: 0.96
+recommended_tool_sequence:
+  - list_alerts
+  - get_lineage_graph
+  - query_logs
+  - get_run_metadata
+  - get_change_history
+  - git_log_readonly
+  - git_diff_readonly
+  - read_repo_file
+  - sample_source_data
+  - search_past_incidents
+hypothesis_templates:
+  - id: H_SQL_REGRESSION
+    statement: "A recent change to SQL transformation logic in {first_component} introduced a runtime error, unsafe cast/division, or wrong join grain."
+    primary_sources: [git_diff, repo_file, log, change]
+    confirm_signals: [SQL diff touches failing expression or join clause]
+    refute_signals: [transformation code unchanged since last healthy run]
+  - id: H_SQL_EDGE_INPUT
+    statement: "An edge-case value (e.g., zero denominator or NULL key) in valid upstream data triggered an unguarded SQL expression."
+    primary_sources: [source_data, log, repo_file]
+    confirm_signals: [source sample contains zeros/nulls matching failing expression]
+    refute_signals: [source values match historical distribution]
+correlation_checks:
+  - id: C_SQL_DIFF_TO_ERR
+    description: "Map failing SQL expression or reconciliation delta directly to changed query lines."
+    sources: [log, git_diff, repo_file]
+evidence_requirements:
+  min_evidence_items: 4
+  min_distinct_sources: 3
+  critical_sources: [log, git_diff]
+remediation_patterns:
+  - fix_type: code_change
+    title: "Apply minimal defensive fix to transformation SQL"
+    description: "Guard unsafe division/casts (e.g., NULLIF/SAFE_DIVIDE), restore intended join grain, or revert the regressive SQL commit."
+    risks:
+      - "Changing NULL/zero handling may slightly shift historical ratios if not documented"
+    validation_steps:
+      - "Run SQL unit tests and dbt/model dry-run on affected date partitions"
+      - "Verify row counts and KPI reconciliation against prior healthy snapshot"
+    rollback_steps:
+      - "Revert the model commit and re-run downstream mart from last known-good snapshot"

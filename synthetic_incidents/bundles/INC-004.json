@@ -1,0 +1,102 @@
+{
+  "bundle_id": "INC-004",
+  "metadata": {
+    "title": "Multiple analytics jobs timing out \u2014 BigQuery slot reservation exhausted",
+    "environment": "production",
+    "platform": "gcp-bigquery",
+    "triggered_at": "2026-12-20T12:05:00Z",
+    "repository": "acme/cloud-infra",
+    "tags": [
+      "gcp",
+      "bigquery",
+      "slots",
+      "quota"
+    ]
+  },
+  "alerts": [
+    {
+      "alert_id": "ALT-401",
+      "timestamp": "2026-12-20T12:05:00Z",
+      "component": "customer_360_api",
+      "severity": "critical",
+      "title": "Customer 360 latency above 15s",
+      "message": "Read queries timing out behind BigQuery reservation queue."
+    }
+  ],
+  "lineage_edges": [
+    {
+      "source": "bq_etl_reservation",
+      "target": "customer_360_mart",
+      "relation": "feeds"
+    },
+    {
+      "source": "customer_360_mart",
+      "target": "customer_360_api",
+      "relation": "feeds"
+    }
+  ],
+  "metrics": [
+    {
+      "metric_id": "MET-401",
+      "component": "bq_etl_reservation",
+      "name": "bigquery_slot_utilization_pct",
+      "unit": "%",
+      "baseline_mean": 48.0,
+      "baseline_std": 8.0,
+      "threshold_upper": 90.0,
+      "points": [
+        {
+          "timestamp": "2026-12-20T11:30:00Z",
+          "value": 49
+        },
+        {
+          "timestamp": "2026-12-20T11:50:00Z",
+          "value": 99
+        },
+        {
+          "timestamp": "2026-12-20T12:05:00Z",
+          "value": 100
+        }
+      ]
+    }
+  ],
+  "logs": [
+    {
+      "log_id": "LOG-401",
+      "timestamp": "2026-12-20T11:52:00Z",
+      "component": "bq_etl_reservation",
+      "level": "ERROR",
+      "message": "BigQuery ResourceExhausted: slot quota exhausted in reservation prod-etl-us (max_slots=100)."
+    }
+  ],
+  "configs": [
+    {
+      "path": "terraform/bigquery_slots.tf",
+      "component": "bq_etl_reservation",
+      "content": "resource \"google_bigquery_reservation\" \"prod_etl\" {\n  slot_capacity = 100\n  location      = \"US\"\n}\n"
+    }
+  ],
+  "changes": [
+    {
+      "change_id": "CHG-401",
+      "timestamp": "2026-12-20T11:40:00Z",
+      "component": "bq_etl_reservation",
+      "change_type": "infra_change",
+      "actor": "terraform-ci",
+      "summary": "Lowered BigQuery prod-etl reservation slot_capacity from 500 to 100.",
+      "repository": "acme/cloud-infra",
+      "file_path": "terraform/bigquery_slots.tf",
+      "diff": "--- a/terraform/bigquery_slots.tf\n+++ b/terraform/bigquery_slots.tf\n@@ -2,1 +2,1 @@\n-  slot_capacity = 500\n+  slot_capacity = 100\n"
+    }
+  ],
+  "slas": [
+    {
+      "sla_id": "SLA-4",
+      "component": "customer_360_api",
+      "business_service": "Customer 360 API",
+      "criticality": "critical",
+      "freshness_target_minutes": 15,
+      "breach_minutes": 25
+    }
+  ]
+}

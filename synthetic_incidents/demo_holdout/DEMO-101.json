@@ -1,0 +1,87 @@
+{
+  "bundle_id": "DEMO-101",
+  "metadata": {
+    "title": "Toll settlement dashboard stale",
+    "triggered_at": "2026-12-18T07:20:00Z",
+    "environment": "demo"
+  },
+  "alerts": [
+    {
+      "alert_id": "alert-freshness",
+      "timestamp": "2026-12-18T07:20:00Z",
+      "component": "toll_receipts_daily",
+      "title": "Freshness deadline missed",
+      "message": "The toll receipt totals were not published on time."
+    }
+  ],
+  "lineage_edges": [
+    {
+      "source": "toll_settlement_loader",
+      "target": "toll_receipts_daily"
+    }
+  ],
+  "pipeline_runs": [
+    {
+      "run_id": "run-morning",
+      "pipeline": "toll_settlement_loader",
+      "component": "toll_settlement_loader",
+      "started_at": "2026-12-18T07:05:00Z",
+      "status": "failed"
+    }
+  ],
+  "logs": [
+    {
+      "log_id": "worker-log-1",
+      "timestamp": "2026-12-18T07:08:00Z",
+      "component": "toll_settlement_loader",
+      "level": "ERROR",
+      "message": "Airflow task worker OOM killed with 512Mi limit during the settlement batch."
+    }
+  ],
+  "metrics": [
+    {
+      "metric_id": "worker_memory",
+      "name": "worker_memory",
+      "component": "toll_settlement_loader",
+      "points": [
+        {
+          "timestamp": "2026-12-18T07:01:00Z",
+          "value": 34
+        },
+        {
+          "timestamp": "2026-12-18T07:08:00Z",
+          "value": 100
+        }
+      ],
+      "unit": "%",
+      "threshold_upper": 85
+    }
+  ],
+  "configs": [
+    {
+      "path": "workers/settlement.yaml",
+      "component": "toll_settlement_loader",
+      "content": "memory_limit: 512Mi"
+    }
+  ],
+  "changes": [
+    {
+      "change_id": "change-after",
+      "timestamp": "2026-12-18T07:15:00Z",
+      "component": "toll_settlement_loader",
+      "change_type": "config_change",
+      "summary": "Enabled verbose debug logging during incident triage.",
+      "file_path": "ops/logging.yaml",
+      "diff": "--- a/ops/logging.yaml\n+++ b/ops/logging.yaml\n@@ -1 +1 @@\n-log_level: INFO\n+log_level: DEBUG\n"
+    },
+    {
+      "change_id": "change-before",
+      "timestamp": "2026-12-18T06:55:00Z",
+      "component": "toll_settlement_loader",
+      "change_type": "config_change",
+      "summary": "Reduced Airflow settlement worker memory limit from 1536Mi to 512Mi.",
+      "file_path": "workers/settlement.yaml",
+      "diff": "--- a/workers/settlement.yaml\n+++ b/workers/settlement.yaml\n@@ -1 +1 @@\n-memory_limit: 1536Mi\n+memory_limit: 512Mi\n"
+    }
+  ]
+}

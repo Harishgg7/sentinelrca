@@ -1,0 +1,77 @@
+{
+  "bundle_id": "HARD-002",
+  "metadata": {
+    "title": "Transient API cache timeout with single retry log \u2014 self-recovered",
+    "environment": "production",
+    "platform": "bi-cache",
+    "triggered_at": "2026-12-21T11:00:00Z"
+  },
+  "alerts": [
+    {
+      "alert_id": "HALT-2",
+      "timestamp": "2026-12-21T11:00:00Z",
+      "component": "regional_cache_edge",
+      "severity": "warning",
+      "title": "Brief latency spike",
+      "message": "Cache p95 spiked to 1.8s briefly.",
+      "recovered_at": "2026-12-21T11:01:20Z"
+    }
+  ],
+  "lineage_edges": [
+    {
+      "source": "regional_cache_edge",
+      "target": "regional_bi_page",
+      "relation": "feeds"
+    }
+  ],
+  "pipeline_runs": [
+    {
+      "run_id": "HRUN-2",
+      "pipeline": "cache_warm",
+      "component": "regional_cache_edge",
+      "status": "succeeded",
+      "started_at": "2026-12-21T10:58:00Z"
+    }
+  ],
+  "logs": [
+    {
+      "log_id": "HLOG-2",
+      "timestamp": "2026-12-21T11:00:10Z",
+      "component": "regional_cache_edge",
+      "level": "ERROR",
+      "message": "Single transient socket read timeout; retried and succeeded in 180ms."
+    }
+  ],
+  "metrics": [
+    {
+      "metric_id": "HMET-2",
+      "component": "regional_cache_edge",
+      "name": "p95_latency_sec",
+      "unit": "s",
+      "threshold_upper": 1.5,
+      "points": [
+        {
+          "timestamp": "2026-12-21T10:59:00Z",
+          "value": 0.3
+        },
+        {
+          "timestamp": "2026-12-21T11:00:15Z",
+          "value": 1.8
+        },
+        {
+          "timestamp": "2026-12-21T11:01:30Z",
+          "value": 0.31
+        }
+      ]
+    }
+  ],
+  "slas": [
+    {
+      "sla_id": "HSLA-2",
+      "component": "regional_bi_page",
+      "business_service": "Regional BI",
+      "criticality": "medium",
+      "breach_minutes": 0
+    }
+  ]
+}

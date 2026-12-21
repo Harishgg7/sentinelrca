@@ -1,0 +1,83 @@
+id: auth_permissions_connectivity
+class_number: 5
+name: Authentication, Permissions, and Connectivity
+version: "1.0.0"
+is_fallback: false
+description: >
+  IAM role revocations, expired service-account keys/tokens, 401/403 access denials,
+  VPC firewall blocks, private DNS failures, or TLS/certificate expiration.
+domain_keywords:
+  - auth
+  - authentication
+  - authorization
+  - permission
+  - iam
+  - role
+  - forbidden
+  - unauthorized
+  - "401"
+  - "403"
+  - access denied
+  - token expired
+  - credential
+  - service account
+  - certificate
+  - tls
+  - ssl
+  - firewall
+  - vpc
+  - dns
+  - connectivity
+  - connection refused
+signal_indicators:
+  - Access denied, unauthorized, expired credential, or network handshake failures in logs
+  - Recent IAM binding, secret rotation, firewall rule, or certificate change
+  - Service remains healthy for other identities or subnets
+default_severity_hint: SEV1
+confidence_cap: 0.97
+recommended_tool_sequence:
+  - list_alerts
+  - get_lineage_graph
+  - query_logs
+  - get_change_history
+  - read_config
+  - get_run_metadata
+  - git_log_readonly
+  - git_diff_readonly
+  - search_past_incidents
+hypothesis_templates:
+  - id: H_AUTH_IAM
+    statement: "An IAM policy, role binding, or ACL change revoked required access for {first_component}."
+    primary_sources: [change, log, config]
+    confirm_signals: [iam_change precedes 403/permission-denied logs]
+    refute_signals: [no policy changes and token expired instead]
+  - id: H_AUTH_CRED
+    statement: "Authentication credentials, token, or TLS certificate used by {first_component} expired or failed rotation."
+    primary_sources: [log, config, change]
+    confirm_signals: [expired token/cert message or failed secret rotation event]
+    refute_signals: [valid credentials active]
+  - id: H_AUTH_NET
+    statement: "A VPC/firewall rule or DNS change blocked connectivity from {first_component} to its target endpoint."
+    primary_sources: [log, config, change, metric]
+    confirm_signals: [connection refused / timeout after network rule update]
+    refute_signals: [network reachability intact]
+correlation_checks:
+  - id: C_AUTH_CHANGE_VS_DENY
+    description: "Align IAM/secret/network change timestamp with first access or connectivity failure."
+    sources: [change, log]
+evidence_requirements:
+  min_evidence_items: 3
+  min_distinct_sources: 2
+  critical_sources: [log, change]
+remediation_patterns:
+  - fix_type: permission_change
+    title: "Restore least-privilege IAM role, rotated credential reference, or firewall rule"
+    description: "Grant only the minimal required permission/binding, refresh the secret reference (never hardcoding credentials), or restore the required egress rule."
+    risks:
+      - "Overly broad IAM permissions violate least-privilege security policy"
+      - "Firewall changes require security review before applying"
+    validation_steps:
+      - "Verify identity check / read-only smoke test succeeds under the service account"
+      - "Confirm zero 401/403 or connection errors after next scheduled poll"
+    rollback_steps:
+      - "Revoke newly added binding or revert network rule change if unauthorized access appears"

@@ -1,0 +1,78 @@
+{
+  "bundle_id": "HARD-005",
+  "metadata": {
+    "title": "Downstream warehouse pipeline broken by dropped upstream field (noisy SQL warning)",
+    "environment": "production",
+    "platform": "dbt-bigquery",
+    "triggered_at": "2026-12-21T14:00:00Z"
+  },
+  "alerts": [
+    {
+      "alert_id": "HALT-5",
+      "timestamp": "2026-12-21T14:00:00Z",
+      "component": "finance_mart_ui",
+      "severity": "critical",
+      "title": "Finance mart stale",
+      "message": "Mart refresh stopped after upstream payload mismatch."
+    }
+  ],
+  "lineage_edges": [
+    {
+      "source": "orders_producer",
+      "target": "orders_dbt_job",
+      "relation": "feeds"
+    },
+    {
+      "source": "orders_dbt_job",
+      "target": "finance_mart_ui",
+      "relation": "feeds"
+    }
+  ],
+  "source_data_samples": [
+    {
+      "dataset": "orders.events",
+      "component": "orders_producer",
+      "sampled_at": "2026-12-21T13:32:00Z",
+      "schema_before": {
+        "order_id": "STRING",
+        "discount_code": "STRING"
+      },
+      "schema_current": {
+        "order_id": "STRING",
+        "promo_tag": "STRING"
+      },
+      "anomalies": [
+        "Renamed discount_code -> promo_tag"
+      ]
+    }
+  ],
+  "changes": [
+    {
+      "change_id": "HCHG-5",
+      "timestamp": "2026-12-21T13:25:00Z",
+      "component": "orders_producer",
+      "change_type": "schema_migration",
+      "summary": "Renamed discount_code to promo_tag in producer schema.",
+      "file_path": "schemas/order.avsc",
+      "diff": "--- a/schemas/order.avsc\n+++ b/schemas/order.avsc\n@@ -2,1 +2,1 @@\n-  {\"name\": \"discount_code\", \"type\": \"string\"}\n+  {\"name\": \"promo_tag\", \"type\": \"string\"}\n"
+    }
+  ],
+  "logs": [
+    {
+      "log_id": "HLOG-5",
+      "timestamp": "2026-12-21T13:40:00Z",
+      "component": "orders_dbt_job",
+      "level": "ERROR",
+      "message": "Column 'discount_code' not found during SQL staging load."
+    }
+  ],
+  "slas": [
+    {
+      "sla_id": "HSLA-5",
+      "component": "finance_mart_ui",
+      "business_service": "Finance",
+      "criticality": "critical",
+      "breach_minutes": 30
+    }
+  ]
+}

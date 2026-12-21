@@ -1,0 +1,77 @@
+{
+  "bundle_id": "HARD-001",
+  "metadata": {
+    "title": "Partner feed export stopped \u2014 competing red-herring downstream deploy",
+    "environment": "production",
+    "platform": "gcp-gcs",
+    "triggered_at": "2026-12-21T10:30:00Z",
+    "repository": "acme/partner-feeds"
+  },
+  "alerts": [
+    {
+      "alert_id": "HALT-1",
+      "timestamp": "2026-12-21T10:30:00Z",
+      "component": "partner_portal_ui",
+      "severity": "critical",
+      "title": "Partner export empty",
+      "message": "Zero partner CSV files delivered in the last 45 minutes."
+    }
+  ],
+  "lineage_edges": [
+    {
+      "source": "bucket_iam_policy",
+      "target": "partner_exporter",
+      "relation": "feeds"
+    },
+    {
+      "source": "partner_exporter",
+      "target": "partner_portal_ui",
+      "relation": "feeds"
+    }
+  ],
+  "logs": [
+    {
+      "log_id": "HLOG-1",
+      "timestamp": "2026-12-21T10:12:00Z",
+      "component": "bucket_iam_policy",
+      "level": "ERROR",
+      "message": "HTTP 403 Forbidden: access denied on gs://partner-outbox (missing objectCreator)."
+    },
+    {
+      "log_id": "HLOG-1b",
+      "timestamp": "2026-12-21T10:25:00Z",
+      "component": "partner_portal_ui",
+      "level": "WARN",
+      "message": "Latest file timestamp is older than threshold."
+    }
+  ],
+  "changes": [
+    {
+      "change_id": "HCHG-REDHERRING",
+      "timestamp": "2026-12-21T10:28:00Z",
+      "component": "partner_portal_ui",
+      "change_type": "code_deploy",
+      "actor": "ui-dev",
+      "summary": "Updated footer copyright year text on partner portal UI."
+    },
+    {
+      "change_id": "HCHG-REAL",
+      "timestamp": "2026-12-21T10:05:00Z",
+      "component": "bucket_iam_policy",
+      "change_type": "iam_change",
+      "actor": "secops-sync",
+      "summary": "Revoked roles/storage.objectCreator from partner exporter identity.",
+      "file_path": "iam/partner_outbox.yaml",
+      "diff": "--- a/iam/partner_outbox.yaml\n+++ b/iam/partner_outbox.yaml\n@@ -1,2 +1,1 @@\n-  - roles/storage.objectCreator\n   - roles/storage.objectViewer\n"
+    }
+  ],
+  "slas": [
+    {
+      "sla_id": "HSLA-1",
+      "component": "partner_portal_ui",
+      "business_service": "Partner Delivery",
+      "criticality": "critical",
+      "breach_minutes": 25
+    }
+  ]
+}

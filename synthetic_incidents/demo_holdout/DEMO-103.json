@@ -1,0 +1,62 @@
+{
+  "bundle_id": "DEMO-103",
+  "metadata": {
+    "title": "Parcel exception counter briefly increased",
+    "triggered_at": "2026-12-18T07:20:00Z",
+    "environment": "demo"
+  },
+  "alerts": [
+    {
+      "alert_id": "alert-freshness",
+      "timestamp": "2026-12-18T07:20:00Z",
+      "component": "parcel_scan_rollup",
+      "title": "Counter warning cleared",
+      "message": "The counter returned below its monitor threshold.",
+      "recovered_at": "2026-12-18T07:19:00Z"
+    }
+  ],
+  "pipeline_runs": [
+    {
+      "run_id": "run-morning",
+      "pipeline": "parcel_scan_rollup",
+      "component": "parcel_scan_rollup",
+      "started_at": "2026-12-18T07:05:00Z",
+      "status": "succeeded"
+    }
+  ],
+  "metrics": [
+    {
+      "metric_id": "exception_count",
+      "name": "exception_count",
+      "component": "parcel_scan_rollup",
+      "points": [
+        {
+          "timestamp": "2026-12-18T07:12:00Z",
+          "value": 19
+        },
+        {
+          "timestamp": "2026-12-18T07:19:00Z",
+          "value": 3
+        }
+      ],
+      "threshold_upper": 10
+    }
+  ],
+  "source_data_samples": [
+    {
+      "dataset": "parcel_scan_rollup",
+      "component": "parcel_scan_rollup",
+      "sampled_at": "2026-12-18T07:19:00Z",
+      "duplicate_key_rate": 0.31
+    }
+  ],
+  "logs": [
+    {
+      "log_id": "worker-log-1",
+      "timestamp": "2026-12-18T07:08:00Z",
+      "component": "parcel_scan_rollup",
+      "level": "ERROR",
+      "message": "Found repeated parcel scan IDs. Duplicate key rate is 31 percent."
+    }
+  ]
+}

@@ -1,0 +1,1010 @@
+{
+  "$defs": {
+    "AlertRecord": {
+      "properties": {
+        "alert_id": {
+          "title": "Alert Id",
+          "type": "string"
+        },
+        "timestamp": {
+          "title": "Timestamp",
+          "type": "string"
+        },
+        "component": {
+          "title": "Component",
+          "type": "string"
+        },
+        "severity": {
+          "default": "warning",
+          "title": "Severity",
+          "type": "string"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "message": {
+          "title": "Message",
+          "type": "string"
+        },
+        "metric_name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Metric Name"
+        },
+        "metric_value": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Metric Value"
+        },
+        "threshold": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Threshold"
+        },
+        "recovered_at": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Recovered At"
+        },
+        "tags": {
+          "additionalProperties": true,
+          "title": "Tags",
+          "type": "object"
+        }
+      },
+      "required": [
+        "alert_id",
+        "timestamp",
+        "component",
+        "title",
+        "message"
+      ],
+      "title": "AlertRecord",
+      "type": "object"
+    },
+    "ChangeRecord": {
+      "properties": {
+        "change_id": {
+          "title": "Change Id",
+          "type": "string"
+        },
+        "timestamp": {
+          "title": "Timestamp",
+          "type": "string"
+        },
+        "component": {
+          "title": "Component",
+          "type": "string"
+        },
+        "change_type": {
+          "title": "Change Type",
+          "type": "string"
+        },
+        "actor": {
+          "default": "ci-bot",
+          "title": "Actor",
+          "type": "string"
+        },
+        "summary": {
+          "title": "Summary",
+          "type": "string"
+        },
+        "ref": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Ref"
+        },
+        "diff": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Diff"
+        },
+        "repository": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Repository"
+        },
+        "file_path": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "File Path"
+        },
+        "metadata": {
+          "additionalProperties": true,
+          "title": "Metadata",
+          "type": "object"
+        }
+      },
+      "required": [
+        "change_id",
+        "timestamp",
+        "component",
+        "change_type",
+        "summary"
+      ],
+      "title": "ChangeRecord",
+      "type": "object"
+    },
+    "ConfigSnapshot": {
+      "properties": {
+        "path": {
+          "title": "Path",
+          "type": "string"
+        },
+        "component": {
+          "title": "Component",
+          "type": "string"
+        },
+        "content": {
+          "title": "Content",
+          "type": "string"
+        },
+        "format": {
+          "default": "yaml",
+          "title": "Format",
+          "type": "string"
+        },
+        "updated_at": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Updated At"
+        }
+      },
+      "required": [
+        "path",
+        "component",
+        "content"
+      ],
+      "title": "ConfigSnapshot",
+      "type": "object"
+    },
+    "GitCommitRecord": {
+      "properties": {
+        "commit_sha": {
+          "title": "Commit Sha",
+          "type": "string"
+        },
+        "timestamp": {
+          "title": "Timestamp",
+          "type": "string"
+        },
+        "author": {
+          "title": "Author",
+          "type": "string"
+        },
+        "message": {
+          "title": "Message",
+          "type": "string"
+        },
+        "repository": {
+          "default": "data-platform-repo",
+          "title": "Repository",
+          "type": "string"
+        },
+        "files_changed": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Files Changed",
+          "type": "array"
+        },
+        "diff": {
+          "default": "",
+          "title": "Diff",
+          "type": "string"
+        }
+      },
+      "required": [
+        "commit_sha",
+        "timestamp",
+        "author",
+        "message"
+      ],
+      "title": "GitCommitRecord",
+      "type": "object"
+    },
+    "IncidentMetadata": {
+      "properties": {
+        "bundle_version": {
+          "default": "1.0",
+          "title": "Bundle Version",
+          "type": "string"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "environment": {
+          "default": "production",
+          "title": "Environment",
+          "type": "string"
+        },
+        "platform": {
+          "default": "data-platform",
+          "title": "Platform",
+          "type": "string"
+        },
+        "triggered_at": {
+          "title": "Triggered At",
+          "type": "string"
+        },
+        "window_start": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Window Start"
+        },
+        "window_end": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Window End"
+        },
+        "repository": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Repository"
+        },
+        "tags": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Tags",
+          "type": "array"
+        },
+        "notes": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Notes"
+        },
+        "telemetry_completeness": {
+          "default": "complete",
+          "title": "Telemetry Completeness",
+          "type": "string"
+        }
+      },
+      "required": [
+        "title",
+        "triggered_at"
+      ],
+      "title": "IncidentMetadata",
+      "type": "object"
+    },
+    "LineageEdge": {
+      "properties": {
+        "source": {
+          "title": "Source",
+          "type": "string"
+        },
+        "target": {
+          "title": "Target",
+          "type": "string"
+        },
+        "relation": {
+          "default": "feeds",
+          "title": "Relation",
+          "type": "string"
+        }
+      },
+      "required": [
+        "source",
+        "target"
+      ],
+      "title": "LineageEdge",
+      "type": "object"
+    },
+    "LogRecord": {
+      "properties": {
+        "log_id": {
+          "title": "Log Id",
+          "type": "string"
+        },
+        "timestamp": {
+          "title": "Timestamp",
+          "type": "string"
+        },
+        "component": {
+          "title": "Component",
+          "type": "string"
+        },
+        "level": {
+          "default": "INFO",
+          "title": "Level",
+          "type": "string"
+        },
+        "message": {
+          "title": "Message",
+          "type": "string"
+        },
+        "source": {
+          "default": "application",
+          "title": "Source",
+          "type": "string"
+        },
+        "attributes": {
+          "additionalProperties": true,
+          "title": "Attributes",
+          "type": "object"
+        }
+      },
+      "required": [
+        "log_id",
+        "timestamp",
+        "component",
+        "message"
+      ],
+      "title": "LogRecord",
+      "type": "object"
+    },
+    "MetricPoint": {
+      "properties": {
+        "timestamp": {
+          "title": "Timestamp",
+          "type": "string"
+        },
+        "value": {
+          "title": "Value",
+          "type": "number"
+        }
+      },
+      "required": [
+        "timestamp",
+        "value"
+      ],
+      "title": "MetricPoint",
+      "type": "object"
+    },
+    "MetricSeries": {
+      "properties": {
+        "metric_id": {
+          "title": "Metric Id",
+          "type": "string"
+        },
+        "component": {
+          "title": "Component",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "unit": {
+          "default": "",
+          "title": "Unit",
+          "type": "string"
+        },
+        "baseline_mean": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Baseline Mean"
+        },
+        "baseline_std": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Baseline Std"
+        },
+        "threshold_upper": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Threshold Upper"
+        },
+        "threshold_lower": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Threshold Lower"
+        },
+        "points": {
+          "items": {
+            "$ref": "#/$defs/MetricPoint"
+          },
+          "title": "Points",
+          "type": "array"
+        }
+      },
+      "required": [
+        "metric_id",
+        "component",
+        "name"
+      ],
+      "title": "MetricSeries",
+      "type": "object"
+    },
+    "PastIncidentRecord": {
+      "properties": {
+        "incident_id": {
+          "title": "Incident Id",
+          "type": "string"
+        },
+        "occurred_at": {
+          "title": "Occurred At",
+          "type": "string"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "failure_class": {
+          "title": "Failure Class",
+          "type": "string"
+        },
+        "root_cause": {
+          "title": "Root Cause",
+          "type": "string"
+        },
+        "resolution": {
+          "title": "Resolution",
+          "type": "string"
+        },
+        "components": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Components",
+          "type": "array"
+        },
+        "tags": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Tags",
+          "type": "array"
+        }
+      },
+      "required": [
+        "incident_id",
+        "occurred_at",
+        "title",
+        "failure_class",
+        "root_cause",
+        "resolution"
+      ],
+      "title": "PastIncidentRecord",
+      "type": "object"
+    },
+    "PipelineRunRecord": {
+      "properties": {
+        "run_id": {
+          "title": "Run Id",
+          "type": "string"
+        },
+        "pipeline": {
+          "title": "Pipeline",
+          "type": "string"
+        },
+        "component": {
+          "title": "Component",
+          "type": "string"
+        },
+        "status": {
+          "title": "Status",
+          "type": "string"
+        },
+        "started_at": {
+          "title": "Started At",
+          "type": "string"
+        },
+        "ended_at": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Ended At"
+        },
+        "duration_seconds": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Duration Seconds"
+        },
+        "baseline_duration_seconds": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Baseline Duration Seconds"
+        },
+        "retries": {
+          "default": 0,
+          "title": "Retries",
+          "type": "integer"
+        },
+        "rows_processed": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Rows Processed"
+        },
+        "expected_rows": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Expected Rows"
+        },
+        "error_summary": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Error Summary"
+        },
+        "sla_minutes": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Sla Minutes"
+        }
+      },
+      "required": [
+        "run_id",
+        "pipeline",
+        "component",
+        "status",
+        "started_at"
+      ],
+      "title": "PipelineRunRecord",
+      "type": "object"
+    },
+    "SLADefinition": {
+      "properties": {
+        "sla_id": {
+          "title": "Sla Id",
+          "type": "string"
+        },
+        "component": {
+          "title": "Component",
+          "type": "string"
+        },
+        "business_service": {
+          "title": "Business Service",
+          "type": "string"
+        },
+        "criticality": {
+          "default": "high",
+          "title": "Criticality",
+          "type": "string"
+        },
+        "freshness_target_minutes": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Freshness Target Minutes"
+        },
+        "availability_target_pct": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Availability Target Pct"
+        },
+        "breach_minutes": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Breach Minutes"
+        }
+      },
+      "required": [
+        "sla_id",
+        "component",
+        "business_service"
+      ],
+      "title": "SLADefinition",
+      "type": "object"
+    },
+    "SourceDataSample": {
+      "properties": {
+        "dataset": {
+          "title": "Dataset",
+          "type": "string"
+        },
+        "component": {
+          "title": "Component",
+          "type": "string"
+        },
+        "sampled_at": {
+          "title": "Sampled At",
+          "type": "string"
+        },
+        "schema_before": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "title": "Schema Before",
+          "type": "object"
+        },
+        "schema_current": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "title": "Schema Current",
+          "type": "object"
+        },
+        "row_count_sampled": {
+          "default": 0,
+          "title": "Row Count Sampled",
+          "type": "integer"
+        },
+        "null_rates": {
+          "additionalProperties": {
+            "type": "number"
+          },
+          "title": "Null Rates",
+          "type": "object"
+        },
+        "duplicate_key_rate": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Duplicate Key Rate"
+        },
+        "sample_rows": {
+          "items": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "title": "Sample Rows",
+          "type": "array"
+        },
+        "anomalies": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Anomalies",
+          "type": "array"
+        }
+      },
+      "required": [
+        "dataset",
+        "component",
+        "sampled_at"
+      ],
+      "title": "SourceDataSample",
+      "type": "object"
+    },
+    "TicketRecord": {
+      "properties": {
+        "ticket_id": {
+          "title": "Ticket Id",
+          "type": "string"
+        },
+        "created_at": {
+          "title": "Created At",
+          "type": "string"
+        },
+        "author": {
+          "title": "Author",
+          "type": "string"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "body": {
+          "title": "Body",
+          "type": "string"
+        },
+        "component": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Component"
+        }
+      },
+      "required": [
+        "ticket_id",
+        "created_at",
+        "author",
+        "title",
+        "body"
+      ],
+      "title": "TicketRecord",
+      "type": "object"
+    }
+  },
+  "description": "Canonical representation of an incident ingested from any adapter.",
+  "properties": {
+    "bundle_id": {
+      "pattern": "^[A-Za-z0-9_-]{1,100}$",
+      "title": "Bundle Id",
+      "type": "string"
+    },
+    "metadata": {
+      "$ref": "#/$defs/IncidentMetadata"
+    },
+    "alerts": {
+      "items": {
+        "$ref": "#/$defs/AlertRecord"
+      },
+      "title": "Alerts",
+      "type": "array"
+    },
+    "logs": {
+      "items": {
+        "$ref": "#/$defs/LogRecord"
+      },
+      "title": "Logs",
+      "type": "array"
+    },
+    "metrics": {
+      "items": {
+        "$ref": "#/$defs/MetricSeries"
+      },
+      "title": "Metrics",
+      "type": "array"
+    },
+    "pipeline_runs": {
+      "items": {
+        "$ref": "#/$defs/PipelineRunRecord"
+      },
+      "title": "Pipeline Runs",
+      "type": "array"
+    },
+    "changes": {
+      "items": {
+        "$ref": "#/$defs/ChangeRecord"
+      },
+      "title": "Changes",
+      "type": "array"
+    },
+    "configs": {
+      "items": {
+        "$ref": "#/$defs/ConfigSnapshot"
+      },
+      "title": "Configs",
+      "type": "array"
+    },
+    "lineage_edges": {
+      "items": {
+        "$ref": "#/$defs/LineageEdge"
+      },
+      "title": "Lineage Edges",
+      "type": "array"
+    },
+    "repo_files": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "title": "Repo Files",
+      "type": "object"
+    },
+    "git_commits": {
+      "items": {
+        "$ref": "#/$defs/GitCommitRecord"
+      },
+      "title": "Git Commits",
+      "type": "array"
+    },
+    "git_repo_path": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Git Repo Path"
+    },
+    "source_data_samples": {
+      "items": {
+        "$ref": "#/$defs/SourceDataSample"
+      },
+      "title": "Source Data Samples",
+      "type": "array"
+    },
+    "past_incidents": {
+      "items": {
+        "$ref": "#/$defs/PastIncidentRecord"
+      },
+      "title": "Past Incidents",
+      "type": "array"
+    },
+    "tickets": {
+      "items": {
+        "$ref": "#/$defs/TicketRecord"
+      },
+      "title": "Tickets",
+      "type": "array"
+    },
+    "slas": {
+      "items": {
+        "$ref": "#/$defs/SLADefinition"
+      },
+      "title": "Slas",
+      "type": "array"
+    }
+  },
+  "required": [
+    "bundle_id",
+    "metadata"
+  ],
+  "title": "IncidentBundle",
+  "type": "object"
+}

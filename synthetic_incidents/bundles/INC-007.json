@@ -1,0 +1,101 @@
+{
+  "bundle_id": "INC-007",
+  "metadata": {
+    "title": "CRM lead sync incomplete \u2014 HTTP 429 rate-limit storm on vendor API",
+    "environment": "production",
+    "platform": "rest-ingestion",
+    "triggered_at": "2026-12-20T16:40:00Z",
+    "repository": "acme/crm-connector",
+    "tags": [
+      "api",
+      "429",
+      "rate-limit"
+    ]
+  },
+  "alerts": [
+    {
+      "alert_id": "ALT-701",
+      "timestamp": "2026-12-20T16:40:00Z",
+      "component": "sales_pipeline_bi",
+      "severity": "high",
+      "title": "Lead count drop > 60%",
+      "message": "New leads synced dropped sharply during afternoon window."
+    }
+  ],
+  "lineage_edges": [
+    {
+      "source": "crm_api_connector",
+      "target": "leads_staging",
+      "relation": "feeds"
+    },
+    {
+      "source": "leads_staging",
+      "target": "sales_pipeline_bi",
+      "relation": "feeds"
+    }
+  ],
+  "metrics": [
+    {
+      "metric_id": "MET-701",
+      "component": "crm_api_connector",
+      "name": "http_429_rate_pct",
+      "unit": "%",
+      "baseline_mean": 0.2,
+      "baseline_std": 0.2,
+      "threshold_upper": 5.0,
+      "points": [
+        {
+          "timestamp": "2026-12-20T16:10:00Z",
+          "value": 0.3
+        },
+        {
+          "timestamp": "2026-12-20T16:28:00Z",
+          "value": 78.4
+        },
+        {
+          "timestamp": "2026-12-20T16:40:00Z",
+          "value": 84.1
+        }
+      ]
+    }
+  ],
+  "logs": [
+    {
+      "log_id": "LOG-701",
+      "timestamp": "2026-12-20T16:28:11Z",
+      "component": "crm_api_connector",
+      "level": "ERROR",
+      "message": "Vendor endpoint returned HTTP 429 Too Many Requests (rate limit exceeded); retry storm active with no backoff."
+    }
+  ],
+  "changes": [
+    {
+      "change_id": "CHG-701",
+      "timestamp": "2026-12-20T16:15:00Z",
+      "component": "crm_api_connector",
+      "change_type": "config_change",
+      "actor": "ops-ci",
+      "summary": "Increased API polling concurrency from 2 to 25 workers without Retry-After backoff.",
+      "repository": "acme/crm-connector",
+      "file_path": "config/connector.yaml",
+      "diff": "--- a/config/connector.yaml\n+++ b/config/connector.yaml\n@@ -3,1 +3,1 @@\n-concurrency: 2\n+concurrency: 25\n"
+    }
+  ],
+  "configs": [
+    {
+      "path": "config/connector.yaml",
+      "component": "crm_api_connector",
+      "content": "concurrency: 25\nbackoff_enabled: false\n"
+    }
+  ],
+  "slas": [
+    {
+      "sla_id": "SLA-7",
+      "component": "sales_pipeline_bi",
+      "business_service": "Sales CRM BI",
+      "criticality": "high",
+      "freshness_target_minutes": 30,
+      "breach_minutes": 10
+    }
+  ]
+}

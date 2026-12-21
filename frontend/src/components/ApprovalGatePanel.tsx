@@ -1,0 +1,56 @@
+import { useState } from 'react';
+import type { ApprovalPackage, HumanAction } from '../types/package';
+
+interface Props {
+  pkg: ApprovalPackage;
+  busy: boolean;
+  onDecide: (action: HumanAction, reviewer: string, notes: string) => Promise<void>;
+}
+
+const labels: Record<HumanAction, string> = {
+  approve: 'Approve proposal',
+  reject: 'Reject',
+  request_more_investigation: 'Request evidence',
+};
+
+export function ApprovalGatePanel({ pkg, busy, onDecide }: Props) {
+  const [reviewer, setReviewer] = useState('');
+  const [notes, setNotes] = useState('');
+  const [action, setAction] = useState<HumanAction | ''>('');
+  const latest = pkg.human_gate.latest_decision;
+  const canApprove = !!pkg.remediation && !pkg.detection.is_false_alarm;
+  const history = pkg.human_gate.decision_history;
+  return (
+    <section className="review-panel" aria-labelledby="review-title">
+      <div className="review-heading">
+        <div><h2 id="review-title">Review this run</h2><code>{pkg.run_id}</code></div>
+        <span>{latest ? labels[latest.action] + ' · recorded' : 'Awaiting review'}</span>
+      </div>
+      <p>Decisions are recorded here. No changes are applied.</p>
+      <form onSubmit={(event) => {
+        event.preventDefault();
+        if (action && reviewer.trim() && (action !== 'request_more_investigation' || notes.trim())) {
+          void onDecide(action, reviewer.trim(), notes.trim());
+        }
+      }}>
+        <label>Decision<select required value={action} disabled={busy} onChange={(event) => setAction(event.target.value as HumanAction | '')}>
+          <option value="">Select decision</option>
+          {canApprove && <option value="approve">{labels.approve}</option>}
+          <option value="reject">{labels.reject}</option>
+          <option value="request_more_investigation">{labels.request_more_investigation}</option>
+        </select></label>
+        <label>Reviewer<input required maxLength={120} value={reviewer} onChange={(event) => setReviewer(event.target.value)} disabled={busy} /></label>
+        <label>{action === 'request_more_investigation' ? 'What should the investigation check?' : 'Review note'}
+          <textarea rows={2} maxLength={2000} value={notes} onChange={(event) => setNotes(event.target.value)} required={action === 'request_more_investigation'} disabled={busy} />
+        </label>
+        <button className="console-button primary" disabled={busy || !action || !reviewer.trim() || (action === 'request_more_investigation' && !notes.trim())}>Record decision</button>
+      </form>
+      {history.length > 0 && <details className="decision-history"><summary>Decision history ({history.length})</summary>
+        <ul>{[...history].reverse().map((decision) => <li key={decision.decision_id}>
+          <strong>{labels[decision.action]}</strong> · {decision.reviewer} · <code>{decision.run_id}</code>
+          {decision.notes && <p>{decision.notes}</p>}
+        </li>)}</ul>
+      </details>}
+    </section>
+  );
+}

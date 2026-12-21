@@ -1,0 +1,75 @@
+id: gcp_service_degradation
+class_number: 4
+name: GCP Service Degradation or Misconfiguration
+version: "1.0.0"
+is_fallback: false
+description: >
+  Cloud platform service incidents or quota/region misconfigurations including
+  BigQuery slot exhaustion, Pub/Sub backlog, GCS throttling, Dataflow/Cloud Run issues.
+domain_keywords:
+  - gcp
+  - bigquery
+  - pubsub
+  - pub/sub
+  - dataflow
+  - gcs
+  - cloud storage
+  - cloud run
+  - cloud sql
+  - slot
+  - quota
+  - region
+  - zone
+  - resource exhausted
+  - service unavailable
+  - reservation
+  - autoscaling
+  - throttling
+  - location mismatch
+  - dataproc
+signal_indicators:
+  - Quota, slot contention, region mismatch, or managed-service error metrics spike
+  - Multiple independent pipelines sharing the same GCP service/project degrade together
+  - Cloud config or reservation change correlates with latency/error spike
+default_severity_hint: SEV1
+confidence_cap: 0.95
+recommended_tool_sequence:
+  - list_alerts
+  - get_lineage_graph
+  - get_metrics
+  - query_logs
+  - get_run_metadata
+  - read_config
+  - get_change_history
+  - git_diff_readonly
+  - search_past_incidents
+hypothesis_templates:
+  - id: H_GCP_QUOTA
+    statement: "Shared GCP quota, slot reservation, or concurrency limit in {first_component} was exhausted or reduced."
+    primary_sources: [metric, log, config, change]
+    confirm_signals: [quota/slot utilization near 100%, reservation changed]
+    refute_signals: [utilization well within limits]
+  - id: H_GCP_CONFIG
+    statement: "A GCP service configuration (region, dataset location, autoscaling cap) drifted or was misconfigured."
+    primary_sources: [config, change, git_diff, log]
+    confirm_signals: [config change alters region/limits prior to failure]
+    refute_signals: [config matches last healthy baseline]
+correlation_checks:
+  - id: C_GCP_MULTI_JOB
+    description: "Check whether concurrent jobs sharing the same cloud service experienced synchronized degradation."
+    sources: [metric, run_metadata, log]
+evidence_requirements:
+  min_evidence_items: 4
+  min_distinct_sources: 3
+  critical_sources: [metric, log, config]
+remediation_patterns:
+  - fix_type: infra_change
+    title: "Adjust GCP service quota/reservation/region config or escalate to cloud provider"
+    description: "Restore reservation capacity, fix misconfigured region/autoscaling bounds, or throttle non-critical batch workloads."
+    risks:
+      - "Increasing slot/worker reservations impacts monthly cloud spend"
+    validation_steps:
+      - "Confirm queued jobs drain and service error rate returns below SLO threshold"
+      - "Verify cost guardrails and alerting thresholds on quota utilization"
+    rollback_steps:
+      - "Restore prior reservation configuration if cost or instability exceeds expectations"

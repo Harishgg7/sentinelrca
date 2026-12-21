@@ -1,0 +1,77 @@
+id: app_code_defect
+class_number: 9
+name: Framework or Application-Code Defects
+version: "1.0.0"
+is_fallback: false
+description: >
+  Bugs introduced in application code, ETL framework libraries, custom UDFs,
+  serialization logic, dependency upgrades, unhandled exceptions, or null dereferences.
+domain_keywords:
+  - exception
+  - traceback
+  - stack trace
+  - keyerror
+  - attributeerror
+  - nullpointer
+  - typeerror
+  - indexerror
+  - bug
+  - regression
+  - defect
+  - code deploy
+  - release
+  - commit
+  - dependency upgrade
+  - library
+  - framework
+  - crash
+  - unhandled
+  - python
+  - java
+  - udf
+signal_indicators:
+  - Application exception or stack trace pointing to a specific file/function
+  - Recent code commit or dependency upgrade modifies the failing module/method
+  - Infrastructure, permissions, and upstream source data appear healthy
+default_severity_hint: SEV2
+confidence_cap: 0.97
+recommended_tool_sequence:
+  - list_alerts
+  - get_lineage_graph
+  - query_logs
+  - get_change_history
+  - git_log_readonly
+  - git_diff_readonly
+  - read_repo_file
+  - get_run_metadata
+  - search_past_incidents
+hypothesis_templates:
+  - id: H_CODE_REGRESSION
+    statement: "A recent code change in {first_component} introduced an unhandled exception or behavioral defect."
+    primary_sources: [git_diff, repo_file, log, change]
+    confirm_signals: [exception location matches recently modified file/line in diff]
+    refute_signals: [no recent commits touching failing module]
+  - id: H_CODE_DEP_BUMP
+    statement: "A framework or package version upgrade altered runtime behavior or removed an API used by {first_component}."
+    primary_sources: [change, git_diff, config, log]
+    confirm_signals: [dependency manifest updated immediately before crash]
+    refute_signals: [dependencies unchanged]
+correlation_checks:
+  - id: C_CODE_TRACE_TO_DIFF
+    description: "Match stack trace file/symbol against git_diff hunks and commit timestamp."
+    sources: [log, git_diff, repo_file]
+evidence_requirements:
+  min_evidence_items: 4
+  min_distinct_sources: 3
+  critical_sources: [log, git_diff]
+remediation_patterns:
+  - fix_type: code_change
+    title: "Patch the defective code path or revert the offending commit"
+    description: "Propose a minimal, targeted unified diff fixing the defect (or guarding the edge case) with accompanying regression test instructions."
+    risks:
+      - "Partial patch may miss adjacent call sites if not covered by unit tests"
+    validation_steps:
+      - "Run unit and integration tests reproducing the exact failing input"
+      - "Deploy to canary/staging and verify zero recurring tracebacks"
+    rollback_steps:
+      - "Revert the release commit to the last known-good artifact tag"

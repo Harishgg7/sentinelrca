@@ -1,0 +1,74 @@
+id: data_quality_source
+class_number: 8
+name: Data-Quality or Unexpected Source-Data Conditions
+version: "1.0.0"
+is_fallback: false
+description: >
+  Abnormal source data arriving without infrastructure failure: null spikes, duplicate keys,
+  out-of-range/negative values, corrupt encodings, unexpected timezone/locale shifts, or empty feeds.
+domain_keywords:
+  - data quality
+  - dq
+  - null spike
+  - null rate
+  - duplicate
+  - uniqueness
+  - freshness
+  - negative
+  - out of range
+  - anomaly
+  - corrupt
+  - malformed
+  - empty partition
+  - source data
+  - distribution
+  - drift
+  - outlier
+  - completeness
+  - validation failed
+  - assertion
+signal_indicators:
+  - Pipeline jobs execute successfully yet data-quality checks or dashboards flag bad values
+  - Source data profile reveals null spike, duplicate keys, negative amounts, or malformed rows
+  - No breaking schema change or deployment required to explain the bad payload
+default_severity_hint: SEV2
+confidence_cap: 0.96
+recommended_tool_sequence:
+  - list_alerts
+  - get_lineage_graph
+  - sample_source_data
+  - query_logs
+  - get_metrics
+  - get_run_metadata
+  - get_change_history
+  - search_past_incidents
+hypothesis_templates:
+  - id: H_DQ_SOURCE_CORRUPTION
+    statement: "Unexpected or malformed source data entered {first_component} (null spike, duplicates, or invalid values)."
+    primary_sources: [source_data, metric, log]
+    confirm_signals: [elevated null_rates, duplicate_key_rate, or sample row anomalies]
+    refute_signals: [source sample matches clean baseline]
+  - id: H_DQ_LOGIC_BUG
+    statement: "A recent transformation logic change corrupted otherwise valid source data."
+    primary_sources: [change, git_diff, source_data]
+    confirm_signals: [raw source clean while downstream sample corrupted after deploy]
+    refute_signals: [raw source already exhibits anomaly]
+correlation_checks:
+  - id: C_DQ_RAW_VS_CURATED
+    description: "Verify whether anomalies originate at the raw source boundary or inside a transformation."
+    sources: [source_data, log, change]
+evidence_requirements:
+  min_evidence_items: 4
+  min_distinct_sources: 3
+  critical_sources: [source_data, log]
+remediation_patterns:
+  - fix_type: data_correction
+    title: "Quarantine anomalous source batch, add DQ gate, and coordinate upstream backfill"
+    description: "Isolate malformed records from downstream marts, enforce a validation/quarantine check, and request corrected replay from the data producer."
+    risks:
+      - "Quarantining rows temporarily lowers reported totals until corrected source arrives"
+    validation_steps:
+      - "Re-profile quarantined vs clean partitions for null, uniqueness, and range invariants"
+      - "Verify downstream KPI metrics align with historical seasonal band"
+    rollback_steps:
+      - "Keep original raw snapshot intact in immutable landing zone to allow full replay"

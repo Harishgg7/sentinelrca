@@ -1,0 +1,27 @@
+{
+  "bundle_id": "HARD-006",
+  "metadata": {
+    "title": "Silent drop in ad attribution totals \u2014 upstream telemetry unavailable",
+    "environment": "production",
+    "platform": "legacy-etl",
+    "triggered_at": "2026-12-21T15:00:00Z",
+    "telemetry_completeness": "partial"
+  },
+  "alerts": [
+    {
+      "alert_id": "HALT-6",
+      "timestamp": "2026-12-21T15:00:00Z",
+      "component": "ad_attribution_board",
+      "severity": "warning",
+      "title": "Unexpected volume drop",
+      "message": "Attribution rows fell 35% without accompanying error alert."
+    }
+  ],
+  "lineage_edges": [
+    {
+      "source": "external_ad_feed",
+      "target": "ad_attribution_board",
+      "relation": "feeds"
+    }
+  ]
+}

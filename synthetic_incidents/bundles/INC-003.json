@@ -1,0 +1,95 @@
+{
+  "bundle_id": "INC-003",
+  "metadata": {
+    "title": "Unit-economics dashboard blank \u2014 dbt model failed on division by zero",
+    "environment": "production",
+    "platform": "dbt-bigquery",
+    "triggered_at": "2026-12-20T10:30:00Z",
+    "repository": "acme/analytics-dbt",
+    "tags": [
+      "dbt",
+      "sql",
+      "transformation"
+    ]
+  },
+  "alerts": [
+    {
+      "alert_id": "ALT-301",
+      "timestamp": "2026-12-20T10:30:00Z",
+      "component": "unit_economics_dashboard",
+      "severity": "high",
+      "title": "KPI mart refresh failed",
+      "message": "Unit economics margin KPI failed to materialize."
+    }
+  ],
+  "lineage_edges": [
+    {
+      "source": "raw_ledger_entries",
+      "target": "dbt_margin_model",
+      "relation": "feeds"
+    },
+    {
+      "source": "dbt_margin_model",
+      "target": "unit_economics_dashboard",
+      "relation": "feeds"
+    }
+  ],
+  "pipeline_runs": [
+    {
+      "run_id": "RUN-3001",
+      "pipeline": "dbt_run_finance",
+      "component": "dbt_margin_model",
+      "status": "failed",
+      "started_at": "2026-12-20T10:15:00Z",
+      "error_summary": "BigQuery SQL error: division by zero in revenue_margin calculation."
+    }
+  ],
+  "logs": [
+    {
+      "log_id": "LOG-301",
+      "timestamp": "2026-12-20T10:16:05Z",
+      "component": "dbt_margin_model",
+      "level": "ERROR",
+      "message": "SQL query failed: division by zero when computing gross_revenue / active_users in models/marts/unit_economics.sql."
+    }
+  ],
+  "changes": [
+    {
+      "change_id": "CHG-301",
+      "timestamp": "2026-12-20T09:50:00Z",
+      "component": "dbt_margin_model",
+      "change_type": "code_deploy",
+      "actor": "analytics-ci",
+      "summary": "Removed NULLIF guard when refactoring margin ratio SQL expression.",
+      "repository": "acme/analytics-dbt",
+      "file_path": "models/marts/unit_economics.sql",
+      "diff": "--- a/models/marts/unit_economics.sql\n+++ b/models/marts/unit_economics.sql\n@@ -12,1 +12,1 @@\n-  gross_revenue / NULLIF(active_users, 0) AS arpu\n+  gross_revenue / active_users AS arpu\n"
+    }
+  ],
+  "git_commits": [
+    {
+      "commit_sha": "c3d4e5f6a7",
+      "timestamp": "2026-12-20T09:50:00Z",
+      "author": "analytics-eng",
+      "message": "Simplify ARPU SQL expression in unit_economics.sql",
+      "repository": "acme/analytics-dbt",
+      "files_changed": [
+        "models/marts/unit_economics.sql"
+      ],
+      "diff": "--- a/models/marts/unit_economics.sql\n+++ b/models/marts/unit_economics.sql\n@@ -12,1 +12,1 @@\n-  gross_revenue / NULLIF(active_users, 0) AS arpu\n+  gross_revenue / active_users AS arpu\n"
+    }
+  ],
+  "repo_files": {
+    "models/marts/unit_economics.sql": "SELECT region, gross_revenue / active_users AS arpu FROM raw_ledger_entries\n"
+  },
+  "slas": [
+    {
+      "sla_id": "SLA-3",
+      "component": "unit_economics_dashboard",
+      "business_service": "Growth Analytics",
+      "criticality": "high",
+      "freshness_target_minutes": 60,
+      "breach_minutes": 15
+    }
+  ]
+}

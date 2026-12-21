@@ -1,0 +1,76 @@
+id: infra_config_change
+class_number: 6
+name: Infrastructure or Configuration Changes
+version: "1.0.0"
+is_fallback: false
+description: >
+  Regressions caused by environment variables, Terraform/Helm/YAML misconfigurations,
+  connection pool limits, memory/CPU caps, feature flags, or infrastructure drift.
+domain_keywords:
+  - config
+  - configuration
+  - env
+  - environment variable
+  - terraform
+  - helm
+  - kubernetes
+  - k8s
+  - memory limit
+  - cpu limit
+  - pool
+  - connection pool
+  - timeout
+  - feature flag
+  - drift
+  - infra
+  - infrastructure
+  - deployment
+  - rollout
+  - parameter
+signal_indicators:
+  - Config or infrastructure change directly precedes onset of errors or resource saturation
+  - Effective configuration snapshot contains risky/mismatched parameter value vs baseline
+  - Rolling back or adjusting the parameter resolves the symptom class
+default_severity_hint: SEV2
+confidence_cap: 0.96
+recommended_tool_sequence:
+  - list_alerts
+  - get_lineage_graph
+  - get_change_history
+  - read_config
+  - git_log_readonly
+  - git_diff_readonly
+  - query_logs
+  - get_metrics
+  - get_run_metadata
+  - search_past_incidents
+hypothesis_templates:
+  - id: H_CFG_PARAM
+    statement: "A configuration or infrastructure parameter change in {first_component} constrained capacity, altered routing, or broke runtime behavior."
+    primary_sources: [change, config, git_diff, metric]
+    confirm_signals: [parameter delta coincides with onset of metric saturation/errors]
+    refute_signals: [config unchanged prior to failure]
+  - id: H_CFG_DRIFT
+    statement: "Environment configuration drifted between deployment target and application expectations."
+    primary_sources: [config, repo_file, log]
+    confirm_signals: [missing or mistyped config key referenced at runtime]
+    refute_signals: [all keys match schema]
+correlation_checks:
+  - id: C_CFG_BEFORE_AFTER
+    description: "Compare config diff values against observed metric anomaly (e.g., pool size, memory cap, timeout)."
+    sources: [config, git_diff, metric]
+evidence_requirements:
+  min_evidence_items: 4
+  min_distinct_sources: 3
+  critical_sources: [change, config]
+remediation_patterns:
+  - fix_type: config_change
+    title: "Revert or right-size the offending configuration parameter"
+    description: "Propose a minimal YAML/env/IaC diff restoring the validated baseline parameter value without touching unrelated resources."
+    risks:
+      - "Rolling back a config bundle could revert unrelated tuning if not scoped minimally"
+    validation_steps:
+      - "Run config schema validation / terraform plan dry-run before applying"
+      - "Monitor saturation and error metrics for 2 baseline intervals post-change"
+    rollback_steps:
+      - "Restore the previous committed configuration revision"

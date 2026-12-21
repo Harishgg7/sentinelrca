@@ -1,0 +1,36 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.venv/
+.pytest_cache/
+.ruff_cache/
+
+# Env & secrets
+.env
+.env.local
+*.pem
+*.key
+
+# Node / Frontend
+frontend/node_modules/
+frontend/dist/
+*.tsbuildinfo
+*.log
+
+# Runtime artifacts (keep demo_outputs if desired)
+tmp/
+artifacts/runs/
+artifacts/decisions/
+artifacts/uploads/
+artifacts/eval_*.json
+
+# Generated real nested .git repo (recreated by synthetic_incidents/hard_generator.py)
+synthetic_incidents/bundles/INC-014/
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

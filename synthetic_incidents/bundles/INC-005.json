@@ -1,0 +1,76 @@
+{
+  "bundle_id": "INC-005",
+  "metadata": {
+    "title": "Marketing attribution export failing \u2014 403 IAM access denied",
+    "environment": "production",
+    "platform": "gcp-gcs",
+    "triggered_at": "2026-12-20T14:20:00Z",
+    "repository": "acme/iam-policies",
+    "tags": [
+      "iam",
+      "403",
+      "permissions"
+    ]
+  },
+  "alerts": [
+    {
+      "alert_id": "ALT-501",
+      "timestamp": "2026-12-20T14:20:00Z",
+      "component": "attribution_report_ui",
+      "severity": "critical",
+      "title": "Attribution export stalled",
+      "message": "No new attribution CSV files arrived in destination bucket."
+    }
+  ],
+  "lineage_edges": [
+    {
+      "source": "gcs_export_sa_policy",
+      "target": "attribution_exporter",
+      "relation": "feeds"
+    },
+    {
+      "source": "attribution_exporter",
+      "target": "attribution_report_ui",
+      "relation": "feeds"
+    }
+  ],
+  "logs": [
+    {
+      "log_id": "LOG-501",
+      "timestamp": "2026-12-20T14:10:00Z",
+      "component": "gcs_export_sa_policy",
+      "level": "ERROR",
+      "message": "HTTP 403 Forbidden: service account lacked storage.objects.create permission; access denied."
+    }
+  ],
+  "changes": [
+    {
+      "change_id": "CHG-501",
+      "timestamp": "2026-12-20T14:00:00Z",
+      "component": "gcs_export_sa_policy",
+      "change_type": "iam_change",
+      "actor": "iam-sync",
+      "summary": "Removed roles/storage.objectCreator from exporter service account binding.",
+      "repository": "acme/iam-policies",
+      "file_path": "iam/exporter_bindings.yaml",
+      "diff": "--- a/iam/exporter_bindings.yaml\n+++ b/iam/exporter_bindings.yaml\n@@ -2,2 +2,1 @@\n-  - roles/storage.objectCreator\n   - roles/storage.objectViewer\n"
+    }
+  ],
+  "configs": [
+    {
+      "path": "iam/exporter_bindings.yaml",
+      "component": "gcs_export_sa_policy",
+      "content": "roles:\n  - roles/storage.objectViewer\n"
+    }
+  ],
+  "slas": [
+    {
+      "sla_id": "SLA-5",
+      "component": "attribution_report_ui",
+      "business_service": "Marketing Attribution",
+      "criticality": "high",
+      "freshness_target_minutes": 60,
+      "breach_minutes": 20
+    }
+  ]
+}

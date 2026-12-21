@@ -1,0 +1,121 @@
+{
+  "bundle_id": "INC-002",
+  "metadata": {
+    "title": "Billing revenue report missing rows after upstream schema migration",
+    "environment": "production",
+    "platform": "kafka-bigquery-dbt",
+    "triggered_at": "2026-12-20T09:12:00Z",
+    "repository": "acme/billing-contracts",
+    "tags": [
+      "schema",
+      "contract",
+      "migration"
+    ]
+  },
+  "alerts": [
+    {
+      "alert_id": "ALT-201",
+      "timestamp": "2026-12-20T09:12:00Z",
+      "component": "finance_revenue_report",
+      "severity": "critical",
+      "title": "Revenue load stopped \u2014 zero rows synced",
+      "message": "Finance revenue report dropped to 0 new records since 08:30Z."
+    }
+  ],
+  "lineage_edges": [
+    {
+      "source": "billing_event_producer",
+      "target": "invoice_kafka_loader",
+      "relation": "feeds"
+    },
+    {
+      "source": "invoice_kafka_loader",
+      "target": "fct_invoices",
+      "relation": "feeds"
+    },
+    {
+      "source": "fct_invoices",
+      "target": "finance_revenue_report",
+      "relation": "feeds"
+    }
+  ],
+  "pipeline_runs": [
+    {
+      "run_id": "RUN-2001",
+      "pipeline": "invoice_stream_loader",
+      "component": "invoice_kafka_loader",
+      "status": "failed",
+      "started_at": "2026-12-20T08:35:00Z",
+      "retries": 2,
+      "rows_processed": 0,
+      "expected_rows": 125000,
+      "error_summary": "Column 'customer_tier' not found in incoming Avro payload schema."
+    }
+  ],
+  "logs": [
+    {
+      "log_id": "LOG-201",
+      "timestamp": "2026-12-20T08:36:12Z",
+      "component": "invoice_kafka_loader",
+      "level": "ERROR",
+      "message": "Schema validation error: required field 'customer_tier' missing; incompatible contract drift from billing_event_producer."
+    }
+  ],
+  "source_data_samples": [
+    {
+      "dataset": "billing.invoices_v2",
+      "component": "billing_event_producer",
+      "sampled_at": "2026-12-20T08:32:00Z",
+      "schema_before": {
+        "invoice_id": "STRING",
+        "amount_cents": "INT64",
+        "customer_tier": "STRING"
+      },
+      "schema_current": {
+        "invoice_id": "STRING",
+        "amount_cents": "INT64",
+        "account_segment": "STRING"
+      },
+      "row_count_sampled": 500,
+      "anomalies": [
+        "Renamed field customer_tier -> account_segment without backward alias"
+      ]
+    }
+  ],
+  "changes": [
+    {
+      "change_id": "CHG-201",
+      "timestamp": "2026-12-20T08:25:00Z",
+      "component": "billing_event_producer",
+      "change_type": "schema_migration",
+      "actor": "billing-release",
+      "summary": "Renamed column customer_tier to account_segment in Avro invoice schema.",
+      "repository": "acme/billing-contracts",
+      "file_path": "schemas/invoice_event.avsc",
+      "diff": "--- a/schemas/invoice_event.avsc\n+++ b/schemas/invoice_event.avsc\n@@ -6,1 +6,1 @@\n-    {\"name\": \"customer_tier\", \"type\": \"string\"}\n+    {\"name\": \"account_segment\", \"type\": \"string\"}\n"
+    }
+  ],
+  "git_commits": [
+    {
+      "commit_sha": "a1b2c3d4e5",
+      "timestamp": "2026-12-20T08:25:00Z",
+      "author": "billing-team",
+      "message": "Rename customer_tier to account_segment for CRM alignment",
+      "repository": "acme/billing-contracts",
+      "files_changed": [
+        "schemas/invoice_event.avsc"
+      ],
+      "diff": "--- a/schemas/invoice_event.avsc\n+++ b/schemas/invoice_event.avsc\n@@ -6,1 +6,1 @@\n-    {\"name\": \"customer_tier\", \"type\": \"string\"}\n+    {\"name\": \"account_segment\", \"type\": \"string\"}\n"
+    }
+  ],
+  "slas": [
+    {
+      "sla_id": "SLA-2",
+      "component": "finance_revenue_report",
+      "business_service": "CFO Revenue Reporting",
+      "criticality": "critical",
+      "freshness_target_minutes": 30,
+      "breach_minutes": 42
+    }
+  ]
+}

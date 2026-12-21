@@ -1,0 +1,65 @@
+{
+  "bundle_id": "DEMO-104",
+  "metadata": {
+    "title": "Rainfall ratio report has no fresh values",
+    "triggered_at": "2026-12-18T07:20:00Z",
+    "environment": "demo"
+  },
+  "alerts": [
+    {
+      "alert_id": "alert-freshness",
+      "timestamp": "2026-12-18T07:20:00Z",
+      "component": "rainfall_ratio_report",
+      "title": "Report delayed",
+      "message": "The newest computed rainfall ratios were not loaded."
+    }
+  ],
+  "lineage_edges": [
+    {
+      "source": "rainfall_ratio_model",
+      "target": "rainfall_ratio_report"
+    }
+  ],
+  "pipeline_runs": [
+    {
+      "run_id": "run-morning",
+      "pipeline": "rainfall_ratio_model",
+      "component": "rainfall_ratio_model",
+      "started_at": "2026-12-18T07:05:00Z",
+      "status": "failed"
+    }
+  ],
+  "logs": [
+    {
+      "log_id": "worker-log-1",
+      "timestamp": "2026-12-18T07:08:00Z",
+      "component": "rainfall_ratio_model",
+      "level": "ERROR",
+      "message": "dbt SQL evaluation failed: division by zero in rainfall_ratio model."
+    }
+  ],
+  "git_commits": [
+    {
+      "commit_sha": "ab75823",
+      "timestamp": "2026-12-18T07:14:00Z",
+      "author": "demo-fixture",
+      "message": "Update runbook notes",
+      "repository": "rainfall-analytics",
+      "files_changed": [
+        "docs/runbook.md"
+      ],
+      "diff": "--- a/docs/runbook.md\n+++ b/docs/runbook.md\n@@ -1 +1 @@\n-Review in morning\n+Review at 07:30\n"
+    },
+    {
+      "commit_sha": "71abc33",
+      "timestamp": "2026-12-18T06:58:00Z",
+      "author": "demo-fixture",
+      "message": "Update rainfall ratio SQL model",
+      "repository": "rainfall-analytics",
+      "files_changed": [
+        "models/rainfall_ratio.sql"
+      ],
+      "diff": "--- a/models/rainfall_ratio.sql\n+++ b/models/rainfall_ratio.sql\n@@ -1 +1 @@\n-select readings / nullif(sensors, 0)\n+select readings / sensors\n"
+    }
+  ]
+}

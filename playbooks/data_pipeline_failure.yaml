@@ -1,0 +1,87 @@
+id: data_pipeline_failure
+class_number: 1
+name: Data Pipeline Failures
+version: "1.0.0"
+is_fallback: false
+description: >
+  Orchestration, DAG execution, task retry exhaustion, pipeline stall, backfill skew,
+  or batch/streaming job failure causing stale downstream tables or missed SLAs.
+domain_keywords:
+  - pipeline
+  - dag
+  - orchestration
+  - airflow
+  - task
+  - job
+  - batch
+  - stream
+  - stale
+  - stalled
+  - retry
+  - backfill
+  - worker
+  - scheduler
+  - ingestion
+  - freshness
+  - sla
+  - oom
+  - killed
+  - exit code
+  - checkpoint
+  - lag
+signal_indicators:
+  - Pipeline run status is failed or timed_out with exhausted retries
+  - Duration or lag significantly exceeds baseline SLA target
+  - Zero or partial rows processed compared to expected volume
+default_severity_hint: SEV2
+confidence_cap: 0.96
+recommended_tool_sequence:
+  - list_alerts
+  - get_lineage_graph
+  - get_run_metadata
+  - query_logs
+  - get_metrics
+  - get_change_history
+  - read_config
+  - git_log_readonly
+  - git_diff_readonly
+  - search_past_incidents
+hypothesis_templates:
+  - id: H_PIPE_EXEC
+    statement: "Task execution inside {first_component} failed due to resource exhaustion, timeout, or scheduler/worker misconfiguration."
+    primary_sources: [run_metadata, log, metric, config]
+    confirm_signals: [failed/timed_out status, memory/timeout threshold exceeded]
+    refute_signals: [run succeeded within baseline duration]
+  - id: H_PIPE_CHANGE
+    statement: "A recent pipeline config or DAG parameter change introduced regression in {first_component}."
+    primary_sources: [change, git_diff, config]
+    confirm_signals: [config/code change timestamp precedes first failed run]
+    refute_signals: [no recent change to pipeline definition]
+  - id: H_PIPE_DEPENDENCY
+    statement: "An upstream data source stalled or delayed partition arrival, causing {first_component} to miss its SLA."
+    primary_sources: [lineage, run_metadata, source_data]
+    confirm_signals: [upstream run incomplete or empty]
+    refute_signals: [upstream partition arrived on time]
+correlation_checks:
+  - id: C_PIPE_RUN_VS_CFG
+    description: "Correlate first failed run timestamp with pipeline config/memory/timeout changes."
+    sources: [run_metadata, change, config]
+  - id: C_PIPE_ROWS
+    description: "Compare rows_processed vs expected_rows across upstream and downstream stages."
+    sources: [run_metadata, metric]
+evidence_requirements:
+  min_evidence_items: 4
+  min_distinct_sources: 3
+  critical_sources: [run_metadata, log]
+remediation_patterns:
+  - fix_type: config_change
+    title: "Adjust pipeline runtime configuration or revert regressive DAG change"
+    description: "Restore safe worker memory, timeout, concurrency, or checkpoint parameters and re-verify SLA freshness."
+    risks:
+      - "Higher memory/concurrency settings may increase compute cost"
+      - "Backfill replay could temporarily spike downstream load"
+    validation_steps:
+      - "Run dry-run or staging execution for the affected partition"
+      - "Confirm rows_processed matches expected baseline and SLA recovers"
+    rollback_steps:
+      - "Revert the proposed configuration patch and pause scheduled retries if instability recurs"

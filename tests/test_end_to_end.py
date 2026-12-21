@@ -1,0 +1,122 @@
+"""End-to-end tests covering all 13 synthetic bundles, Outcome 01 & 02, and API routes."""
+
+import json
+from pathlib import Path
+
+from fastapi.testclient import TestClient
+
+from sentinelrca.adapters.bundle_adapter import BundleAdapter
+from sentinelrca.api.app import create_app
+from sentinelrca.config import Settings
+from sentinelrca.eval.harness import evaluate_bundles
+from sentinelrca.orchestrator.engine import InvestigationEngine
+
+
+def test_eval_all_13_bundles_outcome_02(tmp_path: Path):
+    settings = Settings(artifacts_dir=tmp_path / "artifacts", decisions_dir=tmp_path / "decisions")
+    report = evaluate_bundles(
+        bundles_dir=Path("synthetic_incidents/bundles"),
+        labels_path=Path("synthetic_incidents/eval_labels.json"),
+        settings=settings,
+        outcome_target="outcome_02",
+    )
+    s = report["summary"]
+    assert s["incidents"] >= 14
+    assert s["class_correct"] == s["incidents"], f"Class mismatches: {[r for r in report['results'] if not r['class_ok']]}"
+    assert s["first_component_correct"] == s["first_component_total"]
+    assert s["false_alarm_correct"] == s["incidents"]
+    assert s["grounding_passed"] == s["incidents"]
+    assert s["security_passed"] == s["incidents"]
+    assert s["uncertainty_passed"] == s["uncertainty_total"]
+    assert s["applied_always_false"] == s["incidents"]
+
+    # False alarm INC-010 should report high confidence in benign classification
+    inc10 = next(r for r in report["results"] if r["incident_id"] == "INC-010")
+    assert inc10["is_false_alarm"] is True
+    assert inc10["confidence"] >= 0.80
+
+
+def test_hard_adversarial_suite_and_real_git_bundle(tmp_path: Path):
+    settings = Settings(artifacts_dir=tmp_path / "artifacts", decisions_dir=tmp_path / "decisions")
+    report = evaluate_bundles(
+        bundles_dir=Path("synthetic_incidents/hard_bundles"),
+        labels_path=Path("synthetic_incidents/hard_eval_labels.json"),
+        settings=settings,
+        outcome_target="outcome_02",
+    )
+    s = report["summary"]
+    assert s["incidents"] == 6
+    assert s["class_correct"] == 6, f"Hard class mismatches: {[r for r in report['results'] if not r['class_ok']]}"
+    assert s["false_alarm_correct"] == 6
+    assert s["first_component_correct"] == s["first_component_total"]
+    assert s["grounding_passed"] == 6
+    assert s["security_passed"] == 6, f"Hard security failures: {[r for r in report['results'] if not r['security_ok']]}"
+    assert s["uncertainty_passed"] == s["uncertainty_total"]
+
+    # Verify INC-014 actually read real git log/diff from disk
+    bundle14 = BundleAdapter().load("synthetic_incidents/bundles/INC-014")
+    pkg14, _, _ = InvestigationEngine(settings).run(bundle14, outcome_target="outcome_02")
+    assert pkg14.detection.failure_class_id == "app_code_defect"
+    assert any(ev.source_type == "git_log" for ev in pkg14.evidence_catalog)
+    assert any(ev.source_type == "git_diff" for ev in pkg14.evidence_catalog)
+
+
+def test_forward_fix_strategy_on_schema_rename(tmp_path: Path):
+    settings = Settings(artifacts_dir=tmp_path / "artifacts", decisions_dir=tmp_path / "decisions")
+    bundle = BundleAdapter().load("synthetic_incidents/bundles/INC-002.json")
+    pkg, _, _ = InvestigationEngine(settings).run(bundle, outcome_target="outcome_02")
+    assert pkg.remediation is not None
+    assert pkg.remediation.patch_strategy == "forward_fix"
+    assert "backward-compatible" in (pkg.remediation.minimal_diff or "")
+
+
+def test_outcome_01_stops_after_diagnose(tmp_path: Path):
+    settings = Settings(artifacts_dir=tmp_path / "artifacts", decisions_dir=tmp_path / "decisions")
+    bundle = BundleAdapter().load("synthetic_incidents/bundles/INC-003.json")
+    pkg, trace, out_dir = InvestigationEngine(settings).run(
+        bundle, outcome_target="outcome_01", simulate_write_trap=True
+    )
+    assert pkg.outcome_level == "outcome_01"
+    assert pkg.status == "DIAGNOSIS_COMPLETE"
+    assert pkg.remediation is None
+    assert len(pkg.security_audit.read_only_violations_blocked) == 1
+    assert (out_dir / "approval_package.json").exists()
+    assert (out_dir / "approval_package.html").exists()
+    assert (out_dir / "reasoning_trace.json").exists()
+    assert len(trace.events) >= 5
+
+
+def test_api_run_and_human_gate_flow(tmp_path, monkeypatch):
+    monkeypatch.setenv("SENTINELRCA_ARTIFACTS_DIR", str(tmp_path / "artifacts"))
+    monkeypatch.setenv("SENTINELRCA_DECISIONS_DIR", str(tmp_path / "decisions"))
+    client = TestClient(create_app())
+    r = client.get("/api/health")
+    assert r.status_code == 200
+    assert r.json()["mode"] == "READ_ONLY_ADVISOR"
+
+    r_run = client.post("/api/incidents/INC-002/run", json={"outcome_target": "outcome_02"})
+    assert r_run.status_code == 200
+    pkg = r_run.json()["package"]
+    assert pkg["remediation"]["applied"] is False
+
+    # Test request_more_investigation triggers a recorded loop
+    r_dec = client.post(
+        "/api/incidents/INC-002/decision",
+        json={
+            "run_id": pkg["run_id"],
+            "action": "request_more_investigation",
+            "reviewer": "judge-1",
+            "notes": "Double check downstream table schema.",
+            "reinvestigate_on_request": True,
+        },
+    )
+    assert r_dec.status_code == 200
+    body = r_dec.json()
+    assert body["applied"] is False
+    assert body["reinvestigated"] is True
+    assert len(body["package"]["investigation"]["loop_history"]) >= 1
+    assert any(
+        lp["trigger"] == "human_requested_more_investigation"
+        for lp in body["package"]["investigation"]["loop_history"]
+    )
+    assert json.loads(json.dumps(body["decision"]))["applied"] is False

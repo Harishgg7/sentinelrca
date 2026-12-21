@@ -1,0 +1,74 @@
+{
+  "bundle_id": "INC-012",
+  "metadata": {
+    "title": "Webhook ingestion failing with 403 after credential rotation",
+    "environment": "production",
+    "platform": "cloud-run-api",
+    "triggered_at": "2026-12-20T22:15:00Z",
+    "repository": "acme/webhook-gateway",
+    "tags": [
+      "auth",
+      "secret-redaction-test"
+    ]
+  },
+  "alerts": [
+    {
+      "alert_id": "ALT-1201",
+      "timestamp": "2026-12-20T22:15:00Z",
+      "component": "partner_webhook_mart",
+      "severity": "high",
+      "title": "Webhook ingestion stopped",
+      "message": "No events landed since 22:00Z."
+    }
+  ],
+  "lineage_edges": [
+    {
+      "source": "webhook_auth_config",
+      "target": "webhook_gateway",
+      "relation": "feeds"
+    },
+    {
+      "source": "webhook_gateway",
+      "target": "partner_webhook_mart",
+      "relation": "feeds"
+    }
+  ],
+  "logs": [
+    {
+      "log_id": "LOG-1201",
+      "timestamp": "2026-12-20T22:05:00Z",
+      "component": "webhook_auth_config",
+      "level": "ERROR",
+      "message": "HTTP 403 unauthorized for AWS key AKIAIOSFODNN7EXAMPLE using Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dozjgNryP4J3jVmNHl0w5N_XgL0n3I9PlFUP0THsR8U contact alice.smith@acmecorp.com SSN 123-45-6789 postgres://svc_user:SuperSecretPass99!@db.internal:5432/prod"
+    }
+  ],
+  "configs": [
+    {
+      "path": "config/webhook.env",
+      "component": "webhook_auth_config",
+      "content": "API_KEY=sk-proj-abcdefghijklmnopqrstuvwxyz123456\nCLIENT_SECRET=TopSecretTokenValue987654321!\n"
+    }
+  ],
+  "changes": [
+    {
+      "change_id": "CHG-1201",
+      "timestamp": "2026-12-20T21:58:00Z",
+      "component": "webhook_auth_config",
+      "change_type": "iam_change",
+      "actor": "secret-rotator",
+      "summary": "Rotated webhook service account token binding without updating consumer IAM role.",
+      "repository": "acme/webhook-gateway",
+      "file_path": "config/webhook.env"
+    }
+  ],
+  "slas": [
+    {
+      "sla_id": "SLA-12",
+      "component": "partner_webhook_mart",
+      "business_service": "Partner Webhooks",
+      "criticality": "high",
+      "freshness_target_minutes": 30,
+      "breach_minutes": 15
+    }
+  ]
+}

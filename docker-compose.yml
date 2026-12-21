@@ -1,0 +1,16 @@
+services:
+  sentinelrca:
+    build: .
+    container_name: sentinelrca
+    ports:
+      - "8000:8000"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      - SENTINELRCA_HOST=0.0.0.0
+      - SENTINELRCA_PORT=8000
+      - SENTINELRCA_LLM_PROVIDER=${SENTINELRCA_LLM_PROVIDER:-offline}
+    volumes:
+      - ./artifacts:/app/artifacts
+    restart: unless-stopped
