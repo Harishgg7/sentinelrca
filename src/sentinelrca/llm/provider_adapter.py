@@ -1,4 +1,4 @@
-"""Unified REST adapters for Gemini, OpenAI, Anthropic, Ollama, plus Offline mode."""
+"""REST adapters for hosted and local models, plus offline analysis."""
 
 from __future__ import annotations
 
@@ -44,7 +44,7 @@ class OfflineLLMClient(LLMClient):
 
 
 class HttpJSONLLMClient(LLMClient):
-    """Lightweight, auditable HTTP adapter for Gemini / OpenAI / Anthropic / Ollama."""
+    """HTTP adapter for the configured model provider."""
 
     def __init__(self, settings: Settings) -> None:
         super().__init__(
@@ -68,6 +68,8 @@ class HttpJSONLLMClient(LLMClient):
                 return self._call_anthropic(system, user_payload)
             if self.provider == "ollama":
                 return self._call_ollama(system, user_payload)
+            if self.provider == "adaption":
+                return self._call_adaption(system, user_payload)
         except Exception:
             self.usage.fallback_reason = "Provider request or response failed"
             return None
@@ -109,6 +111,34 @@ class HttpJSONLLMClient(LLMClient):
             self.usage.fallback_reason = "Provider credential unavailable"
             return None
         model = self.model if self.model != "offline-structural-v1" else "gpt-4o-mini"
+        return self._chat_completion(
+            system, user_payload, model=model, key=key,
+            url="https://api.openai.com/v1/chat/completions",
+        )
+
+    def _call_adaption(self, system: str, user_payload: str) -> dict[str, Any] | None:
+        key = self.settings.adaption_api_key
+        if not key or not key.strip():
+            self.usage.fallback_reason = "Adaption API key unavailable"
+            return None
+        model = self.model if self.model != "offline-structural-v1" else "glm-5.3-flash"
+        remaining = self.settings.max_tokens - self.usage.total_tokens
+        if remaining <= 0:
+            self.usage.fallback_reason = "Model token budget reached"
+            return None
+        options: dict[str, Any] = {"store": False, "max_completion_tokens": min(2048, remaining)}
+        if model == "glm-5.3-flash":
+            options["reasoning_effort"] = "none"
+        return self._chat_completion(
+            system, user_payload, model=model, key=key.strip(),
+            url="https://api.prod.adaptionlabs.ai/api/v1/chat/completions",
+            options=options,
+        )
+
+    def _chat_completion(
+        self, system: str, user_payload: str, *,
+        model: str, key: str, url: str, options: dict[str, Any] | None = None,
+    ) -> dict[str, Any] | None:
         self.usage.model = model
         self.usage.model_version = model
         body = {
@@ -120,10 +150,11 @@ class HttpJSONLLMClient(LLMClient):
                 {"role": "system", "content": system},
                 {"role": "user", "content": user_payload},
             ],
+            **(options or {}),
         }
         with httpx.Client(timeout=self.request_timeout) as client:
             resp = client.post(
-                "https://api.openai.com/v1/chat/completions",
+                url,
                 headers={"Authorization": f"Bearer {key}"},
                 json=body,
             )
@@ -131,8 +162,15 @@ class HttpJSONLLMClient(LLMClient):
             data = resp.json()
         u = data.get("usage", {})
         self.usage.record(int(u.get("prompt_tokens", 0)), int(u.get("completion_tokens", 0)))
-        text = data["choices"][0]["message"]["content"]
-        return _extract_json_block(text)
+        choice = data["choices"][0]
+        if choice.get("finish_reason") == "length":
+            self.usage.fallback_reason = "Model output reached the completion limit"
+            return None
+        text = choice["message"].get("content")
+        parsed = _extract_json_block(text) if isinstance(text, str) else None
+        if parsed is None:
+            self.usage.fallback_reason = "Model response did not contain a JSON object"
+        return parsed
 
     def _call_anthropic(self, system: str, user_payload: str) -> dict[str, Any] | None:
         key = self.settings.anthropic_api_key

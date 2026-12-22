@@ -30,6 +30,7 @@ When configured via `.env`, SentinelRCA supports read-only structured JSON synth
 - `openai` (OpenAI Chat Completions API, default model `gpt-4o-mini`)
 - `anthropic` (Anthropic Messages API, default model `claude-3-5-sonnet-latest`)
 - `ollama` (Local self-hosted Ollama server, default model `llama3.1:8b`)
+- `adaption` (Adaption Chat Completions API, default model `glm-5.3-flash`)
 
 ## Open-Source Libraries & Attribution
 

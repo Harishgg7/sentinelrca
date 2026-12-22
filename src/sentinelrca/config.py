@@ -8,7 +8,7 @@ from typing import Literal
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-LLMProvider = Literal["offline", "gemini", "openai", "anthropic", "ollama"]
+LLMProvider = Literal["offline", "gemini", "openai", "anthropic", "ollama", "adaption"]
 OutcomeTarget = Literal["outcome_01", "outcome_02"]
 
 
@@ -49,6 +49,7 @@ class Settings(BaseSettings):
     gemini_api_key: str | None = Field(default=None, validation_alias="GEMINI_API_KEY")
     openai_api_key: str | None = Field(default=None, validation_alias="OPENAI_API_KEY")
     anthropic_api_key: str | None = Field(default=None, validation_alias="ANTHROPIC_API_KEY")
+    adaption_api_key: str | None = Field(default=None, validation_alias="ADAPTION_API_KEY", repr=False)
     ollama_base_url: str = Field(default="http://localhost:11434", validation_alias="OLLAMA_BASE_URL")
 
     # Paths
@@ -78,6 +79,7 @@ class Settings(BaseSettings):
                 "gemini": bool(self.gemini_api_key),
                 "openai": bool(self.openai_api_key),
                 "anthropic": bool(self.anthropic_api_key),
+                "adaption": bool(self.adaption_api_key),
                 "ollama_base_url": self.ollama_base_url if self.llm_provider == "ollama" else None,
             },
         }

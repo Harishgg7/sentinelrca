@@ -70,6 +70,10 @@ _SECRET_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
         re.compile(r"\bsk-(?:proj-)?[A-Za-z0-9_-]{20,}\b"),
     ),
     (
+        "adaption_key",
+        re.compile(r"\bpt_live_[A-Za-z0-9_-]{16,}\b"),
+    ),
+    (
         "db_connection_password",
         re.compile(r"([a-z][a-z0-9+.-]*://[^:\s/@]+:)([^@\s/]+)(@)", re.IGNORECASE),
     ),

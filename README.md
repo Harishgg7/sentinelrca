@@ -15,7 +15,7 @@
   - Prompt-injection detection & `<untrusted_data>` XML fencing
   - Independent `EvidenceVerifier` checking retrieved `EV-XXX` references and component relevance, with verbatim excerpts required for model-generated findings
   - Honest uncertainty calibration (`low` confidence + explicit missing evidence when telemetry is weak)
-- **Multi-Provider LLM + Zero-Key Offline Mode**: Supports `gemini`, `openai`, `anthropic`, `ollama`, and a general-purpose `offline` structural analyzer (zero hardcoded incident IDs, table names, or expected answers).
+- **Multi-Provider LLM + Zero-Key Offline Mode**: Supports `gemini`, `openai`, `anthropic`, `ollama`, `adaption`, and a general-purpose `offline` structural analyzer.
 - **Single Source of Truth Outputs**: Every run emits `approval_package.json`, standalone `approval_package.html`, `reasoning_trace.json`, `usage_report.json`, and `security_audit.json`.
 - **Reviewer-First Web Dashboard**: FastAPI + React/Vite/Tailwind UI with one-screen summary, interactive SVG blast-radius DAG, unified diff viewer (`PROPOSED — NOT APPLIED`), clickable evidence drawer, security audit banner, replayable reasoning trace, and mandatory Approve / Reject / Request More Investigation gate.
 
@@ -67,7 +67,17 @@ After a code update, restart the local server and refresh the dashboard to load 
 
 ## Optional Real LLM Configuration
 
-Copy `.env.example` to `.env` and set `SENTINELRCA_LLM_PROVIDER` (`gemini`, `openai`, `anthropic`, `ollama`, or `offline`) plus the matching API key. Default is `offline` so evaluation works out-of-the-box without external credentials.
+Copy `.env.example` to `.env` and set `SENTINELRCA_LLM_PROVIDER` plus the matching API key. The default is `offline` and requires no key.
+
+To use Adaption credits, set these entries in your local `.env` and restart the server:
+
+```dotenv
+SENTINELRCA_LLM_PROVIDER=adaption
+SENTINELRCA_LLM_MODEL=glm-5.3-flash
+ADAPTION_API_KEY=your_key_here
+```
+
+Choose a hosted model that your [Adaption account can access](https://docs.adaptionlabs.ai/inference-stacks/models/). For a demo rehearsal, run a synthetic incident and check Activity for a successful Adaption response. Provider failures are recorded and the run can continue using local analysis.
 
 ## Documentation & Deliverables
 

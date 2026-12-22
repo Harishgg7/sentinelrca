@@ -20,14 +20,21 @@ Non-negotiable rules:
 6. Return valid JSON matching the requested schema.""",
     ),
     "diagnose_rca": (
-        "1.0.0",
-        """Analyze the redacted, fenced evidence ledger and hypothesis results.
-Produce a JSON object with keys:
-- symptom_summary (string): the downstream symptom that triggered the alert.
-- root_cause_summary (string): the underlying cause, distinct from the symptom.
-- causal_chain (array of {step, role: 'root_cause'|'propagation'|'symptom', component, description, evidence_ids}).
-- rationale (string): concise explanation tying evidence together.
-Every causal_chain item MUST cite real evidence_ids and include one short verbatim excerpt in double quotes in its description. Explain what the excerpt supports.""",
+        "2.0.0",
+        """Analyze only the redacted, fenced records. Return JSON with one key, causal_chain.
+Each item must have role, component, description, and citations. Example item:
+{"role":"symptom","component":"example","description":"The freshness monitor fired.",
+ "citations":[{"evidence_id":"EV-001","line":1}]}
+Use role root_cause, propagation, or symptom, in that order. The description explains
+what the lines support. Use the actual evidence ID and integer after L in a numbered
+line of that record. Do not copy quotations into the explanation or cite a header.
+Use exact component names. Tie the root cause to the first affected component and
+the symptom to an alerted component. Cite the originating change and observed fault
+where available. A change after a failure cannot explain that failure.
+Use one symptom item. Only add a root_cause item when the evidence supports it.
+If missing_critical_sources is nonempty or telemetry_gaps are listed, omit root_cause
+and describe the observed symptom without inferring an underlying fault.
+Prefer a short chain over adding any transition without evidence.""",
     ),
     "adaptive_tool_plan": (
         "1.0.0",

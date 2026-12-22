@@ -7,12 +7,93 @@ confidence with honest uncertainty detection.
 
 from __future__ import annotations
 
-import re
+from typing import Literal
+
+from pydantic import BaseModel, Field
 
 from sentinelrca.guardrails.evidence_verifier import EvidenceVerifier
+from sentinelrca.guardrails.injection_scanner import fence_untrusted
 from sentinelrca.llm.offline_analyzer import OfflineStructuralAnalyzer
-from sentinelrca.models.package import CausalLink, DiagnosisSummary
+from sentinelrca.models.incident import telemetry_time
+from sentinelrca.models.package import CausalLink, DiagnosisSummary, EvidenceItem
 from sentinelrca.orchestrator.state import InvestigationState
+
+
+class ModelCitation(BaseModel):
+    evidence_id: str
+    line: int = Field(strict=True, ge=1)
+
+
+class ModelFinding(BaseModel):
+    role: Literal["root_cause", "propagation", "symptom"]
+    component: str = Field(min_length=1)
+    description: str = Field(min_length=1)
+    citations: list[ModelCitation] = Field(min_length=1, max_length=8)
+
+
+def _numbered_evidence(items: list[EvidenceItem]) -> tuple[str, dict[str, tuple[EvidenceItem, list[str]]]]:
+    blocks: list[str] = []
+    shown: dict[str, tuple[EvidenceItem, list[str]]] = {}
+    for item in [e for e in items if not e.injection_flagged][:35]:
+        lines = item.content[:1500].splitlines()
+        if not any(line.strip() for line in lines):
+            continue
+        numbered = "\n".join(f"L{index} {line}" for index, line in enumerate(lines, 1))
+        heading = f"[{item.evidence_id} | type={item.source_type} | component={item.component} | time={item.timestamp}]"
+        blocks.append(fence_untrusted(f"{heading}\n{numbered}", item.source_type, item.evidence_id))
+        shown[item.evidence_id] = (item, lines)
+    return "\n\n".join(blocks), shown
+
+
+def _ground_model_chain(
+    state: InvestigationState, raw_chain: list[object], shown: dict[str, tuple[EvidenceItem, list[str]]], *,
+    insufficient_evidence: bool,
+) -> list[CausalLink]:
+    assert state.detection is not None
+    origin = state.detection.first_affected_component
+    symptom_components = state.detection.alerted_components or [origin]
+    onset = state.bundle.failure_onset(origin)
+    findings = [ModelFinding.model_validate(item) for item in raw_chain]
+    roots = [finding for finding in findings if finding.role == "root_cause"]
+    symptoms = [finding for finding in findings if finding.role == "symptom"]
+    if not findings or len(symptoms) != 1 or len(roots) > 1 or findings[-1].role != "symptom":
+        raise ValueError("Finding roles are incomplete or out of order")
+    if roots and (findings[0].role != "root_cause" or insufficient_evidence):
+        raise ValueError("Root cause stated with unmet evidence requirements")
+
+    chain: list[CausalLink] = []
+    for finding in findings:
+        cited: dict[str, EvidenceItem] = {}
+        for citation in finding.citations:
+            record = shown.get(citation.evidence_id)
+            if record is None:
+                raise ValueError("Citation references an unseen or flagged record")
+            item, lines = record
+            if citation.line > len(lines) or not lines[citation.line - 1].strip():
+                raise ValueError("Citation references a missing evidence line")
+            cited[item.evidence_id] = item
+            if finding.role == "root_cause" and item.source_type in {"change", "git_diff", "git_log"}:
+                timestamp = telemetry_time(item.timestamp) if item.timestamp else None
+                if onset and timestamp and timestamp > onset:
+                    raise ValueError("Root cause cites a change after the failure")
+
+        if finding.role == "root_cause":
+            if finding.component != origin or not any(
+                item.source_type not in {"alert", "lineage", "ticket", "past_incident"}
+                and (item.component == origin or origin.lower() in item.content.lower())
+                for item in cited.values()
+            ):
+                raise ValueError("Root cause lacks a source tied to the affected component")
+        if finding.role == "symptom" and (
+            finding.component not in symptom_components
+            or not any(item.component == finding.component for item in cited.values())
+        ):
+            raise ValueError("Symptom lacks a source tied to the affected component")
+        chain.append(CausalLink(
+            step=len(chain) + 1, role=finding.role, component=finding.component,
+            description=finding.description, evidence_ids=list(cited),
+        ))
+    return chain
 
 
 def run_diagnose(state: InvestigationState) -> list[str]:
@@ -29,6 +110,10 @@ def run_diagnose(state: InvestigationState) -> list[str]:
 
     # Optional external LLM synthesis over strictly redacted, fenced evidence
     if state.llm.provider != "offline" and not state.detection.is_false_alarm:
+        evidence, shown = _numbered_evidence(state.ledger.items)
+        available_sources = {item.source_type for item, _ in shown.values()}
+        missing = [source for source in state.playbook.evidence_requirements.critical_sources
+                   if source not in available_sources]
         payload = {
             "incident_title": state.bundle.metadata.title,
             "failure_class": state.detection.failure_class,
@@ -36,7 +121,9 @@ def run_diagnose(state: InvestigationState) -> list[str]:
             "alerted_components": state.detection.alerted_components,
             "hypotheses": [h.model_dump() for h in state.hypotheses],
             "human_feedback": state.human_feedback,
-            "fenced_evidence": state.ledger.format_for_llm(max_items=35),
+            "missing_critical_sources": missing,
+            "telemetry_gaps": state.telemetry_gaps,
+            "fenced_evidence": evidence,
         }
         llm_out = state.consult_model("diagnose_rca", payload)
         state.emit(
@@ -48,21 +135,16 @@ def run_diagnose(state: InvestigationState) -> list[str]:
         )
         if llm_out and isinstance(llm_out.get("causal_chain"), list):
             try:
-                candidates = [CausalLink.model_validate(item) for item in llm_out["causal_chain"]]
-                for link in candidates:
-                    cited = [state.ledger.get(eid) for eid in link.evidence_ids]
-                    quotes = re.findall(r'"([^"]{8,120})"', link.description)
-                    if not quotes or not cited or any(ev is None or ev.injection_flagged for ev in cited):
-                        raise ValueError("Missing clean cited evidence")
-                    if not all(any(quote in ev.content for ev in cited if ev) for quote in quotes):
-                        raise ValueError("Excerpt not found in cited evidence")
-                root = next(link for link in candidates if link.role == "root_cause")
-                symptom = next(link for link in candidates if link.role == "symptom")
-                root_cause_summary = root.description
-                symptom_summary = symptom.description
-                causal_chain = candidates
-            except (ValueError, StopIteration):
-                state.emit("diagnose", "verification_check", "Model findings lacked usable excerpts. Using structural analysis.")
+                causal_chain = _ground_model_chain(
+                    state, llm_out["causal_chain"], shown,
+                    insufficient_evidence=bool(missing or state.telemetry_gaps),
+                )
+            except ValueError:
+                state.emit("diagnose", "verification_check", "Model findings failed the numbered citation checks. Using structural analysis.")
+            else:
+                root_cause_summary = next((link.description for link in causal_chain if link.role == "root_cause"), None)
+                symptom_summary = causal_chain[-1].description
+                state.emit("diagnose", "verification_check", f"Accepted {len(causal_chain)} model finding(s) with numbered evidence citations.")
 
     if not causal_chain:
         symptom_summary, root_cause_summary, causal_chain = analyzer.synthesize_diagnosis(
