@@ -22,17 +22,32 @@ def reverse_unified_diff(diff_text: str) -> str:
     if not diff_text.strip():
         return ""
     out: list[str] = []
+    removed: list[str] = []
+    added: list[str] = []
+    previous_edit: list[str] | None = None
+    in_hunk = False
     for line in diff_text.splitlines():
+        if in_hunk and line.startswith(("+", "-")) and not line.startswith(("--- a/", "+++ b/")):
+            previous_edit = removed if line.startswith("+") else added
+            previous_edit.append(("-" if line.startswith("+") else "+") + line[1:])
+            continue
+        if previous_edit is not None and line == r"\ No newline at end of file":
+            previous_edit.append(line)
+            continue
+        out.extend(removed)
+        out.extend(added)
+        removed.clear()
+        added.clear()
+        previous_edit = None
         if line.startswith("@@"):
+            in_hunk = True
             out.append(re.sub(r"^@@ -(\d+(?:,\d+)?) \+(\d+(?:,\d+)?) @@", r"@@ -\2 +\1 @@", line))
-        elif line.startswith("--- ") or line.startswith("+++ "):
-            out.append(line)
-        elif line.startswith("+"):
-            out.append("-" + line[1:])
-        elif line.startswith("-"):
-            out.append("+" + line[1:])
         else:
+            if line.startswith(("diff --git ", "--- a/")):
+                in_hunk = False
             out.append(line)
+    out.extend(removed)
+    out.extend(added)
     return "\n".join(out) + "\n"
 
 

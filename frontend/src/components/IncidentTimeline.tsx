@@ -16,8 +16,10 @@ function formatReading(value: number, unit: string) {
   return numberFormat.format(value) + (unit === '%' ? '%' : unit ? ' ' + unit : '');
 }
 
-function describe(event: TimelineEvent) {
-  const summary = event.summary.split(' | ')[0].replace(/\s+\|$/, '').trim();
+function describe(event: TimelineEvent, item?: EvidenceItem) {
+  // Older run snapshots saved a clipped alert preview. The source still has the full text.
+  const source = event.category === 'alert' && item?.source_type === 'alert' ? item.content : event.summary;
+  const summary = source.split(' | ')[0].replace(/\s+\|$/, '').trim();
   if (event.category === 'run') {
     const run = /^Run (\S+).*?\bstatus=(\w+)/.exec(summary);
     if (run) {
@@ -129,7 +131,7 @@ export function IncidentTimeline({ pkg, events, onInspectEvidence, showDate }: P
             <div className="timeline-event">
               <span className="timeline-kind">{eventLabels[event.category] ?? event.category}</span>
               <code>{event.component}</code>
-              <p>{describe(event)}</p>
+              <p>{describe(event, item)}</p>
               {roles && <small className="timeline-citation">Cited in: {[...roles].join(', ')}</small>}
               {readings && readings.points.length > 0 && <Readings readings={readings} />}
             </div>

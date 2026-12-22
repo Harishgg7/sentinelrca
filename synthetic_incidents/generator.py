@@ -133,7 +133,7 @@ def generate_all_bundles() -> tuple[list[dict[str, Any]], dict[str, dict[str, An
                 "summary": "Reduced Airflow worker memory limit from 4096Mi to 1024Mi during cluster cost-tuning.",
                 "repository": "acme/data-pipelines",
                 "file_path": "dags/orders_pipeline_config.yaml",
-                "diff": "--- a/dags/orders_pipeline_config.yaml\n+++ b/dags/orders_pipeline_config.yaml\n@@ -4,2 +4,2 @@\n-  worker_memory_limit: 4096Mi\n+  worker_memory_limit: 1024Mi\n",
+                "diff": "--- a/dags/orders_pipeline_config.yaml\n+++ b/dags/orders_pipeline_config.yaml\n@@ -1,4 +1,4 @@\n pipeline:\n-  worker_memory_limit: 4096Mi\n+  worker_memory_limit: 1024Mi\n   retries: 3\n   batch_size: 100000\n",
             }
         ],
         "configs": [

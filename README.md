@@ -69,6 +69,16 @@ After a code update, restart the local server and refresh the dashboard to load 
 
 Copy `.env.example` to `.env` and set `SENTINELRCA_LLM_PROVIDER` plus the matching API key. The default is `offline` and requires no key.
 
+The bundled demo can be replayed in deterministic offline mode using `offline-structural-v1`. The model request and token counts are zero because local rules and playbooks handle the analysis. Tool counts record the read-only evidence checks. If your local `.env` already selects Adaption, use these overrides in a separate PowerShell window to rehearse offline:
+
+```powershell
+$env:SENTINELRCA_LLM_PROVIDER = 'offline'
+$env:SENTINELRCA_LLM_MODEL = 'offline-structural-v1'
+uv run sentinelrca serve --port 8001
+```
+
+For a live demo, Adaption can suggest follow-up checks and draft the diagnosis and remediation. SentinelRCA validates the cited evidence and records any fallback in Activity. Both modes stop at the same human review gate.
+
 To use Adaption credits, set these entries in your local `.env` and restart the server:
 
 ```dotenv

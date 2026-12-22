@@ -8,7 +8,8 @@ from __future__ import annotations
 
 import re
 
-from sentinelrca.models.package import LineageSubgraph, TimelineEvent
+from sentinelrca.models.incident import telemetry_time
+from sentinelrca.models.package import EvidenceItem, LineageSubgraph, TimelineEvent
 from sentinelrca.models.trace import HypothesisRecord
 from sentinelrca.orchestrator.state import InvestigationState
 
@@ -67,6 +68,34 @@ def _build_lineage_subgraph(state: InvestigationState) -> LineageSubgraph:
     )
 
 
+def _corroborated_config_change(
+    state: InvestigationState, component: str, evidence: list[EvidenceItem],
+) -> tuple[EvidenceItem, EvidenceItem] | None:
+    failed_at = min((
+        timestamp for run in state.bundle.pipeline_runs
+        if run.component == component and run.status in {"failed", "timed_out"}
+        and (timestamp := telemetry_time(run.started_at)) is not None
+    ), default=None)
+    if failed_at is None:
+        return None
+    configs = {ev.source_ref: ev for ev in evidence if ev.source_type == "config" and ev.component == component}
+    changes = {ev.source_ref: ev for ev in evidence if ev.source_type == "change" and ev.component == component}
+    for change in state.bundle.changes:
+        record = changes.get(change.change_id)
+        config = configs.get(change.file_path) if change.file_path else None
+        changed_at = telemetry_time(change.timestamp)
+        if not record or not config or changed_at is None or changed_at >= failed_at:
+            continue
+        # Match a changed setting against the captured config for that same path.
+        added_settings = {
+            line[1:].strip() for line in record.content.splitlines()
+            if line.startswith("+") and not line.startswith("+++") and re.match(r"\s*[\w.-]+\s*[:=]\s*\S", line[1:])
+        }
+        if added_settings & {line.strip() for line in config.content.splitlines()[1:]}:
+            return record, config
+    return None
+
+
 def _evaluate_hypotheses(state: InvestigationState) -> None:
     assert state.playbook is not None and state.detection is not None
     ledger = state.ledger
@@ -121,6 +150,13 @@ def _evaluate_hypotheses(state: InvestigationState) -> None:
         hyp.refuting_evidence_ids = [ev.evidence_id for ev in refuting[:4]]
         sup_ids = list(dict.fromkeys([ev.evidence_id for ev in corroborating] + sup_ids))[:4]
         bonus = 0.10 if corroborating else 0.0
+        config_match = (
+            _corroborated_config_change(state, first, focused_evs)
+            if {"change", "config"} <= set(tpl.primary_sources) else None
+        )
+        if config_match:
+            bonus += 0.10
+            sup_ids = list(dict.fromkeys([ev.evidence_id for ev in config_match] + sup_ids))[:4]
         if any(ev.source_type in {"change", "git_diff"} for ev in focused_evs) and (
             "diff" in corpus or "change" in corpus
         ):
@@ -152,6 +188,11 @@ def _evaluate_hypotheses(state: InvestigationState) -> None:
                     f"Corroborated across {distinct_present}/{len(tpl.primary_sources)} primary source(s) "
                     f"with supporting evidence on '{first}'."
                 )
+                if config_match:
+                    hyp.rationale = (
+                        f"{config_match[0].evidence_id} records a change before the first failed run. "
+                        f"The resulting setting is also present in the captured config ({config_match[1].evidence_id})."
+                    )
             elif score <= 0.35:
                 hyp.status = "rejected"
                 hyp.rationale = "Weak signal across retrieved sources compared to competing hypotheses."
@@ -203,7 +244,7 @@ def _build_timeline(state: InvestigationState) -> list[TimelineEvent]:
                 timestamp=ev.timestamp,
                 component=ev.component or "platform",
                 category=cat_map.get(ev.source_type, "log"),
-                summary=summary_line[:180],
+                summary=summary_line if ev.source_type == "alert" else summary_line[:180],
                 evidence_id=ev.evidence_id,
                 is_key_event=is_key,
             )

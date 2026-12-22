@@ -61,7 +61,7 @@ export const ReasoningTraceView: React.FC<Props> = ({ pkg, trace, onInspectEvide
                 <div className="flex w-44 shrink-0 flex-col gap-0.5 font-mono">
                   <span className="font-semibold text-[var(--text)]">{h.hypothesis_id}</span>
                   <span className="text-[10px] font-semibold uppercase tracking-wider" style={{ color: statusColor }}>
-                    {h.status} · {Math.round(h.score * 100)}%
+                    {h.status === 'confirmed' ? 'Supported' : h.status} · {Math.round(h.score * 100)}%
                   </span>
                 </div>
                 <div className="min-w-0 flex-1">
