@@ -1,7 +1,7 @@
 {
   "bundle_id": "INC-007",
   "metadata": {
-    "title": "CRM lead sync incomplete \u2014 HTTP 429 rate-limit storm on vendor API",
+    "title": "CRM lead sync incomplete",
     "environment": "production",
     "platform": "rest-ingestion",
     "triggered_at": "2026-12-20T16:40:00Z",

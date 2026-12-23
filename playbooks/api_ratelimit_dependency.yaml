@@ -47,13 +47,13 @@ hypothesis_templates:
   - id: H_API_RATELIMIT
     statement: "Client workload in {first_component} exceeded upstream API rate limits without adequate backoff or concurrency caps."
     primary_sources: [metric, log, config, change]
-    confirm_signals: [429 status codes, request-rate spike, concurrency change]
-    refute_signals: [request rate below quota and 5xx from vendor outage]
+    confirm_checks: [http_rate_limit, metric_breach]
+    metric_name_contains: ["429", thrott]
   - id: H_API_OUTAGE
     statement: "An external dependency returned sustained 5xx errors or timeouts beyond client control."
     primary_sources: [log, metric, run_metadata]
-    confirm_signals: [502/503/504 independent of client request rate]
-    refute_signals: [429 correlated strictly with local burst]
+    confirm_checks: [http_server_error]
+    refute_checks: [http_rate_limit]
 correlation_checks:
   - id: C_API_RATE_VS_ERR
     description: "Correlate outbound request rate and concurrency config against 429/5xx error ratio."

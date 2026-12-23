@@ -118,7 +118,6 @@ def run_diagnose(state: InvestigationState) -> list[str]:
         missing = [source for source in state.playbook.evidence_requirements.critical_sources
                    if source not in available_sources]
         payload = {
-            "incident_title": state.bundle.metadata.title,
             "failure_class": state.detection.failure_class,
             "first_affected_component": state.detection.first_affected_component,
             "alerted_components": state.detection.alerted_components,

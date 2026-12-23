@@ -1,7 +1,7 @@
 {
   "bundle_id": "HARD-006",
   "metadata": {
-    "title": "Silent drop in ad attribution totals \u2014 upstream telemetry unavailable",
+    "title": "Ad attribution totals below target",
     "environment": "production",
     "platform": "legacy-etl",
     "triggered_at": "2026-12-21T15:00:00Z",

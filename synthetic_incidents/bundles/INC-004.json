@@ -1,7 +1,7 @@
 {
   "bundle_id": "INC-004",
   "metadata": {
-    "title": "Multiple analytics jobs timing out \u2014 BigQuery slot reservation exhausted",
+    "title": "Multiple analytics jobs timing out",
     "environment": "production",
     "platform": "gcp-bigquery",
     "triggered_at": "2026-12-20T12:05:00Z",

@@ -1,7 +1,7 @@
 {
   "bundle_id": "INC-009",
   "metadata": {
-    "title": "Checkout events dead-lettering \u2014 unhandled KeyError after Python release",
+    "title": "Checkout dead-letter queue growing",
     "environment": "production",
     "platform": "python-stream-processor",
     "triggered_at": "2026-12-20T19:22:00Z",

@@ -1,7 +1,7 @@
 {
   "bundle_id": "HARD-001",
   "metadata": {
-    "title": "Partner feed export stopped \u2014 competing red-herring downstream deploy",
+    "title": "Partner feed export empty",
     "environment": "production",
     "platform": "gcp-gcs",
     "triggered_at": "2026-12-21T10:30:00Z",

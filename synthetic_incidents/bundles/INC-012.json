@@ -1,7 +1,7 @@
 {
   "bundle_id": "INC-012",
   "metadata": {
-    "title": "Webhook ingestion failing with 403 after credential rotation",
+    "title": "Webhook ingestion returning HTTP 403",
     "environment": "production",
     "platform": "cloud-run-api",
     "triggered_at": "2026-12-20T22:15:00Z",

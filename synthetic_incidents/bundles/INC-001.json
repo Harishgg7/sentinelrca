@@ -1,7 +1,7 @@
 {
   "bundle_id": "INC-001",
   "metadata": {
-    "title": "Orders analytics dashboard stale \u2014 nightly Airflow DAG failed with OOM",
+    "title": "Orders analytics dashboard stale",
     "environment": "production",
     "platform": "airflow-bigquery",
     "triggered_at": "2026-12-20T03:45:00Z",

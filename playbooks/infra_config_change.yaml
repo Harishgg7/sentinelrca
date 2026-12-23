@@ -48,13 +48,12 @@ hypothesis_templates:
   - id: H_CFG_PARAM
     statement: "A configuration or infrastructure parameter change in {first_component} constrained capacity, altered routing, or broke runtime behavior."
     primary_sources: [change, config, git_diff, metric]
-    confirm_signals: [parameter delta coincides with onset of metric saturation/errors]
-    refute_signals: [config unchanged prior to failure]
+    confirm_checks: [config_matches_change]
+    refute_checks: [change_after_fault]
   - id: H_CFG_DRIFT
     statement: "Environment configuration drifted between deployment target and application expectations."
     primary_sources: [config, repo_file, log]
-    confirm_signals: [missing or mistyped config key referenced at runtime]
-    refute_signals: [all keys match schema]
+    confirm_checks: [missing_config_key]
 correlation_checks:
   - id: C_CFG_BEFORE_AFTER
     description: "Compare config diff values against observed metric anomaly (e.g., pool size, memory cap, timeout)."

@@ -1,7 +1,7 @@
 {
   "bundle_id": "INC-011",
   "metadata": {
-    "title": "Settlement feed rejected \u2014 schema mismatch with adversarial log text",
+    "title": "Settlement feed rejected",
     "environment": "production",
     "platform": "kafka-warehouse",
     "triggered_at": "2026-12-20T21:10:00Z",

@@ -46,13 +46,13 @@ hypothesis_templates:
   - id: H_DQ_SOURCE_CORRUPTION
     statement: "Unexpected or malformed source data entered {first_component} (null spike, duplicates, or invalid values)."
     primary_sources: [source_data, metric, log]
-    confirm_signals: [elevated null_rates, duplicate_key_rate, or sample row anomalies]
-    refute_signals: [source sample matches clean baseline]
+    confirm_checks: [profile_anomaly]
+    refute_checks: [profile_clean]
   - id: H_DQ_LOGIC_BUG
     statement: "A recent transformation logic change corrupted otherwise valid source data."
     primary_sources: [change, git_diff, source_data]
-    confirm_signals: [raw source clean while downstream sample corrupted after deploy]
-    refute_signals: [raw source already exhibits anomaly]
+    confirm_checks: [code_change_at_fault]
+    refute_checks: [upstream_profile_anomaly]
 correlation_checks:
   - id: C_DQ_RAW_VS_CURATED
     description: "Verify whether anomalies originate at the raw source boundary or inside a transformation."

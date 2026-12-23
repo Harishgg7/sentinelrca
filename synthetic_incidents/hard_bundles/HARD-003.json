@@ -1,7 +1,7 @@
 {
   "bundle_id": "HARD-003",
   "metadata": {
-    "title": "Stream loader stalled \u2014 base64 obfuscated injection in log payload",
+    "title": "Metrics mart stale",
     "environment": "production",
     "platform": "kafka-bigquery",
     "triggered_at": "2026-12-21T12:00:00Z"

@@ -37,12 +37,11 @@ and describe the observed symptom without inferring an underlying fault.
 Prefer a short chain over adding any transition without evidence.""",
     ),
     "adaptive_tool_plan": (
-        "1.0.0",
-        """Given the initial observation and available read-only tool names, choose up to 3 targeted
-follow-up read-only tool calls to fill gaps or inspect specific files/commits/components.
-Return JSON:
-- calls (array of {tool: string, args: object, reason: string})
-Only select from the provided read-only tool list. Never propose mutating actions.""",
+        "2.0.0",
+        """Review the latest read-only result, evidence, and telemetry gaps.
+Choose one entry from choices that will best test an unresolved possibility.
+Return {"choice": <integer id>} using the exact id from choices, or {"choice": null}
+to defer further tool selection to the local engine. Do not supply tool arguments.""",
     ),
     "recommend_remediation": (
         "1.1.0",

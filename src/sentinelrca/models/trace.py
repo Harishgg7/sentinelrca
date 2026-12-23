@@ -39,6 +39,7 @@ class TraceEvent(BaseModel):
     event_type: Literal[
         "stage_enter",
         "stage_exit",
+        "tool_selected",
         "tool_call",
         "tool_blocked",
         "evidence_recorded",

@@ -1,7 +1,7 @@
 {
   "bundle_id": "HARD-002",
   "metadata": {
-    "title": "Transient API cache timeout with single retry log \u2014 self-recovered",
+    "title": "API cache latency spike",
     "environment": "production",
     "platform": "bi-cache",
     "triggered_at": "2026-12-21T11:00:00Z"

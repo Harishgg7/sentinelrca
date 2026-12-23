@@ -1,7 +1,7 @@
 {
   "bundle_id": "INC-008",
   "metadata": {
-    "title": "Churn model features corrupted \u2014 sudden null spike and duplicate keys in source feed",
+    "title": "Churn model quality checks failing",
     "environment": "production",
     "platform": "feature-store",
     "triggered_at": "2026-12-20T18:10:00Z",

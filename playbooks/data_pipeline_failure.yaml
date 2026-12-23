@@ -50,18 +50,19 @@ hypothesis_templates:
   - id: H_PIPE_EXEC
     statement: "Task execution inside {first_component} failed due to resource exhaustion, timeout, or scheduler/worker misconfiguration."
     primary_sources: [run_metadata, log, metric, config]
-    confirm_signals: [failed/timed_out status, memory/timeout threshold exceeded]
-    refute_signals: [run succeeded within baseline duration]
+    confirm_checks: [run_failed, metric_breach]
+    refute_checks: [run_healthy]
+    metric_name_contains: [memory, timeout, lag, duration]
   - id: H_PIPE_CHANGE
     statement: "A recent pipeline config or DAG parameter change introduced regression in {first_component}."
     primary_sources: [change, git_diff, config]
-    confirm_signals: [config/code change timestamp precedes first failed run]
-    refute_signals: [no recent change to pipeline definition]
+    confirm_checks: [config_matches_change, code_change_at_fault]
+    refute_checks: [change_after_fault]
   - id: H_PIPE_DEPENDENCY
     statement: "An upstream data source stalled or delayed partition arrival, causing {first_component} to miss its SLA."
     primary_sources: [lineage, run_metadata, source_data]
-    confirm_signals: [upstream run incomplete or empty]
-    refute_signals: [upstream partition arrived on time]
+    confirm_checks: [upstream_late]
+    refute_checks: [upstream_on_time]
 correlation_checks:
   - id: C_PIPE_RUN_VS_CFG
     description: "Correlate first failed run timestamp with pipeline config/memory/timeout changes."

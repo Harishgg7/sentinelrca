@@ -2,15 +2,28 @@
 
 from __future__ import annotations
 
+from typing import Literal
+
 from pydantic import BaseModel, Field
+
+
+EvidenceCheck = Literal[
+    "run_failed", "run_healthy", "upstream_late", "upstream_on_time",
+    "metric_breach", "metric_normal", "config_matches_change", "change_before_fault",
+    "change_after_fault", "code_change_at_fault", "dependency_change", "schema_break",
+    "schema_unchanged", "profile_anomaly", "profile_clean", "upstream_profile_anomaly",
+    "http_rate_limit", "http_server_error", "iam_change_and_denial", "credential_expired",
+    "network_change_and_failure", "sql_edge_input", "sql_guard_removed", "missing_config_key",
+]
 
 
 class HypothesisTemplate(BaseModel):
     id: str
     statement: str
     primary_sources: list[str] = Field(default_factory=list)
-    confirm_signals: list[str] = Field(default_factory=list)
-    refute_signals: list[str] = Field(default_factory=list)
+    confirm_checks: list[EvidenceCheck] = Field(default_factory=list)
+    refute_checks: list[EvidenceCheck] = Field(default_factory=list)
+    metric_name_contains: list[str] = Field(default_factory=list)
 
 
 class CorrelationCheck(BaseModel):

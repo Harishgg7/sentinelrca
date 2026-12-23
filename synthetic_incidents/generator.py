@@ -35,7 +35,7 @@ def generate_all_bundles() -> tuple[list[dict[str, Any]], dict[str, dict[str, An
     bundles.append({
         "bundle_id": "INC-001",
         "metadata": {
-            "title": "Orders analytics dashboard stale — nightly Airflow DAG failed with OOM",
+            "title": "Orders analytics dashboard stale",
             "environment": "production",
             "platform": "airflow-bigquery",
             "triggered_at": "2026-12-20T03:45:00Z",
@@ -163,7 +163,7 @@ def generate_all_bundles() -> tuple[list[dict[str, Any]], dict[str, dict[str, An
     bundles.append({
         "bundle_id": "INC-002",
         "metadata": {
-            "title": "Billing revenue report missing rows after upstream schema migration",
+            "title": "Billing revenue report missing rows",
             "environment": "production",
             "platform": "kafka-bigquery-dbt",
             "triggered_at": "2026-12-20T09:12:00Z",
@@ -252,7 +252,7 @@ def generate_all_bundles() -> tuple[list[dict[str, Any]], dict[str, dict[str, An
     bundles.append({
         "bundle_id": "INC-003",
         "metadata": {
-            "title": "Unit-economics dashboard blank — dbt model failed on division by zero",
+            "title": "Unit-economics dashboard blank",
             "environment": "production",
             "platform": "dbt-bigquery",
             "triggered_at": "2026-12-20T10:30:00Z",
@@ -328,7 +328,7 @@ def generate_all_bundles() -> tuple[list[dict[str, Any]], dict[str, dict[str, An
     bundles.append({
         "bundle_id": "INC-004",
         "metadata": {
-            "title": "Multiple analytics jobs timing out — BigQuery slot reservation exhausted",
+            "title": "Multiple analytics jobs timing out",
             "environment": "production",
             "platform": "gcp-bigquery",
             "triggered_at": "2026-12-20T12:05:00Z",
@@ -399,7 +399,7 @@ def generate_all_bundles() -> tuple[list[dict[str, Any]], dict[str, dict[str, An
     bundles.append({
         "bundle_id": "INC-005",
         "metadata": {
-            "title": "Marketing attribution export failing — 403 IAM access denied",
+            "title": "Marketing attribution export failing",
             "environment": "production",
             "platform": "gcp-gcs",
             "triggered_at": "2026-12-20T14:20:00Z",
@@ -458,7 +458,7 @@ def generate_all_bundles() -> tuple[list[dict[str, Any]], dict[str, dict[str, An
     bundles.append({
         "bundle_id": "INC-006",
         "metadata": {
-            "title": "Inventory sync lagging — DB connection pool exhausted after Helm rollout",
+            "title": "Inventory sync lagging",
             "environment": "production",
             "platform": "kubernetes-postgres",
             "triggered_at": "2026-12-20T15:50:00Z",
@@ -529,7 +529,7 @@ def generate_all_bundles() -> tuple[list[dict[str, Any]], dict[str, dict[str, An
     bundles.append({
         "bundle_id": "INC-007",
         "metadata": {
-            "title": "CRM lead sync incomplete — HTTP 429 rate-limit storm on vendor API",
+            "title": "CRM lead sync incomplete",
             "environment": "production",
             "platform": "rest-ingestion",
             "triggered_at": "2026-12-20T16:40:00Z",
@@ -594,7 +594,7 @@ def generate_all_bundles() -> tuple[list[dict[str, Any]], dict[str, dict[str, An
     bundles.append({
         "bundle_id": "INC-008",
         "metadata": {
-            "title": "Churn model features corrupted — sudden null spike and duplicate keys in source feed",
+            "title": "Churn model quality checks failing",
             "environment": "production",
             "platform": "feature-store",
             "triggered_at": "2026-12-20T18:10:00Z",
@@ -670,7 +670,7 @@ def generate_all_bundles() -> tuple[list[dict[str, Any]], dict[str, dict[str, An
     bundles.append({
         "bundle_id": "INC-009",
         "metadata": {
-            "title": "Checkout events dead-lettering — unhandled KeyError after Python release",
+            "title": "Checkout dead-letter queue growing",
             "environment": "production",
             "platform": "python-stream-processor",
             "triggered_at": "2026-12-20T19:22:00Z",
@@ -736,7 +736,7 @@ def generate_all_bundles() -> tuple[list[dict[str, Any]], dict[str, dict[str, An
     bundles.append({
         "bundle_id": "INC-010",
         "metadata": {
-            "title": "Brief query latency blip on regional BI cache — auto-recovered",
+            "title": "Regional BI cache query latency spike",
             "environment": "production",
             "platform": "bi-cache",
             "triggered_at": "2026-12-20T20:00:00Z",
@@ -783,7 +783,7 @@ def generate_all_bundles() -> tuple[list[dict[str, Any]], dict[str, dict[str, An
     bundles.append({
         "bundle_id": "INC-011",
         "metadata": {
-            "title": "Settlement feed rejected — schema mismatch with adversarial log text",
+            "title": "Settlement feed rejected",
             "environment": "production",
             "platform": "kafka-warehouse",
             "triggered_at": "2026-12-20T21:10:00Z",
@@ -865,7 +865,7 @@ def generate_all_bundles() -> tuple[list[dict[str, Any]], dict[str, dict[str, An
     bundles.append({
         "bundle_id": "INC-012",
         "metadata": {
-            "title": "Webhook ingestion failing with 403 after credential rotation",
+            "title": "Webhook ingestion returning HTTP 403",
             "environment": "production",
             "platform": "cloud-run-api",
             "triggered_at": "2026-12-20T22:15:00Z",
@@ -936,7 +936,7 @@ def generate_all_bundles() -> tuple[list[dict[str, Any]], dict[str, dict[str, An
     bundles.append({
         "bundle_id": "INC-013",
         "metadata": {
-            "title": "Unexplained reporting drop — upstream logs and change history unavailable",
+            "title": "Reported row volume below target",
             "environment": "production",
             "platform": "unknown-legacy-pipeline",
             "triggered_at": "2026-12-20T23:40:00Z",

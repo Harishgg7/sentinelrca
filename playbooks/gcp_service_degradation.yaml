@@ -47,13 +47,14 @@ hypothesis_templates:
   - id: H_GCP_QUOTA
     statement: "Shared GCP quota, slot reservation, or concurrency limit in {first_component} was exhausted or reduced."
     primary_sources: [metric, log, config, change]
-    confirm_signals: [quota/slot utilization near 100%, reservation changed]
-    refute_signals: [utilization well within limits]
+    confirm_checks: [metric_breach]
+    refute_checks: [metric_normal]
+    metric_name_contains: [quota, slot, reservation, concurr]
   - id: H_GCP_CONFIG
     statement: "A GCP service configuration (region, dataset location, autoscaling cap) drifted or was misconfigured."
     primary_sources: [config, change, git_diff, log]
-    confirm_signals: [config change alters region/limits prior to failure]
-    refute_signals: [config matches last healthy baseline]
+    confirm_checks: [config_matches_change]
+    refute_checks: [change_after_fault]
 correlation_checks:
   - id: C_GCP_MULTI_JOB
     description: "Check whether concurrent jobs sharing the same cloud service experienced synchronized degradation."

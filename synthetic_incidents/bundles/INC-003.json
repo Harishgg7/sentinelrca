@@ -1,7 +1,7 @@
 {
   "bundle_id": "INC-003",
   "metadata": {
-    "title": "Unit-economics dashboard blank \u2014 dbt model failed on division by zero",
+    "title": "Unit-economics dashboard blank",
     "environment": "production",
     "platform": "dbt-bigquery",
     "triggered_at": "2026-12-20T10:30:00Z",

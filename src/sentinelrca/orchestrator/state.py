@@ -53,6 +53,8 @@ class InvestigationState:
     iteration: int = 0
     human_feedback: str | None = None
     telemetry_gaps: list[str] = field(default_factory=list)
+    attempted_investigation_tools: set[tuple[str, tuple[tuple[str, str | int], ...]]] = field(default_factory=set)
+    planner_requests: int = 0
 
     # Stage outputs
     playbook: Playbook | None = None

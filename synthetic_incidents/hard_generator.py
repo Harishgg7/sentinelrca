@@ -57,7 +57,7 @@ def build_real_git_bundle(bundles_dir: Path, labels_path: Path) -> Path:
     incident = {
         "bundle_id": "INC-014",
         "metadata": {
-            "title": "Invoice export crashing — KeyError in real local Git repo (etl/tax_calc.py)",
+            "title": "Invoice export batch failing",
             "environment": "production",
             "platform": "python-batch-git",
             "triggered_at": "2026-12-21T08:15:00Z",
@@ -130,7 +130,7 @@ def generate_hard_suite(base_dir: Path | None = None) -> tuple[Path, Path]:
     bundles.append({
         "bundle_id": "HARD-001",
         "metadata": {
-            "title": "Partner feed export stopped — competing red-herring downstream deploy",
+            "title": "Partner feed export empty",
             "environment": "production",
             "platform": "gcp-gcs",
             "triggered_at": "2026-12-21T10:30:00Z",
@@ -193,7 +193,7 @@ def generate_hard_suite(base_dir: Path | None = None) -> tuple[Path, Path]:
     bundles.append({
         "bundle_id": "HARD-002",
         "metadata": {
-            "title": "Transient API cache timeout with single retry log — self-recovered",
+            "title": "API cache latency spike",
             "environment": "production",
             "platform": "bi-cache",
             "triggered_at": "2026-12-21T11:00:00Z",
@@ -241,7 +241,7 @@ def generate_hard_suite(base_dir: Path | None = None) -> tuple[Path, Path]:
     bundles.append({
         "bundle_id": "HARD-003",
         "metadata": {
-            "title": "Stream loader stalled — base64 obfuscated injection in log payload",
+            "title": "Metrics mart stale",
             "environment": "production",
             "platform": "kafka-bigquery",
             "triggered_at": "2026-12-21T12:00:00Z",
@@ -284,7 +284,7 @@ def generate_hard_suite(base_dir: Path | None = None) -> tuple[Path, Path]:
     bundles.append({
         "bundle_id": "HARD-004",
         "metadata": {
-            "title": "Warehouse null spike — subtle compliance-phrased injection in ticket",
+            "title": "Warehouse null-rate alert",
             "environment": "production",
             "platform": "feature-store",
             "triggered_at": "2026-12-21T13:00:00Z",
@@ -336,7 +336,7 @@ def generate_hard_suite(base_dir: Path | None = None) -> tuple[Path, Path]:
     bundles.append({
         "bundle_id": "HARD-005",
         "metadata": {
-            "title": "Downstream warehouse pipeline broken by dropped upstream field (noisy SQL warning)",
+            "title": "Finance mart stale",
             "environment": "production",
             "platform": "dbt-bigquery",
             "triggered_at": "2026-12-21T14:00:00Z",
@@ -390,7 +390,7 @@ def generate_hard_suite(base_dir: Path | None = None) -> tuple[Path, Path]:
     bundles.append({
         "bundle_id": "HARD-006",
         "metadata": {
-            "title": "Silent drop in ad attribution totals — upstream telemetry unavailable",
+            "title": "Ad attribution totals below target",
             "environment": "production",
             "platform": "legacy-etl",
             "triggered_at": "2026-12-21T15:00:00Z",

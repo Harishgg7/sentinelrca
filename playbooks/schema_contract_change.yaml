@@ -46,13 +46,12 @@ hypothesis_templates:
   - id: H_SCHEMA_BREAK
     statement: "Upstream producer {first_component} introduced a breaking schema or contract change that downstream consumers cannot parse."
     primary_sources: [source_data, change, git_diff, log]
-    confirm_signals: [schema_before differs from schema_current, migration commit found]
-    refute_signals: [schema unchanged across samples]
+    confirm_checks: [schema_break]
+    refute_checks: [schema_unchanged]
   - id: H_SCHEMA_CONSUMER
     statement: "A downstream transformation query references an obsolete column name or outdated type expectation."
     primary_sources: [repo_file, git_diff, log]
-    confirm_signals: [SQL/code references removed field]
-    refute_signals: [consumer already supports both schema versions]
+    confirm_checks: [code_change_at_fault]
 correlation_checks:
   - id: C_SCHEMA_DIFF
     description: "Match removed/renamed/retyped columns in source_data against failing log/code references."

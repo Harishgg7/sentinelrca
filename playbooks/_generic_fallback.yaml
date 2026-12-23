@@ -32,18 +32,18 @@ hypothesis_templates:
   - id: H_GEN_CHANGE
     statement: "A recent code, configuration, or infrastructure change in {first_component} coincides with the onset of the anomaly."
     primary_sources: [change, git_log, git_diff, config]
-    confirm_signals: [change preceded first error, diff touches failing component]
-    refute_signals: [no changes within lookback window]
+    confirm_checks: [change_before_fault]
+    refute_checks: [change_after_fault]
   - id: H_GEN_UPSTREAM
     statement: "An upstream dependency degraded or stopped producing expected outputs prior to the alert on {alerted_component}."
     primary_sources: [lineage, run_metadata, log, metric]
-    confirm_signals: [upstream timestamp precedes downstream alert]
-    refute_signals: [all upstream runs healthy and within baseline]
+    confirm_checks: [upstream_late]
+    refute_checks: [upstream_on_time]
   - id: H_GEN_RESOURCE
     statement: "Transient or sustained capacity/service degradation impacted {first_component}."
     primary_sources: [metric, log, run_metadata]
-    confirm_signals: [metric deviation from baseline, retries or timeouts]
-    refute_signals: [metrics flat near baseline]
+    confirm_checks: [metric_breach, run_failed]
+    refute_checks: [metric_normal, run_healthy]
 correlation_checks:
   - id: C_GEN_TIMELINE
     description: "Compare change and upstream error timestamps against downstream alert timestamp."

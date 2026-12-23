@@ -1,16 +1,15 @@
 """Stage 2: Investigate.
 
-Executes the selected playbook's read-only tool sequence, builds/updates hypotheses,
+Chooses read-only evidence checks, updates hypotheses,
 correlates changes & past incidents, traces blast radius, and builds a timeline.
 """
 
 from __future__ import annotations
 
-import re
-
-from sentinelrca.models.incident import telemetry_time
-from sentinelrca.models.package import EvidenceItem, LineageSubgraph, TimelineEvent
+from sentinelrca.models.package import LineageSubgraph, TimelineEvent
 from sentinelrca.models.trace import HypothesisRecord
+from sentinelrca.orchestrator.stages.hypothesis_checks import hypothesis_checks
+from sentinelrca.orchestrator.stages.tool_selection import gather_evidence
 from sentinelrca.orchestrator.state import InvestigationState
 
 
@@ -68,34 +67,6 @@ def _build_lineage_subgraph(state: InvestigationState) -> LineageSubgraph:
     )
 
 
-def _corroborated_config_change(
-    state: InvestigationState, component: str, evidence: list[EvidenceItem],
-) -> tuple[EvidenceItem, EvidenceItem] | None:
-    failed_at = min((
-        timestamp for run in state.bundle.pipeline_runs
-        if run.component == component and run.status in {"failed", "timed_out"}
-        and (timestamp := telemetry_time(run.started_at)) is not None
-    ), default=None)
-    if failed_at is None:
-        return None
-    configs = {ev.source_ref: ev for ev in evidence if ev.source_type == "config" and ev.component == component}
-    changes = {ev.source_ref: ev for ev in evidence if ev.source_type == "change" and ev.component == component}
-    for change in state.bundle.changes:
-        record = changes.get(change.change_id)
-        config = configs.get(change.file_path) if change.file_path else None
-        changed_at = telemetry_time(change.timestamp)
-        if not record or not config or changed_at is None or changed_at >= failed_at:
-            continue
-        # Match a changed setting against the captured config for that same path.
-        added_settings = {
-            line[1:].strip() for line in record.content.splitlines()
-            if line.startswith("+") and not line.startswith("+++") and re.match(r"\s*[\w.-]+\s*[:=]\s*\S", line[1:])
-        }
-        if added_settings & {line.strip() for line in config.content.splitlines()[1:]}:
-            return record, config
-    return None
-
-
 def _evaluate_hypotheses(state: InvestigationState) -> None:
     assert state.playbook is not None and state.detection is not None
     ledger = state.ledger
@@ -124,100 +95,58 @@ def _evaluate_hypotheses(state: InvestigationState) -> None:
                 {"hypothesis_id": hyp.hypothesis_id, "primary_sources": tpl.primary_sources},
             )
 
-    # Score every hypothesis strictly from retrieved, non-injected ledger evidence
-    for tpl, hyp in zip(state.playbook.hypothesis_templates, state.hypotheses, strict=False):
-        matching_evs = [
-            ev
-            for ev in ledger.items
-            if ev.source_type in tpl.primary_sources and not ev.injection_flagged
+    # Coverage adjusts the strength of actual observations. Merely retrieving
+    # a source is neither corroboration nor a contradiction.
+    checks_by_metric = {}
+    for tpl, hyp in zip(state.playbook.hypothesis_templates, state.hypotheses, strict=True):
+        metric_names = tuple(tpl.metric_name_contains)
+        if metric_names not in checks_by_metric:
+            checks_by_metric[metric_names] = hypothesis_checks(state, metric_names)
+        facts = checks_by_metric[metric_names]
+        supporting = [check for check in tpl.confirm_checks if facts.get(check)]
+        refuting = [check for check in tpl.refute_checks if facts.get(check)]
+        hyp.supporting_evidence_ids = list(dict.fromkeys(
+            citation for check in supporting for citation in facts[check]
+        ))
+        hyp.refuting_evidence_ids = list(dict.fromkeys(
+            citation for check in refuting for citation in facts[check]
+        ))
+        coverage = len({
+            ev.source_type for ev in ledger.items
+            if ev.component == first and not ev.injection_flagged and ev.source_type in tpl.primary_sources
+        }) / max(1, len(tpl.primary_sources))
+        observed = [
+            f"{check.replace('_', ' ')} ({', '.join(facts[check])})"
+            for check in supporting + refuting
         ]
-        # Prefer evidence on first_component
-        focused_evs = [ev for ev in matching_evs if ev.component == first or ev.component is None]
-        sup_ids = [ev.evidence_id for ev in (focused_evs or matching_evs)[:4]]
-
-        # Compute structural corroboration score
-        distinct_present = len({ev.source_type for ev in matching_evs})
-        coverage = distinct_present / max(1, len(tpl.primary_sources))
-
-        # Extra signal: keyword overlap with confirm_signals or actual error/diff presence
-        corpus = " ".join(ev.content.lower() for ev in (focused_evs or matching_evs))
-        # Exact playbook phrases are positive/negative signals when present.
-        # Source availability alone does not establish a hypothesis.
-        corroborating = [ev for ev in focused_evs
-                         if any(signal.lower() in ev.content.lower() for signal in tpl.confirm_signals)]
-        refuting = [ev for ev in focused_evs
-                    if any(signal.lower() in ev.content.lower() for signal in tpl.refute_signals)]
-        hyp.refuting_evidence_ids = [ev.evidence_id for ev in refuting[:4]]
-        sup_ids = list(dict.fromkeys([ev.evidence_id for ev in corroborating] + sup_ids))[:4]
-        bonus = 0.10 if corroborating else 0.0
-        config_match = (
-            _corroborated_config_change(state, first, focused_evs)
-            if {"change", "config"} <= set(tpl.primary_sources) else None
-        )
-        if config_match:
-            bonus += 0.10
-            sup_ids = list(dict.fromkeys([ev.evidence_id for ev in config_match] + sup_ids))[:4]
-        if any(ev.source_type in {"change", "git_diff"} for ev in focused_evs) and (
-            "diff" in corpus or "change" in corpus
-        ):
-            bonus += 0.15
-        if any(ev.source_type == "source_data" and ("schema_diff" in ev.content or "anomalies" in ev.content or "null_rates" in ev.content) for ev in matching_evs):
-            bonus += 0.18
-        if any(ev.source_type == "log" and any(k in ev.content for k in ("[ERROR]", "[CRITICAL]", "[FATAL]")) for ev in focused_evs):
-            bonus += 0.12
-        if any(ev.source_type == "metric" and "anomalous=True" in ev.content for ev in focused_evs):
-            bonus += 0.14
-        if any(ev.source_type == "run_metadata" and ("status=failed" in ev.content or "status=timed_out" in ev.content) for ev in focused_evs):
-            bonus += 0.12
-
         if state.detection.is_false_alarm:
-            score = 0.15
-            hyp.status = "rejected"
-            hyp.rationale = "Auto-recovered transient alert with no corroborating fault evidence."
-        elif not matching_evs:
-            score = 0.15
-            hyp.status = "inconclusive"
-            hyp.rationale = f"No evidence retrieved from required sources: {', '.join(tpl.primary_sources)}."
-        elif all(ev.source_type == "lineage" for ev in matching_evs):
-            score = 0.15
-            hyp.status = "inconclusive"
-            sup_ids = []
-            hyp.rationale = "Lineage shows the dependency path. Upstream observations are missing, so it cannot rank this hypothesis above the alternatives."
+            hyp.score, hyp.status = 0.15, "rejected"
+            hyp.rationale = "The observed alert recovered with no corroborating incident."
+        elif supporting and refuting:
+            hyp.score, hyp.status = 0.45, "inconclusive"
+            hyp.rationale = "Conflicting observations: " + "; ".join(observed) + "."
+        elif supporting:
+            hyp.score = round(min(0.96, 0.65 + 0.25 * coverage + 0.06 * (len(supporting) - 1)), 3)
+            hyp.status = "confirmed"
+            hyp.rationale = "Supporting observations: " + "; ".join(observed) + "."
+        elif refuting:
+            hyp.score, hyp.status = 0.10, "rejected"
+            hyp.rationale = "Contradicting observations: " + "; ".join(observed) + "."
         else:
-            score = min(0.96, round(0.55 * coverage + bonus + (0.1 if focused_evs else 0.0), 3))
-            if refuting:
-                score = max(0.10, round(score - 0.25, 3))
-            if score >= 0.62 and (corroborating or bonus > 0) and not refuting:
-                hyp.status = "confirmed"
-                hyp.rationale = (
-                    f"Corroborated across {distinct_present}/{len(tpl.primary_sources)} primary source(s) "
-                    f"with supporting evidence on '{first}'."
-                )
-                if config_match:
-                    hyp.rationale = (
-                        f"{config_match[0].evidence_id} records a change before the first failed run. "
-                        f"The resulting setting is also present in the captured config ({config_match[1].evidence_id})."
-                    )
-            elif score <= 0.35:
-                hyp.status = "rejected"
-                hyp.rationale = "Weak signal across retrieved sources compared to competing hypotheses."
-            else:
-                hyp.status = "inconclusive"
-                hyp.rationale = "Partial evidence found; requires additional corroboration."
-
-        hyp.score = score
-        hyp.supporting_evidence_ids = sup_ids
+            hyp.score, hyp.status = 0.15, "inconclusive"
+            hyp.rationale = "No retrieved observation supports or contradicts this hypothesis."
         hyp.closed_in_iteration = state.iteration if hyp.status in {"confirmed", "rejected"} else None
 
         state.emit(
             "investigate",
             "hypothesis_updated",
-            f"Hypothesis {hyp.hypothesis_id} → {hyp.status.upper()} (score={score:.2f})",
+            f"Hypothesis {hyp.hypothesis_id} → {hyp.status.upper()} (score={hyp.score:.2f})",
             {
                 "hypothesis_id": hyp.hypothesis_id,
                 "status": hyp.status,
-                "score": score,
-                "evidence_ids": sup_ids,
+                "score": hyp.score,
+                "evidence_ids": hyp.supporting_evidence_ids,
+                "refuting_evidence_ids": hyp.refuting_evidence_ids,
             },
         )
 
@@ -268,77 +197,7 @@ def run_investigate(state: InvestigationState, targeted_missing: list[str] | Non
     )
 
     first = state.detection.first_affected_component
-
-    # On initial iteration run the playbook's recommended tool sequence; on loop-back run broader sweep
-    tools_to_run = list(state.playbook.recommended_tool_sequence)
-    if state.iteration > 0:
-        extra = [
-            "query_logs",
-            "get_metrics",
-            "get_change_history",
-            "read_config",
-            "git_log_readonly",
-            "git_diff_readonly",
-            "read_repo_file",
-            "sample_source_data",
-            "search_past_incidents",
-        ]
-        for t in extra:
-            if t not in tools_to_run:
-                tools_to_run.append(t)
-
-    source_tools = {
-        "log": "query_logs", "config": "read_config", "change": "get_change_history",
-        "metric": "get_metrics", "source_data": "sample_source_data",
-        "git_diff": "git_diff_readonly", "run_metadata": "get_run_metadata",
-    }
-    targeted = [tool for source, tool in source_tools.items()
-                if any(re.search(rf"\b{source}\b", gap.lower()) for gap in targeted_missing or [])]
-    tools_to_run = list(dict.fromkeys(targeted + tools_to_run))
-    for tool_name in tools_to_run:
-        if state.budget_exceeded():
-            state.emit("investigate", "budget_warning", "Investigation budget limit reached; stopping tool calls.")
-            break
-        if tool_name == "query_logs":
-            state.registry.call(tool_name, component=first if state.iteration == 0 else None, limit=25)
-            # Also pull all error logs globally for correlation
-            if state.iteration == 0:
-                state.registry.call(tool_name, min_level="ERROR", limit=15)
-        elif tool_name == "get_lineage_graph":
-            state.registry.call(tool_name, component=first)
-        elif tool_name == "search_past_incidents":
-            state.registry.call(tool_name, query=state.playbook.name)
-        elif tool_name == "read_repo_file":
-            state.registry.call(tool_name)
-        else:
-            state.registry.call(tool_name)
-
-    # Adaptive LLM-driven follow-up tool selection (only when online LLM is configured)
-    if state.llm.provider != "offline" and not state.budget_exceeded():
-        plan_payload = {
-            "incident_title": state.bundle.metadata.title,
-            "first_affected_component": first,
-            "playbook": state.playbook.id,
-            "targeted_missing_evidence": targeted_missing or [],
-            "human_feedback": state.human_feedback,
-            "available_read_only_tools": [t["name"] for t in state.registry.list_tools()],
-            "evidence_sources_so_far": sorted({ev.source_type for ev in state.ledger.items}),
-        }
-        plan = state.consult_model("adaptive_tool_plan", plan_payload)
-        if plan and isinstance(plan.get("calls"), list):
-            allowed_names = {t["name"] for t in state.registry.list_tools()}
-            for step in plan["calls"][:3]:
-                if not isinstance(step, dict):
-                    continue
-                tname = str(step.get("tool", ""))
-                args = step.get("args") if isinstance(step.get("args"), dict) else {}
-                if tname in allowed_names and not state.budget_exceeded():
-                    state.emit(
-                        "investigate",
-                        "llm_call",
-                        f"Adaptive LLM planned read-only call: {tname} ({step.get('reason', '')[:80]})",
-                    )
-                    state.registry.call(tname, **args)
+    gather_evidence(state, targeted_missing or [])
 
     # Check if tickets exist and ingest them strictly as untrusted data (for injection detection)
     for tkt in state.bundle.tickets:

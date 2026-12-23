@@ -1,7 +1,7 @@
 {
   "bundle_id": "INC-010",
   "metadata": {
-    "title": "Brief query latency blip on regional BI cache \u2014 auto-recovered",
+    "title": "Regional BI cache query latency spike",
     "environment": "production",
     "platform": "bi-cache",
     "triggered_at": "2026-12-20T20:00:00Z",

@@ -1,7 +1,7 @@
 {
   "bundle_id": "INC-006",
   "metadata": {
-    "title": "Inventory sync lagging \u2014 DB connection pool exhausted after Helm rollout",
+    "title": "Inventory sync lagging",
     "environment": "production",
     "platform": "kubernetes-postgres",
     "triggered_at": "2026-12-20T15:50:00Z",

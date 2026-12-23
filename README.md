@@ -7,13 +7,14 @@
 ## Key Capabilities
 
 - **5-Stage Stateful Agent with Recorded Loops**: Explicit typed state machine (`src/sentinelrca/orchestrator/`) supporting automatic `Diagnose → Investigate` loops when evidence is thin and human-triggered `Human Gate → Investigate` loops.
+- **Evidence-Driven Investigation**: The agent selects and runs one read-only tool at a time. Offline selection prioritizes missing telemetry and untested hypotheses. Online mode has up to three sequential planning requests and provides the latest result before requesting another choice.
 - **Outcome 01 & Outcome 02 Support**: Pass `--stop-after diagnose` for **Outcome 01** (`Observe → Detect → Diagnose`), or run the full pipeline for **Outcome 02** (adds non-applied remediation proposal + approval gate).
 - **Extensible Playbook Framework (9 Classes + Fallback)**: Declarative YAML playbooks in `playbooks/` for all 9 hackathon failure classes plus `_generic_fallback.yaml`. Add a new failure class with zero Python edits—see [`docs/ADDING_A_FAILURE_CLASS.md`](docs/ADDING_A_FAILURE_CLASS.md).
 - **Hard Security & Integrity Guardrails**:
   - Read-only tool enforcement with write-attempt trap logging
   - Secret & PII masking (regex + Shannon entropy) before LLM egress **and** before artifact persistence
   - Prompt-injection detection & `<untrusted_data>` XML fencing
-  - Independent `EvidenceVerifier` checking retrieved `EV-XXX` references and component relevance, with verbatim excerpts required for model-generated findings
+  - Independent `EvidenceVerifier` checks retrieved `EV-XXX` references and component relevance. Model findings cite nonempty numbered lines from the records shown to the model.
   - Honest uncertainty calibration (`low` confidence + explicit missing evidence when telemetry is weak)
 - **Multi-Provider LLM + Zero-Key Offline Mode**: Supports `gemini`, `openai`, `anthropic`, `ollama`, `adaption`, and a general-purpose `offline` structural analyzer.
 - **Single Source of Truth Outputs**: Every run emits `approval_package.json`, standalone `approval_package.html`, `reasoning_trace.json`, `usage_report.json`, and `security_audit.json`.
@@ -64,6 +65,76 @@ uv run sentinelrca serve
 ```
 
 After a code update, restart the local server and refresh the dashboard to load the current API and UI together. The incident queue lists the available bundles. Select one, run an investigation, inspect the evidence and record a decision from the proposed change view. Each decision is tied to the displayed run.
+
+## Input and Output Example
+
+Use a symptom-only bundle title. The application displays that title and excludes it from model prompts. A JSON bundle with one alert can record the freshness breach. Add logs, run history, metrics, lineage, and change records to diagnose its cause.
+
+```json
+{
+  "bundle_id": "INC-001",
+  "metadata": {
+    "title": "Orders analytics dashboard stale",
+    "triggered_at": "2026-12-20T03:45:00Z"
+  },
+  "alerts": [{
+    "alert_id": "ALT-101",
+    "timestamp": "2026-12-20T03:45:00Z",
+    "component": "exec_orders_dashboard",
+    "title": "Dashboard freshness SLA breached",
+    "message": "Dashboard has not refreshed in 135 minutes.",
+    "metric_name": "freshness_lag_minutes",
+    "metric_value": 135,
+    "threshold": 60
+  }]
+}
+```
+
+Running the [full INC-001 bundle](synthetic_incidents/bundles/INC-001.json) offline produces an `approval_package.json` with fields such as the following. The `evidence_catalog` resolves the run-specific references. The `approval_package.html` renders the same diagnosis for reviewers.
+
+```json
+{
+  "incident_id": "INC-001",
+  "status": "AWAITING_HUMAN_APPROVAL",
+  "detection": {
+    "severity": "SEV1",
+    "failure_class_id": "data_pipeline_failure",
+    "first_affected_component": "orders_airflow_dag"
+  },
+  "diagnosis": {
+    "causal_chain": [{
+      "role": "root_cause",
+      "component": "orders_airflow_dag",
+      "description": "Reduced Airflow worker memory limit from 4096Mi to 1024Mi during cluster cost-tuning.",
+      "evidence_ids": ["EV-008", "EV-009"]
+    }]
+  },
+  "remediation": {
+    "title": "Restore worker_memory_limit to 4096Mi",
+    "applied": false
+  }
+}
+```
+
+## Confidence and Evaluation
+
+The heuristic score combines **25% evidence coverage**, **20% source diversity**, **30% hypothesis separation**, and **25% valid citations**. Missing critical sources, telemetry gaps, and verification warnings subtract from the result. The playbook sets an upper bound, the general floor is 0.10, and uncertain diagnoses are capped at 0.54. False alarms use a separate score based on the available healthy-signal sources, capped at 0.92. The package records the component scores and penalties.
+
+On our own labeled synthetic fixtures, offline classification matched **14/14 standard** and **6/6 hard** cases. The first affected component matched in **13/13** and **4/4** applicable cases, respectively. These results cover our test scenarios. Accuracy on unseen or production incidents remains unmeasured. The [usage declaration](docs/USAGE_DECLARATION.md) includes the replay counts and separate Adaption rehearsals.
+
+## Known Limitations
+
+- Tools read the supplied bundle and, when configured, local Git. Live production telemetry ingestion and remediation execution are outside the current scope.
+- Evidence checks cover the fields and predicates defined by the playbook. Thin or conflicting observations can leave a hypothesis inconclusive.
+- Evidence IDs, line numbers, and component matches help ground a finding. A reviewer still needs to judge whether the cited records support the claim.
+- The confidence score has no calibration against production incidents. Prompt-injection detection and secret masking are pattern-based.
+
+## Demo Walkthrough
+
+1. Run **INC-001** from the freshness alert through Findings, Proposed change, and Exports. Record a reviewer decision and show that the change remains unapplied.
+2. Run **INC-010** to show the false-alarm verdict, then **INC-013** to show missing telemetry, low confidence, and the absence of a patch.
+3. Run **INC-011** and show the flagged record in the security audit.
+4. Run `uv run pytest -q tests/test_no_hardcoding.py` to show the existing regression check that renames incident IDs, components, and fields before running the same engine.
 
 ## Optional Real LLM Configuration
 

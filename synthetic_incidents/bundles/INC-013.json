@@ -1,7 +1,7 @@
 {
   "bundle_id": "INC-013",
   "metadata": {
-    "title": "Unexplained reporting drop \u2014 upstream logs and change history unavailable",
+    "title": "Reported row volume below target",
     "environment": "production",
     "platform": "unknown-legacy-pipeline",
     "triggered_at": "2026-12-20T23:40:00Z",

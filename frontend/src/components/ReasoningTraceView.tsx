@@ -12,7 +12,7 @@ export const ReasoningTraceView: React.FC<Props> = ({ pkg, trace, onInspectEvide
   const [filter, setFilter] = useState<'all' | 'tools' | 'loops' | 'security'>('all');
   const events = trace?.events || [];
   const filtered = events.filter((ev) => {
-    if (filter === 'tools') return ev.event_type === 'tool_call' || ev.event_type === 'tool_blocked';
+    if (filter === 'tools') return ['tool_selected', 'tool_call', 'tool_blocked'].includes(ev.event_type);
     if (filter === 'loops') return ev.event_type === 'loop_recorded';
     if (filter === 'security') return ev.event_type === 'security_flag' || ev.event_type === 'tool_blocked';
     return true;

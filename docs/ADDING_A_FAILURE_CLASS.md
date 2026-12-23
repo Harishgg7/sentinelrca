@@ -37,8 +37,9 @@ hypothesis_templates:
   - id: H_DRIFT_SOURCE
     statement: "Upstream feature distribution shifted prior to prediction degradation in {first_component}."
     primary_sources: [metric, source_data]
-    confirm_signals: [psi threshold exceeded, null or outlier shift]
-    refute_signals: [source distribution matches baseline]
+    confirm_checks: [metric_breach]
+    refute_checks: [metric_normal]
+    metric_name_contains: [psi]
 correlation_checks:
   - id: C_DRIFT_TIMELINE
     description: "Align feature distribution shift timestamp with prediction score drop."
@@ -60,6 +61,11 @@ remediation_patterns:
 ```
 
 ## Step 2: Validate Playbooks
+
+Use the supported predicates from [the playbook model](../src/sentinelrca/models/playbook.py) in
+each hypothesis. For example, the metric checks use timestamped samples and a declared threshold
+or baseline, filtered by the optional metric-name fragments. Omit checks for claims the available
+telemetry cannot test. Older custom playbooks can replace free-text signals with these predicates.
 
 ```powershell
 uv run sentinelrca validate-playbooks

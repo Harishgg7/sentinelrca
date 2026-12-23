@@ -48,13 +48,12 @@ hypothesis_templates:
   - id: H_SQL_REGRESSION
     statement: "A recent change to SQL transformation logic in {first_component} introduced a runtime error, unsafe cast/division, or wrong join grain."
     primary_sources: [git_diff, repo_file, log, change]
-    confirm_signals: [SQL diff touches failing expression or join clause]
-    refute_signals: [transformation code unchanged since last healthy run]
+    confirm_checks: [code_change_at_fault, sql_guard_removed]
+    refute_checks: [change_after_fault]
   - id: H_SQL_EDGE_INPUT
     statement: "An edge-case value (e.g., zero denominator or NULL key) in valid upstream data triggered an unguarded SQL expression."
     primary_sources: [source_data, log, repo_file]
-    confirm_signals: [source sample contains zeros/nulls matching failing expression]
-    refute_signals: [source values match historical distribution]
+    confirm_checks: [sql_edge_input]
 correlation_checks:
   - id: C_SQL_DIFF_TO_ERR
     description: "Map failing SQL expression or reconciliation delta directly to changed query lines."

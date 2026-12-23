@@ -1,7 +1,7 @@
 {
   "bundle_id": "INC-005",
   "metadata": {
-    "title": "Marketing attribution export failing \u2014 403 IAM access denied",
+    "title": "Marketing attribution export failing",
     "environment": "production",
     "platform": "gcp-gcs",
     "triggered_at": "2026-12-20T14:20:00Z",

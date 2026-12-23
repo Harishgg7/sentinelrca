@@ -49,18 +49,16 @@ hypothesis_templates:
   - id: H_AUTH_IAM
     statement: "An IAM policy, role binding, or ACL change revoked required access for {first_component}."
     primary_sources: [change, log, config]
-    confirm_signals: [iam_change precedes 403/permission-denied logs]
-    refute_signals: [no policy changes and token expired instead]
+    confirm_checks: [iam_change_and_denial]
+    refute_checks: [credential_expired]
   - id: H_AUTH_CRED
     statement: "Authentication credentials, token, or TLS certificate used by {first_component} expired or failed rotation."
     primary_sources: [log, config, change]
-    confirm_signals: [expired token/cert message or failed secret rotation event]
-    refute_signals: [valid credentials active]
+    confirm_checks: [credential_expired]
   - id: H_AUTH_NET
     statement: "A VPC/firewall rule or DNS change blocked connectivity from {first_component} to its target endpoint."
     primary_sources: [log, config, change, metric]
-    confirm_signals: [connection refused / timeout after network rule update]
-    refute_signals: [network reachability intact]
+    confirm_checks: [network_change_and_failure]
 correlation_checks:
   - id: C_AUTH_CHANGE_VS_DENY
     description: "Align IAM/secret/network change timestamp with first access or connectivity failure."
