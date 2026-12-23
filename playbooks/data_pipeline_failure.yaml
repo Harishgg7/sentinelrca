@@ -75,8 +75,8 @@ evidence_requirements:
   critical_sources: [run_metadata, log]
 remediation_patterns:
   - fix_type: config_change
-    title: "Adjust pipeline runtime configuration or revert regressive DAG change"
-    description: "Restore safe worker memory, timeout, concurrency, or checkpoint parameters and re-verify SLA freshness."
+    title: "Restore the last known good pipeline setting"
+    description: "Restore the evidence-backed pipeline parameter to the last successful configuration and verify freshness in staging."
     risks:
       - "Higher memory/concurrency settings may increase compute cost"
       - "Backfill replay could temporarily spike downstream load"

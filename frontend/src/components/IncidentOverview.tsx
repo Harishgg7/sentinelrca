@@ -78,6 +78,9 @@ export function IncidentOverview({ pkg, reviewStatus, onInspectEvidence, onOpenF
       <section className="incident-details" aria-labelledby="incident-details-title">
         <div className="block-heading"><h2 id="incident-details-title"><ListTree size={17} /> Impact</h2></div>
         <dl>
+          <div><dt>Assessment</dt><dd>{detection.is_false_alarm ? 'False alarm' : uncertainty.is_uncertain ? 'Incident · cause uncertain' : 'Real incident'}</dd></div>
+          <div><dt>Failure domain</dt><dd>{detection.failure_class}</dd></div>
+          <div><dt>Severity and rationale</dt><dd>{detection.severity} · {detection.severity_justification}</dd></div>
           <div><dt>First affected component</dt><dd><code>{detection.first_affected_component}</code></dd></div>
           <div><dt>Downstream components</dt><dd>{detection.downstream_impacted.length}</dd></div>
           <div><dt>SLA impact</dt><dd>{detection.sla_impact}</dd></div>

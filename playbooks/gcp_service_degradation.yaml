@@ -64,8 +64,8 @@ evidence_requirements:
   critical_sources: [metric, log, config]
 remediation_patterns:
   - fix_type: infra_change
-    title: "Adjust GCP service quota/reservation/region config or escalate to cloud provider"
-    description: "Restore reservation capacity, fix misconfigured region/autoscaling bounds, or throttle non-critical batch workloads."
+    title: "Restore the last healthy capacity setting"
+    description: "Ask the cloud service owner to restore the last healthy setting for the constrained resource identified by the evidence."
     risks:
       - "Increasing slot/worker reservations impacts monthly cloud spend"
     validation_steps:

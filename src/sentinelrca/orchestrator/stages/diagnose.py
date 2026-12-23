@@ -110,7 +110,10 @@ def run_diagnose(state: InvestigationState) -> list[str]:
 
     # Optional external LLM synthesis over strictly redacted, fenced evidence
     if state.llm.provider != "offline" and not state.detection.is_false_alarm:
-        evidence, shown = _numbered_evidence(state.ledger.items)
+        evidence, shown = _numbered_evidence([
+            item for item in state.ledger.items if item.source_type != "alert"
+            or item.source_ref in state.detection.grouped_alert_ids
+        ])
         available_sources = {item.source_type for item, _ in shown.values()}
         missing = [source for source in state.playbook.evidence_requirements.critical_sources
                    if source not in available_sources]
@@ -155,6 +158,7 @@ def run_diagnose(state: InvestigationState) -> list[str]:
             alerted_components=state.detection.alerted_components,
             hypotheses=state.hypotheses,
             is_false_alarm=state.detection.is_false_alarm,
+            grouped_alert_ids=state.detection.grouped_alert_ids,
         )
 
     # Independent verification & confidence calibration
@@ -165,6 +169,7 @@ def run_diagnose(state: InvestigationState) -> list[str]:
         playbook=state.playbook,
         is_false_alarm=state.detection.is_false_alarm,
         telemetry_gaps=state.telemetry_gaps,
+        suppressed_alert_ids=state.detection.suppressed_noise_ids,
     )
 
     if uncertainty.is_uncertain:
@@ -174,7 +179,10 @@ def run_diagnose(state: InvestigationState) -> list[str]:
     state.diagnosis = DiagnosisSummary(
         symptom_summary=symptom_summary or "",
         root_cause_summary=root_cause_summary or "",
-        causal_chain=verified_chain,
+        causal_chain=[
+            link.model_copy(update={"step": step})
+            for step, link in enumerate((item for item in verified_chain if item.evidence_ids), 1)
+        ],
         evidence_ids_cited=cited_ids,
         verification_warnings=warnings,
         confidence_breakdown=breakdown,

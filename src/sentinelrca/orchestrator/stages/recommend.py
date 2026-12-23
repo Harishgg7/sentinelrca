@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from sentinelrca.llm.offline_analyzer import OfflineStructuralAnalyzer
+from sentinelrca.llm.patch_validation import validate_proposed_patch
 from sentinelrca.models.package import RemediationProposal
 from sentinelrca.orchestrator.state import InvestigationState
 
@@ -50,6 +51,7 @@ def run_recommend(state: InvestigationState) -> None:
                 # Redact any secrets that might appear inside LLM-suggested diff
                 if proposal.minimal_diff:
                     proposal.minimal_diff, _ = state.redactor.redact_text(proposal.minimal_diff)
+                    proposal.minimal_diff = validate_proposed_patch(state.bundle, proposal.target_file, proposal.minimal_diff)
             except ValueError:
                 state.emit("recommend", "verification_check", "Model proposal lacked usable support. Using a playbook recommendation.")
                 proposal = None
@@ -65,6 +67,19 @@ def run_recommend(state: InvestigationState) -> None:
             is_uncertain=state.diagnosis.honest_uncertainty.is_uncertain,
             missing_evidence=state.diagnosis.honest_uncertainty.missing_evidence,
         )
+
+    if proposal.minimal_diff:
+        try:
+            proposal.minimal_diff = validate_proposed_patch(state.bundle, proposal.target_file, proposal.minimal_diff)
+        except ValueError as exc:
+            proposal.minimal_diff = None
+            proposal.patch_strategy = "manual_action"
+            proposal.title = f"Verify the proposed change in {proposal.target_file or state.detection.first_affected_component}"
+            proposal.change_description = (
+                "Obtain the current target file and have its owner prepare and validate the change in staging. "
+                "A patch preview was withheld because it failed validation."
+            )
+            state.emit("recommend", "verification_check", "Withheld patch preview: " + str(exc))
 
     # Double-enforce non-applied invariant
     proposal.applied = False

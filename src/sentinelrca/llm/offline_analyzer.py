@@ -7,8 +7,10 @@ incident IDs, table names, service names, or expected answers.
 
 from __future__ import annotations
 
+import json
 import re
 from collections import deque
+from difflib import unified_diff
 
 from sentinelrca.models.incident import ChangeRecord, GitCommitRecord, IncidentBundle, telemetry_time
 from sentinelrca.models.package import CausalLink, EvidenceItem, FixType, RemediationProposal
@@ -55,6 +57,7 @@ def _try_forward_minimal_diff(
     change_diff: str,
     target_file: str | None,
     playbook_id: str,
+    current_file: str | None = None,
 ) -> tuple[str | None, str]:
     """Propose a safe forward patch where structurally unambiguous; otherwise revert.
 
@@ -65,25 +68,45 @@ def _try_forward_minimal_diff(
 
     fpath = (target_file or "").lower()
 
-    # Forward fix for Avro/JSON schema rename: keep BOTH new field and deprecated alias
-    if playbook_id == "schema_contract_change" and (fpath.endswith(".avsc") or fpath.endswith(".json")):
-        lines = change_diff.splitlines()
-        removed = [ln[1:] for ln in lines if ln.startswith("-") and not ln.startswith("---")]
-        added = [ln[1:] for ln in lines if ln.startswith("+") and not ln.startswith("+++")]
-        if len(removed) == 1 and len(added) == 1:
-            headers = [ln for ln in lines if ln.startswith("---") or ln.startswith("+++")]
-            kept_old = removed[0]
-            new_line = added[0]
-            if not kept_old.rstrip().endswith(","):
-                kept_old = kept_old.rstrip() + ","
-            body = [
-                *headers,
-                "@@ -1,1 +1,2 @@",
-                f"-{new_line}",
-                f"+{kept_old}  // temporary backward-compatible field",
-                f"+{new_line}",
-            ]
-            return "\n".join(body) + "\n", "forward_fix"
+    if playbook_id == "schema_contract_change" and fpath.endswith(".avsc") and current_file:
+        try:
+            before, after = (
+                [json.loads(line[1:].strip().rstrip(",")) for line in change_diff.splitlines()
+                 if line.startswith(sign) and not line.startswith(sign * 3)]
+                for sign in ("-", "+")
+            )
+            schema = json.loads(current_file)
+            if len(before) == len(after) == 1 and isinstance(schema, dict) and isinstance(schema.get("fields"), list):
+                fields = schema["fields"]
+                old, new = before[0], after[0]
+                if (isinstance(old, dict) and isinstance(new, dict)
+                    and isinstance(old.get("name"), str) and old.get("type") == new.get("type")
+                    and new in fields and all(isinstance(f, dict) and f.get("name") != old["name"] for f in fields)):
+                    fields.insert(fields.index(new), {**old, "doc": "Temporary backward-compatible field. Writers must populate both fields."})
+                    updated = json.dumps(schema, indent=2, ensure_ascii=False)
+                    patch = unified_diff(current_file.splitlines(), updated.splitlines(), f"a/{target_file}", f"b/{target_file}", lineterm="")
+                    return "\n".join(patch) + "\n", "forward_fix"
+        except (ValueError, TypeError):
+            pass
+
+    if playbook_id == "schema_contract_change" and fpath.endswith(".json") and current_file:
+        try:
+            before, after = (
+                [json.loads("{" + line[1:].strip().rstrip(",") + "}") for line in change_diff.splitlines()
+                 if line.startswith(sign) and not line.startswith(sign * 3)]
+                for sign in ("-", "+")
+            )
+            schema = json.loads(current_file)
+            if len(before) == len(after) == 1 and isinstance(schema, dict):
+                old, old_type = next(iter(before[0].items()))
+                new, new_type = next(iter(after[0].items()))
+                if isinstance(old_type, str) and old_type == new_type == schema.get(new) and old not in schema:
+                    schema[old] = old_type
+                    updated = json.dumps(schema, indent=2, ensure_ascii=False)
+                    patch = unified_diff(current_file.splitlines(), updated.splitlines(), f"a/{target_file}", f"b/{target_file}", lineterm="")
+                    return "\n".join(patch) + "\n", "forward_fix"
+        except (ValueError, TypeError, StopIteration):
+            pass
 
     # Forward fix for SQL division-by-zero regression: ensure NULLIF guard is restored explicitly
     if playbook_id == "sql_transformation_error" and fpath.endswith(".sql"):
@@ -230,9 +253,13 @@ class OfflineStructuralAnalyzer:
         alerted_components: list[str],
         hypotheses: list[HypothesisRecord],
         is_false_alarm: bool,
+        grouped_alert_ids: list[str] | None = None,
     ) -> tuple[str, str, list[CausalLink]]:
         primary_alerted = alerted_components[0] if alerted_components else first_component
-        alert_evs = _pick_evidence_ids(ledger, ["alert"], primary_alerted, limit=2) or _pick_evidence_ids(ledger, ["alert"], limit=2)
+        grouped_alerts = [a for a in bundle.alerts if a.alert_id in (grouped_alert_ids if grouped_alert_ids is not None else [a.alert_id for a in bundle.alerts])]
+        alert_evs = [ev.evidence_id for ev in ledger.items if ev.source_type == "alert"
+                     and ev.component == primary_alerted and not ev.injection_flagged
+                     and ev.source_ref in {a.alert_id for a in grouped_alerts}][:2]
 
         if is_false_alarm:
             symptom = (
@@ -283,8 +310,9 @@ class OfflineStructuralAnalyzer:
             root_ev_ids = clean_root_evs[:4]
 
         # Crisp human-readable symptom summary (1 sentence)
-        if bundle.alerts:
-            symptom_summary = f"{bundle.alerts[0].title} on {primary_alerted}. {_truncate_words(bundle.alerts[0].message, 110)}"
+        primary_alert = next((alert for alert in grouped_alerts if alert.component == primary_alerted), None)
+        if primary_alert:
+            symptom_summary = f"{primary_alert.title} on {primary_alerted}. {primary_alert.message}"
         else:
             symptom_summary = f"Telemetry indicates abnormal activity on {primary_alerted}. No alert was supplied."
 
@@ -306,6 +334,8 @@ class OfflineStructuralAnalyzer:
 
         # Causal chain step 1 focuses on TECHNICAL MECHANISM & CORRELATION (not duplicating `root_cause_summary`)
         mech_parts: list[str] = []
+        if concise_change and changes:
+            mech_parts.append(concise_change.split(" | ", 1)[0].rstrip(".") + ".")
         if concise_dq:
             mech_parts.append(concise_dq)
         if concise_log:
@@ -328,12 +358,25 @@ class OfflineStructuralAnalyzer:
 
         path = find_lineage_path(bundle, first_component, primary_alerted)
         step_num = 2
+        local_fault_logs = [eid for eid in log_evs if (item := ledger.get(eid)) and item.component == first_component]
+        if changes and concise_change and concise_log and local_fault_logs:
+            chain.append(CausalLink(
+                step=step_num, role="propagation", component=first_component,
+                description=f"Worker failure observed: {concise_log}",
+                evidence_ids=local_fault_logs[:1] + run_evs[:1],
+            ))
+            chain[0].description = concise_change.split(" | ", 1)[0].rstrip(".") + "."
+            chain[0].evidence_ids = list(dict.fromkeys(change_evs[:1] + config_evs))
+            step_num += 1
         if len(path) > 2:
-            for mid in path[1:-1]:
+            for parent, mid in zip(path, path[1:-1], strict=False):
+                local_evidence = [
+                    ev.evidence_id for ev in ledger.items if ev.component == mid
+                    and ev.source_type in {"run_metadata", "log", "metric"} and not ev.injection_flagged
+                ][:2]
                 mid_evs = list(
                     dict.fromkeys(
-                        _pick_evidence_ids(ledger, ["run_metadata", "log", "metric"], mid, limit=2)
-                        + lineage_evs
+                        local_evidence + lineage_evs
                     )
                 )
                 chain.append(
@@ -341,7 +384,11 @@ class OfflineStructuralAnalyzer:
                         step=step_num,
                         role="propagation",
                         component=mid,
-                        description=f"Failure propagated downstream from {path[step_num - 2]} into {mid}.",
+                        description=(
+                            f"The downstream run in {mid} was skipped after the failure in {parent}."
+                            if any(r.component == mid and r.status == "skipped" for r in bundle.pipeline_runs)
+                            else f"{mid} depends on {parent} and is on the path to the alert."
+                        ),
                         evidence_ids=mid_evs or alert_evs,
                     )
                 )
@@ -358,7 +405,10 @@ class OfflineStructuralAnalyzer:
             )
             step_num += 1
 
-        symptom_evs = list(dict.fromkeys(alert_evs + _pick_evidence_ids(ledger, ["log", "metric"], primary_alerted, limit=1)))
+        symptom_evs = alert_evs or [
+            ev.evidence_id for ev in ledger.items if ev.component == primary_alerted
+            and ev.source_type in {"log", "metric", "run_metadata"} and not ev.injection_flagged
+        ][:2]
         chain.append(
             CausalLink(
                 step=step_num,
@@ -388,21 +438,21 @@ class OfflineStructuralAnalyzer:
             return RemediationProposal(
                 fix_type="wait_and_monitor",
                 patch_strategy="config_tune",
-                title="No fix needed — monitor and consider alert hysteresis",
+                title="Monitor the recovered alert for three intervals",
                 target_repository=bundle.metadata.repository,
                 target_file=None,
                 change_description=(
                     f"The alert on {first_component} recovered on its own without SLA impact. "
-                    f"Wait for 2–3 baseline windows and widen evaluation hysteresis if noise recurs."
+                    "Keep the current thresholds and watch the next three monitoring intervals."
                 ),
                 minimal_diff=None,
-                risks=["Widening alert thresholds too far can delay real slow-burn alerts."],
+                risks=["The transient symptom may recur during monitoring."],
                 impacted_components=[first_component],
                 validation_plan=[
-                    "Confirm metrics stay within baseline for 2–3 intervals.",
+                    "Confirm metrics stay within baseline for three intervals.",
                     "Verify zero downstream SLA freshness alerts fire.",
                 ],
-                rollback_plan=["Revert alert hysteresis threshold if detection latency regresses."],
+                rollback_plan=["Monitoring makes no configuration change. Reopen the incident if the alert recurs."],
                 supporting_evidence_ids=_pick_evidence_ids(ledger, ["alert", "metric"], limit=3),
             )
 
@@ -469,13 +519,15 @@ class OfflineStructuralAnalyzer:
             target_file = chosen_change.file_path
             if chosen_change.diff:
                 redacted_diff, _ = ledger.redactor.redact_text(chosen_change.diff)
-                minimal_diff, patch_strategy = _try_forward_minimal_diff(redacted_diff, target_file, playbook.id)
+                source = bundle.repo_files.get(target_file or "")
+                minimal_diff, patch_strategy = _try_forward_minimal_diff(redacted_diff, target_file, playbook.id, source)
         elif chosen_commit:
             target_repo = chosen_commit.repository or target_repo
             target_file = chosen_commit.files_changed[0] if chosen_commit.files_changed else None
             if chosen_commit.diff:
                 redacted_diff, _ = ledger.redactor.redact_text(chosen_commit.diff)
-                minimal_diff, patch_strategy = _try_forward_minimal_diff(redacted_diff, target_file, playbook.id)
+                source = bundle.repo_files.get(target_file or "")
+                minimal_diff, patch_strategy = _try_forward_minimal_diff(redacted_diff, target_file, playbook.id, source)
 
         if not target_file and minimal_diff:
             m = re.search(r"^\+\+\+\s+[ab]/(.+)$", minimal_diff, re.MULTILINE)
@@ -483,24 +535,45 @@ class OfflineStructuralAnalyzer:
                 target_file = m.group(1).strip()
 
         desc = pattern.description if pattern else f"Minimally remediate {first_component}."
+        title = pattern.title if pattern else f"Review telemetry for {first_component}"
+        validation = list(pattern.validation_steps) if pattern else ["Verify affected SLA recovers."]
+        rollback = list(pattern.rollback_steps) if pattern else ["Revert proposed patch if regression occurs."]
         if patch_strategy == "forward_fix":
             desc = f"{desc} Proposed patch is a minimal forward compatibility fix (not a blind revert)."
         elif chosen_change:
             desc = f"{desc} Targets {target_file or first_component} ({chosen_change.change_id})."
+        if patch_strategy == "forward_fix" and (target_file or "").endswith((".avsc", ".json")):
+            title = f"Restore the legacy field in {target_file}"
+            desc = "Keep the renamed field and restore its legacy counterpart. Update the producer to populate both fields before rolling out the schema."
+            validation = ["Publish a staging event with both fields populated and confirm the old and new consumers each read it.",
+                          "Replay one affected partition and verify accepted rows match published rows."]
+            rollback = ["Restore the previous schema and producer together. Pause replay until both consumers can read a staging event."]
+        if minimal_diff and fix_type == "config_change":
+            setting = re.search(r"^\+\s*([\w.-]+)\s*[:=]\s*(.+)$", minimal_diff, re.MULTILINE)
+            if setting:
+                title = f"Restore {setting[1]} to {setting[2].strip()}"
+                desc = f"Restore the previous setting in {target_file}. Validate one affected partition in staging before proposing rollout."
+                condition = "zero OOM exits and no skipped downstream runs" if "memory" in setting[1].lower() else "zero failures and no skipped downstream runs"
+                validation = [f"Replay one failed partition in staging. Require a successful run with {condition}."]
+                validation += [
+                    f"Confirm {sla.component} returns to its {sla.freshness_target_minutes}-minute freshness target on the next two runs."
+                    for sla in bundle.slas if sla.freshness_target_minutes and sla.component in impacted
+                ]
+                rollback = [f"If the staging replay fails, stop the rollout. If the proposal was later deployed by an engineer, restore the saved pre-deployment version of {target_file} and pause retries before investigating."]
 
         return RemediationProposal(
             applied=False,
             label="PROPOSED — NOT APPLIED",
             fix_type=fix_type,
             patch_strategy=patch_strategy,  # type: ignore[arg-type]
-            title=pattern.title if pattern else f"Remediate {playbook.name} in {first_component}",
+            title=title,
             target_repository=target_repo,
             target_file=target_file,
             change_description=desc,
             minimal_diff=minimal_diff,
             risks=list(pattern.risks) if pattern else ["Review impact carefully before applying."],
             impacted_components=impacted,
-            validation_plan=list(pattern.validation_steps) if pattern else ["Verify affected SLA recovers."],
-            rollback_plan=list(pattern.rollback_steps) if pattern else ["Revert proposed patch if regression occurs."],
+            validation_plan=validation,
+            rollback_plan=rollback,
             supporting_evidence_ids=supporting_evs,
         )

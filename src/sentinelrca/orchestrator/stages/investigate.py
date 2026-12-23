@@ -178,6 +178,11 @@ def _evaluate_hypotheses(state: InvestigationState) -> None:
             score = 0.15
             hyp.status = "inconclusive"
             hyp.rationale = f"No evidence retrieved from required sources: {', '.join(tpl.primary_sources)}."
+        elif all(ev.source_type == "lineage" for ev in matching_evs):
+            score = 0.15
+            hyp.status = "inconclusive"
+            sup_ids = []
+            hyp.rationale = "Lineage shows the dependency path. Upstream observations are missing, so it cannot rank this hypothesis above the alternatives."
         else:
             score = min(0.96, round(0.55 * coverage + bonus + (0.1 if focused_evs else 0.0), 3))
             if refuting:

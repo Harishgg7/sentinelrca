@@ -30,9 +30,11 @@ class EvidenceVerifier:
         playbook: Playbook,
         is_false_alarm: bool = False,
         telemetry_gaps: list[str] | None = None,
+        suppressed_alert_ids: list[str] | None = None,
     ) -> tuple[list[CausalLink], list[str], ConfidenceBreakdown, HonestUncertainty]:
         by_id = {ev.evidence_id: ev for ev in evidence_catalog}
         warnings: list[str] = []
+        suppressed = set(suppressed_alert_ids or [])
 
         total_citations = 0
         valid_citations = 0
@@ -41,15 +43,29 @@ class EvidenceVerifier:
         for link in causal_chain:
             valid_ids: list[str] = []
             missing_ids: list[str] = []
+            irrelevant_ids: list[str] = []
             for eid in link.evidence_ids:
                 total_citations += 1
-                if eid in by_id and not by_id[eid].injection_flagged:
+                item = by_id.get(eid)
+                if item and not item.injection_flagged and not (
+                    item.source_type == "alert" and item.source_ref in suppressed
+                ):
+                    # Lineage records can link several components. Other records
+                    # should identify the component directly or in their content.
+                    identifies_component = item.component == link.component or (
+                        item.source_type != "alert"
+                        and re.search(rf"(?<![\w.-]){re.escape(link.component)}(?![\w.-])", item.content, re.I)
+                    )
+                    if not identifies_component:
+                        irrelevant_ids.append(eid)
+                        warnings.append(f"Causal step {link.step} cited unrelated evidence ID '{eid}'.")
+                        continue
                     valid_ids.append(eid)
                     valid_citations += 1
                 else:
                     missing_ids.append(eid)
                     warnings.append(
-                        f"Causal step {link.step} cited unavailable or flagged evidence ID '{eid}' — stripped as ungrounded."
+                        f"Causal step {link.step} cited unavailable, flagged or suppressed evidence ID '{eid}'."
                     )
 
             # Check quoted literals in description against cited evidence corpus (if any quotes >= 8 chars)
@@ -64,14 +80,18 @@ class EvidenceVerifier:
                         quote_warnings.append(f"Quote not verbatim in cited evidence: \"{quoted[:50]}\"")
 
             relevant = any(
-                by_id[eid].component == link.component
-                or _normalize(link.component) in _normalize(by_id[eid].content)
+                (by_id[eid].component == link.component or (
+                    by_id[eid].source_type != "alert"
+                    and re.search(rf"(?<![\w.-]){re.escape(link.component)}(?![\w.-])", by_id[eid].content, re.I)
+                )) and (link.role != "root_cause" or by_id[eid].source_type not in {"alert", "lineage", "ticket", "past_incident"})
                 for eid in valid_ids
             )
             verified = relevant and not missing_ids and not quote_warnings
             if valid_ids and not relevant:
                 quote_warnings.append("Citations do not identify the component named in this finding.")
             note_parts: list[str] = []
+            if irrelevant_ids:
+                note_parts.append(f"Unrelated citations removed: {', '.join(irrelevant_ids)}")
             if missing_ids:
                 note_parts.append(f"Missing IDs removed: {', '.join(missing_ids)}")
             if not valid_ids:

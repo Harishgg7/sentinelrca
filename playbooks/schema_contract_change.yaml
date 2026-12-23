@@ -66,8 +66,8 @@ evidence_requirements:
   critical_sources: [source_data, log, change]
 remediation_patterns:
   - fix_type: code_change
-    title: "Restore backward-compatible schema contract or update consumer mapping"
-    description: "Either restore the dropped/renamed field as a backward-compatible alias in the producer contract or update the downstream consumer with safe migration handling."
+    title: "Restore the legacy field as a compatibility measure"
+    description: "Restore the legacy field alongside the current field and test a staging event with both consumers."
     risks:
       - "Downstream dashboards may show partial metrics until backfill completes"
       - "Dual-column compatibility briefly increases storage overhead"

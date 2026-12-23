@@ -100,5 +100,8 @@
       "freshness_target_minutes": 30,
       "breach_minutes": 35
     }
-  ]
+  ],
+  "repo_files": {
+    "schemas/settlement.json": "{\n  \"settlement_id\": \"string\",\n  \"ccy_code\": \"string\"\n}\n"
+  }
 }

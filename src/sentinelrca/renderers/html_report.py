@@ -48,7 +48,7 @@ def render_approval_package_html(package: ApprovalPackage, trace: ReasoningTrace
     remediation_html = ""
     if p.remediation:
         r = p.remediation
-        strat = f" · strategy={_esc(r.patch_strategy)}" if r.patch_strategy else ""
+        strat = f" · {_esc(r.patch_strategy.replace('_', ' '))}" if r.patch_strategy else ""
         diff_block = ""
         if r.minimal_diff:
             lines = []
@@ -63,8 +63,8 @@ def render_approval_package_html(package: ApprovalPackage, trace: ReasoningTrace
         remediation_html = f"""
         <section class="section">
           <div class="row-between">
-            <h2>Proposed patch</h2>
-            <span class="mono muted-sm">{_esc(r.label)} · applied=false · type={_esc(r.fix_type)}{strat}</span>
+            <h2>Proposed change</h2>
+            <span class="mono muted-sm">{_esc(r.label)} · {_esc(r.fix_type.replace('_', ' '))}{strat}</span>
           </div>
           <p class="title-sm">{_esc(r.title)}</p>
           <p class="body-p">{_esc(r.change_description)}</p>
@@ -90,7 +90,7 @@ def render_approval_package_html(package: ApprovalPackage, trace: ReasoningTrace
     inj_html = ""
     if sec.prompt_injections_detected:
         inj_chips = " ".join(
-            f'<code class="chip err-chip">{_esc(f.evidence_id)} · {_esc(f.category)}</code>'
+            f'<code class="chip err-chip">{_esc(f.evidence_id)} · {_esc("Approval bypass attempt" if f.category == "gate_bypass_attempt" else f.category.replace("_", " "))}</code>'
             for f in sec.prompt_injections_detected
         )
         inj_html = f"""

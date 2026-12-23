@@ -91,6 +91,7 @@ def test_evidence_verifier_strips_fabricated_ids_and_penalizes():
         evidence_id="EV-001",
         source_type="log",
         source_ref="LOG-1",
+        component="svc_a",
         content="ERROR connection refused on database port 5432",
         sha256="abc123",
     )

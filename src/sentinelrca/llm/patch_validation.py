@@ -1,0 +1,91 @@
+"""Check proposed single-file text diffs in memory without applying changes."""
+
+import json
+import re
+from difflib import unified_diff
+from pathlib import PurePosixPath
+
+from sentinelrca.models.incident import IncidentBundle
+
+_HUNK = re.compile(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@")
+
+
+def validate_proposed_patch(bundle: IncidentBundle, target: str | None, diff: str) -> str:
+    if not target or "\\" in target or ":" in target or ".." in PurePosixPath(target).parts or target.startswith("/"):
+        raise ValueError("Patch has no safe, identified target.")
+    lines = diff.splitlines()
+    while lines and lines[0].startswith(("diff --git ", "index ")):
+        lines.pop(0)
+    if lines[:2] != [f"--- a/{target}", f"+++ b/{target}"]:
+        raise ValueError("Patch headers do not match the proposal target.")
+    current = bundle.repo_files.get(target)
+    if current is None:
+        current = next((item.content for item in bundle.configs if item.path == target), None)
+    structured = target.lower().endswith((".json", ".avsc"))
+    if structured and current is None:
+        raise ValueError("A JSON patch requires the current file snapshot.")
+    source = current.splitlines() if current is not None else None
+    result: list[str] = []
+    source_offset = 0
+    line_number = 2
+    if line_number == len(lines):
+        raise ValueError("Patch has no hunks.")
+    while line_number < len(lines):
+        match = _HUNK.match(lines[line_number])
+        if not match:
+            raise ValueError("Patch contains a malformed hunk.")
+        start, old_count, new_start, new_count = (int(v) if v is not None else 1 for v in match.groups())
+        start = start if old_count == 0 else start - 1
+        new_start = new_start if new_count == 0 else new_start - 1
+        if start < source_offset or new_start < 0 or (source is not None and start > len(source)):
+            raise ValueError("Patch contains an invalid hunk position.")
+        if source is not None:
+            result.extend(source[source_offset:start])
+            if new_start != len(result):
+                raise ValueError("Patch output positions do not match its context.")
+        source_offset = start
+        line_number += 1
+        consumed = produced = 0
+        while line_number < len(lines) and not lines[line_number].startswith("@@ "):
+            line = lines[line_number]
+            line_number += 1
+            if line == r"\ No newline at end of file":
+                continue
+            if not line or line[0] not in " +-":
+                raise ValueError("Patch has an invalid edit line.")
+            if line[0] in " -":
+                if source is not None and (source_offset >= len(source) or source[source_offset] != line[1:]):
+                    raise ValueError("Patch does not match the captured file.")
+                source_offset += 1
+                consumed += 1
+            if line[0] in " +":
+                result.append(line[1:])
+                produced += 1
+        if (consumed, produced) != (old_count, new_count) or not (consumed or produced):
+            raise ValueError("Patch hunk counts do not match its edits.")
+    if source is None:
+        return diff.rstrip("\r\n") + "\n"
+    updated = result + source[source_offset:]
+    if structured:
+        json.loads("\n".join(updated))
+    # Include actual context so the preview is checkable with standard Git defaults.
+    normalized = list(unified_diff(source, updated, f"a/{target}", f"b/{target}", lineterm=""))
+    if not normalized:
+        raise ValueError("Patch makes no changes to the captured file.")
+    if current and not current.endswith(("\n", "\r")):
+        marked = normalized[:2]
+        old_line = new_line = 0
+        for line in normalized[2:]:
+            marked.append(line)
+            hunk = _HUNK.match(line)
+            if hunk:
+                old_line = int(hunk[1]) - 1
+                new_line = int(hunk[3]) - 1
+                continue
+            old_line += int(line.startswith((" ", "-")))
+            new_line += int(line.startswith((" ", "+")))
+            if (line.startswith((" ", "-")) and old_line == len(source)
+                or line.startswith((" ", "+")) and new_line == len(updated)):
+                marked.append(r"\ No newline at end of file")
+        normalized = marked
+    return "\n".join(normalized) + "\n"

@@ -66,8 +66,8 @@ evidence_requirements:
   critical_sources: [log, git_diff]
 remediation_patterns:
   - fix_type: code_change
-    title: "Patch the defective code path or revert the offending commit"
-    description: "Propose a minimal, targeted unified diff fixing the defect (or guarding the edge case) with accompanying regression test instructions."
+    title: "Prepare a targeted fix for the failing code path"
+    description: "Correct the code path implicated by the trace and replay the reported failing input in staging."
     risks:
       - "Partial patch may miss adjacent call sites if not covered by unit tests"
     validation_steps:

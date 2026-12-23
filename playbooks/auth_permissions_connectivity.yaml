@@ -71,8 +71,8 @@ evidence_requirements:
   critical_sources: [log, change]
 remediation_patterns:
   - fix_type: permission_change
-    title: "Restore least-privilege IAM role, rotated credential reference, or firewall rule"
-    description: "Grant only the minimal required permission/binding, refresh the secret reference (never hardcoding credentials), or restore the required egress rule."
+    title: "Verify the failing identity against its last successful access configuration"
+    description: "Have the service owner compare the failing identity's access configuration with its last successful run before approving a narrowly scoped change."
     risks:
       - "Overly broad IAM permissions violate least-privilege security policy"
       - "Firewall changes require security review before applying"

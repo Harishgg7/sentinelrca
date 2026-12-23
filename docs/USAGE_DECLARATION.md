@@ -17,11 +17,20 @@
 
 | Evaluation Suite | Incidents | Tokens | Read-Only Tool Calls | Total Wall-Clock | Score |
 |---|---:|---:|---:|---:|---|
-| Standard + Real Git (`eval_outcome_01.json`) | 14 | 0 | 252 | 0.187s | **14/14** class, **13/13** origin, **14/14** grounding/security/gate |
-| Standard + Real Git (`eval_outcome_02.json`) | 14 | 0 | 252 | 0.187s | **14/14** class, **13/13** origin, **14/14** grounding/security/gate |
-| Hard Adversarial (`eval_hard.json`) | 6 | 0 | 120 | 0.016s | **6/6** class, **4/4** origin, **6/6** grounding/security/gate |
+| Standard + Real Git (Outcome 01) | 14 | 0 | 240 | 0.297s | **14/14** class, **13/13** origin, **14/14** grounding/security/gate |
+| Standard + Real Git (Outcome 02) | 14 | 0 | 240 | 0.294s | **14/14** class, **13/13** origin, **14/14** grounding/security/gate |
+| Hard Adversarial (Outcome 02) | 6 | 0 | 120 | 0.031s | **6/6** class, **4/4** origin, **6/6** grounding/security/gate |
 
 > Exact per-run token, tool-call, and duration totals are exported automatically in every run's `usage_report.json`.
+
+## Recorded Adaption Rehearsal
+
+These earlier synthetic rehearsals used Adaption with `glm-5.3-flash`. The submission replay packages use the offline mode described above.
+
+| Incident | Completed model requests | Total tokens | Read-only tool calls | Duration |
+|---|---:|---:|---:|---:|
+| DEMO-101 (run-fd65d3fa) | 3 | 5,028 | 20 | 22.781s |
+| DEMO-102 (run-74992877) | 4 | 4,128 | 34 | 19.547s |
 
 ## Optional External LLM Providers
 

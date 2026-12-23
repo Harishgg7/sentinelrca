@@ -53,7 +53,7 @@ def test_unseen_incident_through_review(incident, failure_class, target_file, tm
         action = "approve"
 
     fixture_contents = {
-        "DEMO-101": b"memory_limit: 512Mi\n",
+        "DEMO-101": b"memory_limit: 512Mi",
         "DEMO-104": b"select readings / sensors\n",
     }
     if target_file and shutil.which("git"):

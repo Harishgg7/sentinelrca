@@ -173,6 +173,7 @@ def _classify_severity(
     is_false_alarm: bool,
     downstream_impacted: list[str],
     default_hint: str,
+    grouped_count: int,
 ) -> tuple[SeverityLevel, str, str]:
     if is_false_alarm:
         return (
@@ -206,7 +207,7 @@ def _classify_severity(
     justification = (
         f"Assigned {sev} based on SLA impact ({'breached' if max_breach > 0 else 'at risk/none'}), "
         f"{len(downstream_impacted)} downstream impacted component(s), and "
-        f"{len(bundle.alerts)} correlated alert(s)."
+        f"{grouped_count} correlated alert(s)."
     )
     return sev, justification, sla_text
 
@@ -249,6 +250,7 @@ def run_observe_detect(state: InvestigationState, playbook_loader: PlaybookLoade
         is_false_alarm=is_fa,
         downstream_impacted=downstream,
         default_hint=playbook.default_severity_hint,
+        grouped_count=len(grouped),
     )
 
     state.detection = DetectionSummary(

@@ -10,7 +10,7 @@ interface Props {
 const labels: Record<HumanAction, string> = {
   approve: 'Approve proposal',
   reject: 'Reject',
-  request_more_investigation: 'Request evidence',
+  request_more_investigation: 'Send back',
 };
 
 export function ApprovalGatePanel({ pkg, busy, onDecide }: Props) {

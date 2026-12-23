@@ -65,7 +65,7 @@ evidence_requirements:
   critical_sources: [change, config]
 remediation_patterns:
   - fix_type: config_change
-    title: "Revert or right-size the offending configuration parameter"
+    title: "Restore the validated baseline parameter"
     description: "Propose a minimal YAML/env/IaC diff restoring the validated baseline parameter value without touching unrelated resources."
     risks:
       - "Rolling back a config bundle could revert unrelated tuning if not scoped minimally"

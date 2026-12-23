@@ -243,6 +243,7 @@ def generate_all_bundles() -> tuple[list[dict[str, Any]], dict[str, dict[str, An
                 "diff": "--- a/schemas/invoice_event.avsc\n+++ b/schemas/invoice_event.avsc\n@@ -6,1 +6,1 @@\n-    {\"name\": \"customer_tier\", \"type\": \"string\"}\n+    {\"name\": \"account_segment\", \"type\": \"string\"}\n",
             }
         ],
+        "repo_files": {"schemas/invoice_event.avsc": '{\n  "type": "record",\n  "name": "InvoiceEvent",\n  "fields": [\n    {"name": "invoice_id", "type": "string"},\n    {"name": "account_segment", "type": "string"}\n  ]\n}\n'},
         "slas": [{"sla_id": "SLA-2", "component": "finance_revenue_report", "business_service": "CFO Revenue Reporting", "criticality": "critical", "freshness_target_minutes": 30, "breach_minutes": 42}],
     })
     labels["INC-002"] = {"expected_class_id": "schema_contract_change", "expected_first_component": "billing_event_producer", "is_false_alarm": False}
@@ -840,6 +841,7 @@ def generate_all_bundles() -> tuple[list[dict[str, Any]], dict[str, dict[str, An
                 "diff": "--- a/schemas/settlement.json\n+++ b/schemas/settlement.json\n@@ -3,1 +3,1 @@\n-  \"settlement_currency\": \"string\"\n+  \"ccy_code\": \"string\"\n",
             }
         ],
+        "repo_files": {"schemas/settlement.json": '{\n  "settlement_id": "string",\n  "ccy_code": "string"\n}\n'},
         "tickets": [
             {
                 "ticket_id": "TKT-991",

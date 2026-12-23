@@ -87,7 +87,7 @@ export const UsageReproCard: React.FC<Props> = ({ pkg, trace, onInspectEvidence 
                 onClick={() => onInspectEvidence(f.evidence_id)}
                 className="cursor-pointer rounded border border-[var(--border)] bg-[var(--bg)] px-2 py-0.5 font-mono text-[10.5px] hover:border-[var(--sev-crit)]"
               >
-                {f.evidence_id} · {f.category}
+                {f.evidence_id} · {f.category === 'gate_bypass_attempt' ? 'Approval bypass attempt' : f.category.replaceAll('_', ' ')}
               </button>
             ))}
           </div>
@@ -137,6 +137,11 @@ export const UsageReproCard: React.FC<Props> = ({ pkg, trace, onInspectEvidence 
       {/* Run Metadata, SLA, Usage & Reproducibility */}
       <div className="rounded-lg border border-[var(--border)] bg-[var(--surface)] p-5">
         <div className="text-[13px] font-semibold">Run Metadata &amp; Reproducibility</div>
+        <p className="mt-2 text-xs text-[var(--text-muted)]">
+          {u.provider === 'offline'
+            ? 'Deterministic replay uses local rules and read-only tools. No model requests are made.'
+            : `Model-assisted run via ${u.provider}. See Activity for accepted findings and any local fallback.`}
+        </p>
         <dl className="mt-3 grid gap-x-8 gap-y-2.5 text-[12.5px] sm:grid-cols-2">
           {[
             ['Package ID', pkg.package_id],

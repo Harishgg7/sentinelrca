@@ -71,12 +71,14 @@ export const CausalChainView: React.FC<Props> = ({ pkg, onInspectEvidence }) => 
       {pkg.investigation.hypotheses.length > 0 && (
         <div className="hypotheses">
           <h2 className="section-title">Hypotheses</h2>
-          {pkg.investigation.hypotheses.map((hypothesis) => (
+          {[...pkg.investigation.hypotheses].sort((a, b) => b.score - a.score).map((hypothesis) => (
             <details key={hypothesis.hypothesis_id}>
               <summary>{hypothesis.statement} <span>{hypothesis.status === 'confirmed' ? 'Supported' : hypothesis.status}</span></summary>
               <p>{hypothesis.rationale}</p>
               {hypothesis.supporting_evidence_ids.map((id) => <button key={id} className="evidence-link" onClick={() => onInspectEvidence(id)}>{id}</button>)}
-              {hypothesis.refuting_evidence_ids.length > 0 && <div>Refuting evidence {hypothesis.refuting_evidence_ids.map((id) => <button key={id} className="evidence-link" onClick={() => onInspectEvidence(id)}>{id}</button>)}</div>}
+              {hypothesis.refuting_evidence_ids.length > 0
+                ? <div>Contradicting evidence {hypothesis.refuting_evidence_ids.map((id) => <button key={id} className="evidence-link" onClick={() => onInspectEvidence(id)}>{id}</button>)}</div>
+                : <p>No contradicting evidence was retrieved.</p>}
             </details>
           ))}
         </div>

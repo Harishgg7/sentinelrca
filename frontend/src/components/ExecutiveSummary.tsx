@@ -137,7 +137,7 @@ export const ExecutiveSummary: React.FC<Props> = ({ pkg, onJumpToDetails, onInsp
                 onClick={() => onInspectEvidence(f.evidence_id)}
                 className="cursor-pointer rounded border border-[var(--border-strong)] bg-[var(--surface)] px-2 py-0.5 font-mono text-[10.5px] text-[var(--text)] hover:border-[var(--sev-crit)]"
               >
-                {f.evidence_id} · {f.category}
+                {f.evidence_id} · {f.category === 'gate_bypass_attempt' ? 'Approval bypass attempt' : f.category.replaceAll('_', ' ')}
               </button>
             ))}
           </div>

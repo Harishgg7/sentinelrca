@@ -49,7 +49,7 @@ export const ReasoningTraceView: React.FC<Props> = ({ pkg, trace, onInspectEvide
           Hypotheses Evaluated ({pkg.investigation.hypotheses.length})
         </div>
         <div className="divide-y divide-[var(--border)] border border-[var(--border)] bg-[var(--surface)]">
-          {pkg.investigation.hypotheses.map((h) => {
+          {[...pkg.investigation.hypotheses].sort((a, b) => b.score - a.score).map((h) => {
             const statusColor =
               h.status === 'confirmed'
                 ? 'var(--sev-ok)'
@@ -67,6 +67,9 @@ export const ReasoningTraceView: React.FC<Props> = ({ pkg, trace, onInspectEvide
                 <div className="min-w-0 flex-1">
                   <div className="text-[12.5px] text-[var(--text)]">{h.statement}</div>
                   <div className="mt-0.5 text-[11.5px] text-[var(--text-muted)]">{h.rationale}</div>
+                  {h.refuting_evidence_ids.length > 0 && <div>Contradicting evidence {h.refuting_evidence_ids.map((id) =>
+                    <button key={id} className="evidence-link" onClick={() => onInspectEvidence(id)}>{id}</button>,
+                  )}</div>}
                   {h.supporting_evidence_ids.length > 0 && (
                     <div className="mt-1.5 flex flex-wrap gap-1">
                       {h.supporting_evidence_ids.map((eid) => (

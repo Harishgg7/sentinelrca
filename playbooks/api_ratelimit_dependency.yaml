@@ -64,8 +64,8 @@ evidence_requirements:
   critical_sources: [log, metric]
 remediation_patterns:
   - fix_type: config_change
-    title: "Throttle concurrency, enable exponential backoff with jitter, or wait for vendor recovery"
-    description: "Lower client concurrency/RPS to stay below upstream quota and honor Retry-After headers; escalate if vendor outage persists."
+    title: "Reduce request concurrency to the documented upstream limit"
+    description: "Throttle the affected client to the upstream service's documented request limit before replaying a failed batch."
     risks:
       - "Lower concurrency may slightly increase batch ingestion completion time"
     validation_steps:

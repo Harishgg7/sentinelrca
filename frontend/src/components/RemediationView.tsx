@@ -30,8 +30,8 @@ export const RemediationView: React.FC<Props> = ({ pkg, onInspectEvidence }) => 
           {rem.label}
         </span>
         <span className="font-mono text-[11px] text-[var(--text-muted)]">
-          applied=false · type={rem.fix_type}
-          {rem.patch_strategy ? ` · strategy=${rem.patch_strategy}` : ''}
+          {rem.fix_type.replaceAll('_', ' ')}
+          {rem.patch_strategy ? ` · ${rem.patch_strategy.replaceAll('_', ' ')}` : ''}
         </span>
       </div>
 

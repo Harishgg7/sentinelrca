@@ -117,5 +117,8 @@
       "freshness_target_minutes": 30,
       "breach_minutes": 42
     }
-  ]
+  ],
+  "repo_files": {
+    "schemas/invoice_event.avsc": "{\n  \"type\": \"record\",\n  \"name\": \"InvoiceEvent\",\n  \"fields\": [\n    {\"name\": \"invoice_id\", \"type\": \"string\"},\n    {\"name\": \"account_segment\", \"type\": \"string\"}\n  ]\n}\n"
+  }
 }
