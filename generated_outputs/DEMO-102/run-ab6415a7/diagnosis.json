@@ -1,0 +1,124 @@
+{
+  "schema_version": "1.0.0",
+  "incident_id": "DEMO-102",
+  "run_id": "run-ab6415a7",
+  "status": "AWAITING_HUMAN_APPROVAL",
+  "detection": {
+    "is_real_incident": true,
+    "is_false_alarm": false,
+    "false_alarm_reason": null,
+    "grouped_alert_ids": [
+      "alert-freshness"
+    ],
+    "suppressed_noise_ids": [],
+    "failure_class": "Unclassified / Generic Fallback Investigation",
+    "failure_class_id": "generic_fallback",
+    "playbook_used": "generic_fallback",
+    "is_fallback_playbook": true,
+    "classification_score": 0.0,
+    "classification_rationale": "No specialized playbook exceeded semantic threshold (0.22); using generic fallback.",
+    "severity": "SEV2",
+    "severity_justification": "Assigned SEV2 based on SLA impact (at risk/none), 0 downstream impacted component(s), and 1 correlated alert(s).",
+    "sla_impact": "No SLA breach recorded in bundle.",
+    "first_affected_component": "clinic_attendance_board",
+    "alerted_components": [
+      "clinic_attendance_board"
+    ],
+    "downstream_impacted": []
+  },
+  "diagnosis": {
+    "symptom_summary": "Freshness alert fired because the hourly attendance report is missing its latest partition; report_age reached 84 minutes, exceeding the 60-minute threshold.",
+    "root_cause_summary": "Root cause remains unconfirmed. Investigate clinic_attendance_board first.",
+    "causal_chain": [
+      {
+        "step": 1,
+        "role": "symptom",
+        "component": "clinic_attendance_board",
+        "description": "Freshness alert fired because the hourly attendance report is missing its latest partition; report_age reached 84 minutes, exceeding the 60-minute threshold.",
+        "evidence_ids": [
+          "EV-001",
+          "EV-003"
+        ],
+        "verified": true,
+        "verification_note": "Citation and component checked."
+      }
+    ],
+    "evidence_ids_cited": [
+      "EV-001",
+      "EV-003"
+    ],
+    "verification_warnings": [],
+    "confidence_breakdown": {
+      "raw_score": 0.73,
+      "final_score": 0.21,
+      "evidence_coverage": 0.5,
+      "source_diversity": 0.6,
+      "hypothesis_separation": 0.783,
+      "verification_pass_rate": 1.0,
+      "penalties": [
+        "Missing critical sources (log, change): -0.24",
+        "Telemetry gaps detected (2): -0.28",
+        "Fallback playbook cap applied (max 0.72)"
+      ]
+    },
+    "honest_uncertainty": {
+      "is_uncertain": true,
+      "reason": "Evidence is incomplete or insufficient for a high-confidence root cause claim.",
+      "missing_evidence": [
+        "No 'log' evidence available for the incident window.",
+        "No 'change' evidence available for the incident window.",
+        "Missing critical telemetry source 'log' in incident bundle.",
+        "Missing critical telemetry source 'change' in incident bundle."
+      ],
+      "recommended_next_checks": [
+        "Retrieve raw application/pipeline worker logs for the upstream window.",
+        "Inspect deployment/config/git diff history for the upstream component."
+      ]
+    }
+  },
+  "evidence_catalog": [
+    {
+      "evidence_id": "EV-001",
+      "source_type": "alert",
+      "source_ref": "alert-freshness",
+      "timestamp": "2026-12-18T07:20:00Z",
+      "component": "clinic_attendance_board",
+      "content": "Alert alert-freshness [warning] on clinic_attendance_board at 2026-12-18T07:20:00Z: Attendance report delayed — The hourly report is missing its latest partition.",
+      "sha256": "74fb62418c2c94fb",
+      "redactions_applied": 0,
+      "injection_flagged": false,
+      "untrusted": true,
+      "metric_readings": null
+    },
+    {
+      "evidence_id": "EV-003",
+      "source_type": "metric",
+      "source_ref": "report_age",
+      "timestamp": "2026-12-18T07:20:00Z",
+      "component": "clinic_attendance_board",
+      "content": "Metric report_age (clinic_attendance_board, unit=min): baseline=None±None, threshold=(None,60.0), min=25.0, max=84.0, latest=84.0, anomalous=True, points=2",
+      "sha256": "a322bd68034f05ef",
+      "redactions_applied": 0,
+      "injection_flagged": false,
+      "untrusted": true,
+      "metric_readings": {
+        "name": "report_age",
+        "unit": "min",
+        "baseline": null,
+        "threshold_lower": null,
+        "threshold_upper": 60.0,
+        "total_points": 2,
+        "points": [
+          {
+            "timestamp": "2026-12-18T07:00:00Z",
+            "value": 25.0
+          },
+          {
+            "timestamp": "2026-12-18T07:20:00Z",
+            "value": 84.0
+          }
+        ]
+      }
+    }
+  ]
+}

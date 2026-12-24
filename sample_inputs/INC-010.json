@@ -1,0 +1,89 @@
+{
+  "bundle_id": "INC-010",
+  "metadata": {
+    "title": "Regional BI cache query latency spike",
+    "environment": "production",
+    "platform": "bi-cache",
+    "triggered_at": "2026-12-20T20:00:00Z",
+    "tags": [
+      "transient",
+      "latency"
+    ]
+  },
+  "alerts": [
+    {
+      "alert_id": "ALT-1001",
+      "timestamp": "2026-12-20T20:00:00Z",
+      "component": "bi_cache_node",
+      "severity": "warning",
+      "title": "Cache p95 latency spike",
+      "message": "p95 latency briefly reached 1.9s (threshold 1.5s) for 45 seconds.",
+      "metric_name": "p95_latency_sec",
+      "metric_value": 1.9,
+      "threshold": 1.5,
+      "recovered_at": "2026-12-20T20:00:45Z"
+    }
+  ],
+  "lineage_edges": [
+    {
+      "source": "bi_cache_node",
+      "target": "regional_summary_ui",
+      "relation": "feeds"
+    }
+  ],
+  "pipeline_runs": [
+    {
+      "run_id": "RUN-10001",
+      "pipeline": "cache_refresh",
+      "component": "bi_cache_node",
+      "status": "succeeded",
+      "started_at": "2026-12-20T19:55:00Z",
+      "duration_seconds": 18,
+      "baseline_duration_seconds": 16
+    }
+  ],
+  "logs": [
+    {
+      "log_id": "LOG-1001",
+      "timestamp": "2026-12-20T20:00:50Z",
+      "component": "bi_cache_node",
+      "level": "INFO",
+      "message": "Latency returned to normal baseline (0.31s)."
+    }
+  ],
+  "metrics": [
+    {
+      "metric_id": "MET-1001",
+      "component": "bi_cache_node",
+      "name": "p95_latency_sec",
+      "unit": "s",
+      "baseline_mean": 0.35,
+      "baseline_std": 0.1,
+      "threshold_upper": 1.5,
+      "points": [
+        {
+          "timestamp": "2026-12-20T19:59:00Z",
+          "value": 0.34
+        },
+        {
+          "timestamp": "2026-12-20T20:00:15Z",
+          "value": 1.9
+        },
+        {
+          "timestamp": "2026-12-20T20:01:00Z",
+          "value": 0.32
+        }
+      ]
+    }
+  ],
+  "slas": [
+    {
+      "sla_id": "SLA-10",
+      "component": "regional_summary_ui",
+      "business_service": "Regional BI",
+      "criticality": "medium",
+      "freshness_target_minutes": 30,
+      "breach_minutes": 0
+    }
+  ]
+}

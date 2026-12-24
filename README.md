@@ -4,6 +4,17 @@
 
 > **Advisor, never an operator:** SentinelRCA reads, reasons, verifies, and recommends. It never writes, restarts, redeploys, alters permissions, or marks a remediation as applied.
 
+**[Watch the 1:20 demo](https://drive.google.com/file/d/1xDcM6-BwiFVBf7I_rNNITGkp658k-Q8_/view)** · [View the presentation](https://drive.google.com/file/d/1GoC_GHkag3dI-_gI-4aDHGQp0u99o41a/view?usp=sharing)
+
+## Submission Artifacts
+
+| Artifact | Contents |
+| --- | --- |
+| [Technical design document](docs/TECHNICAL_DESIGN_DOCUMENT.pdf) | Workflow, tooling, playbooks, guardrails and limitations |
+| [Usage declaration](docs/USAGE_DECLARATION.md) · [One-page PDF](docs/USAGE_DECLARATION.pdf) | Models, services, per-run telemetry, compute and attribution |
+| [Sample inputs](sample_inputs/) · [Input schema](sample_inputs/INPUT_SCHEMA.md) | Five tested incident bundles |
+| [Generated outputs](generated_outputs/) · [Output schema](generated_outputs/OUTPUT_SCHEMA.md) | Saved diagnoses, approval packages, reasoning traces and run metadata |
+
 ## Key Capabilities
 
 - **5-Stage Stateful Agent with Recorded Loops**: Explicit typed state machine (`src/sentinelrca/orchestrator/`) supporting automatic `Diagnose → Investigate` loops when evidence is thin and human-triggered `Human Gate → Investigate` loops.
@@ -37,6 +48,26 @@ chmod +x setup.sh && ./setup.sh
 docker compose up --build
 ```
 Then open **http://127.0.0.1:8000**.
+
+The setup scripts use Python 3.12 via uv and build the dashboard with Node.js/npm. The Docker option requires Docker with Compose. Offline mode is the default and requires no environment variables or API key.
+
+### Reproduce the submitted offline sample
+
+Run these commands from the repository root. The explicit overrides also work when a local .env selects Adaption.
+
+```powershell
+uv sync --locked --python 3.12
+$env:SENTINELRCA_LLM_PROVIDER = 'offline'
+$env:SENTINELRCA_LLM_MODEL = 'offline-structural-v1'
+uv run sentinelrca run sample_inputs/INC-001.json
+```
+
+```bash
+uv sync --locked --python 3.12
+SENTINELRCA_LLM_PROVIDER=offline SENTINELRCA_LLM_MODEL=offline-structural-v1 uv run sentinelrca run sample_inputs/INC-001.json
+```
+
+Add `--stop-after diagnose` for Outcome 01. The CLI prints the new run directory under `artifacts/runs/INC-001/`. Compare the diagnosis and proposal with the [saved demo run](generated_outputs/INC-001/run-9399af7f/). Run IDs and timestamps are generated at execution time. For a live Adaption replay, set the provider, model and local key as described below, then run `uv run sentinelrca run sample_inputs/DEMO-101.json` and `uv run sentinelrca run sample_inputs/DEMO-102.json`.
 
 ## Manual CLI Usage
 
@@ -162,7 +193,7 @@ Choose a hosted model that your [Adaption account can access](https://docs.adapt
 
 ## Documentation & Deliverables
 
-- [`docs/DESIGN.md`](docs/DESIGN.md) — Architecture, playbooks, guardrails, tools, and known limits (≤ 4 pages)
+- [Technical design source](docs/TECHNICAL_DESIGN_DOCUMENT.md) — Architecture, playbooks, guardrails, tools, and known limits
 - [`docs/ADDING_A_FAILURE_CLASS.md`](docs/ADDING_A_FAILURE_CLASS.md) — Guide to adding a new failure class without rewriting the agent
 - [`docs/USAGE_DECLARATION.md`](docs/USAGE_DECLARATION.md) — Models, versions, token/tool totals, external services, OSS licenses
 - [`schemas/incident_bundle.schema.json`](schemas/incident_bundle.schema.json) — Canonical input schema

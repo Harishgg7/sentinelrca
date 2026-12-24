@@ -1,57 +1,28 @@
-# Usage Declaration (Deliverable 6)
+# SentinelRCA Usage Declaration
 
-## Default Mode (Zero External Services)
+Team Tafuna Yatsura · SHAASTRA 2027 · Harish GG and Harshini Arun
 
-| Item | Value |
-|---|---|
-| Default Provider | `offline` (local deterministic structural analyzer) |
-| Model Identifier | `offline-structural-v1` |
-| External API Calls | `0` (runs 100% locally, zero credentials required) |
-| Token Usage (Offline) | `0` prompt / `0` completion tokens |
-| Temperature / Seed | `0.0` / `42` |
-| Wall-Clock Budget Cap | `900s` (15 minutes per incident, configurable) |
-| Max Tool Calls / Incident | `40` |
-| Max Recorded Loops / Incident | `2` (automatic) + unlimited explicit human-requested loops |
+## Models, APIs and compute
 
-## Measured Results on Our Synthetic Benchmarks (Offline Mode)
+- **Offline:** offline-structural-v1 is the team's deterministic Python analyzer. It uses local CPU, zero model requests, zero tokens, no API key and no external inference service.
+- **Live:** glm-5.3-flash through the Adaption Chat Completions API. Local CPU handles evidence and validation. Adaption runs hosted inference. Its accelerator type and compute time are not exposed by the API. The recorded local host used Windows and an Intel Core i5-13450HX with 16 logical processors. No local GPU inference or model training was used.
+- **Other supported adapters:** Google Gemini REST (gemini-2.5-flash), OpenAI Chat Completions (gpt-4o-mini), Anthropic Messages (claude-3-5-sonnet-latest) and local Ollama (llama3.1:8b). These are configured alternatives. The submitted runs use offline or Adaption only.
+- **Software and services:** Python 3.12, FastAPI, Uvicorn, Pydantic/settings, PyYAML, Typer, Rich, jsonschema, HTTPX, python-dotenv and python-multipart. The dashboard uses React, TypeScript, Vite, Tailwind CSS and Lucide. Git, uv, npm and Docker Compose support replay or setup. Pytest and Ruff support development. GitHub hosts the code and Google Drive hosts the presentation and video. Dependency versions are in the lockfiles.
 
-| Evaluation Suite | Incidents | Tokens | Read-Only Tool Calls | Total Wall-Clock | Score |
-|---|---:|---:|---:|---:|---|
-| Standard + Real Git (Outcome 01) | 14 | 0 | 158 | 0.282s | **14/14** class, **13/13** origin, **14/14** grounding/security/gate |
-| Standard + Real Git (Outcome 02) | 14 | 0 | 158 | 0.219s | **14/14** class, **13/13** origin, **14/14** grounding/security/gate |
-| Hard Adversarial (Outcome 02) | 6 | 0 | 71 | 0.046s | **6/6** class, **4/4** origin, **6/6** grounding/security/gate |
+## Measured run telemetry
 
-Both standard rows replay the same 14 repository cases. The hard suite contains six additional
-repository cases. Timings are local measurements. These suites do not estimate accuracy on
-unseen incidents or in production.
+| Incident and run | Mode | Wall time | Model calls | Tool calls | Tokens |
+| --- | --- | --- | --- | --- | --- |
+| INC-001 · run-9399af7f | Offline | 0.015 s | 0 | 12 | 0 |
+| INC-010 · run-60fb9e6e | Offline | 0.000 s | 0 | 11 | 0 |
+| INC-013 · run-bfac70ee | Offline | 0.000 s | 0 | 14 | 0 |
+| DEMO-101 · run-896ee77b | Adaption | 26.766 s | 4 | 12 | 6,966 |
+| DEMO-102 · run-ab6415a7 | Adaption | 12.140 s | 5 | 14 | 4,505 |
+| DEMO-101 · run-fd65d3fa (earlier) | Adaption | 22.781 s | 3 | 20 | 5,028 |
+| DEMO-102 · run-74992877 (earlier) | Adaption | 19.547 s | 4 | 34 | 4,128 |
 
-> Exact per-run token, tool-call, and duration totals are exported automatically in every run's `usage_report.json`.
+Times are the recorded per-run wall clock. A reported 0.000 s reflects timer resolution. Model calls are completed requests. All requests in the two latest live runs completed. The saved usage reports provide prompt and completion token counts. Benchmarks were evaluated on the team's synthetic cases.
 
-## Recorded Adaption Rehearsal
+## Originality and attribution
 
-These synthetic rehearsals used Adaption with `glm-5.3-flash`. The submission replay packages use the offline mode described above.
-
-| Incident | Completed model requests | Total tokens | Read-only tool calls | Duration |
-|---|---:|---:|---:|---:|
-| DEMO-101 (run-fd65d3fa) | 3 | 5,028 | 20 | 22.781s |
-| DEMO-102 (run-74992877) | 4 | 4,128 | 34 | 19.547s |
-
-With sequential tool selection, a new DEMO-101 rehearsal (`run-896ee77b`) completed **4/4** model
-requests using **6,966 tokens** and 12 read-only tool calls. It accepted all three cited model
-findings and produced an unapplied memory-limit patch. DEMO-102 (`run-ab6415a7`) completed
-**5/5** requests using **4,505 tokens** and 14 read-only tool calls. It cited the symptom, reported
-missing logs and change history, and withheld a patch.
-
-## Optional External LLM Providers
-
-When configured via `.env`, SentinelRCA supports read-only structured JSON synthesis over **redacted and XML-fenced** evidence using any of:
-- `gemini` (Google Gemini REST API, default model `gemini-2.5-flash`)
-- `openai` (OpenAI Chat Completions API, default model `gpt-4o-mini`)
-- `anthropic` (Anthropic Messages API, default model `claude-3-5-sonnet-latest`)
-- `ollama` (Local self-hosted Ollama server, default model `llama3.1:8b`)
-- `adaption` (Adaption Chat Completions API, default model `glm-5.3-flash`)
-
-## Open-Source Libraries & Attribution
-
-- **Backend (Python)**: `pydantic` (MIT), `pydantic-settings` (MIT), `PyYAML` (MIT), `fastapi` (MIT), `uvicorn` (BSD-3-Clause), `typer` (MIT), `rich` (MIT), `jsonschema` (MIT), `httpx` (BSD-3-Clause), `python-dotenv` (BSD-3-Clause), `pytest` (MIT), `ruff` (MIT).
-- **Frontend (TypeScript/React)**: `react` (MIT), `react-dom` (MIT), `lucide-react` (ISC), `tailwindcss` (MIT), `vite` (MIT), `typescript` (Apache-2.0).
+The team built the orchestrator, YAML playbooks, evidence ledger and citation checks, guardrails, review console and synthetic fixtures. The pretrained Adaption model and third-party libraries are external dependencies. The team did not train or fine-tune a model. Codex assisted with development, testing and submission preparation.

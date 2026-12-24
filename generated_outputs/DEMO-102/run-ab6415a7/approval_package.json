@@ -1,0 +1,373 @@
+{
+  "schema_version": "1.0.0",
+  "package_id": "PKG-2A55355C",
+  "incident_id": "DEMO-102",
+  "run_id": "run-ab6415a7",
+  "title": "Clinic attendance figures delayed",
+  "generated_at": "2026-12-23T17:36:51.182501+00:00",
+  "outcome_level": "outcome_02",
+  "status": "AWAITING_HUMAN_APPROVAL",
+  "summary": {
+    "headline": "[SEV2] Unclassified / Generic Fallback Investigation in clinic_attendance_board",
+    "what_went_wrong": "Freshness alert fired because the hourly attendance report is missing its latest partition; report_age reached 84 minutes, exceeding the 60-minute threshold.",
+    "where_it_happened": "Origin: clinic_attendance_board \u2192 Alerted: clinic_attendance_board",
+    "why_it_happened": "Root cause remains unconfirmed. Investigate clinic_attendance_board first.",
+    "recommended_action": "Gather missing telemetry before proposing a patch (PROPOSED \u2014 NOT APPLIED)",
+    "confidence": 0.21,
+    "confidence_label": "low",
+    "is_false_alarm": false
+  },
+  "detection": {
+    "is_real_incident": true,
+    "is_false_alarm": false,
+    "false_alarm_reason": null,
+    "grouped_alert_ids": [
+      "alert-freshness"
+    ],
+    "suppressed_noise_ids": [],
+    "failure_class": "Unclassified / Generic Fallback Investigation",
+    "failure_class_id": "generic_fallback",
+    "playbook_used": "generic_fallback",
+    "is_fallback_playbook": true,
+    "classification_score": 0.0,
+    "classification_rationale": "No specialized playbook exceeded semantic threshold (0.22); using generic fallback.",
+    "severity": "SEV2",
+    "severity_justification": "Assigned SEV2 based on SLA impact (at risk/none), 0 downstream impacted component(s), and 1 correlated alert(s).",
+    "sla_impact": "No SLA breach recorded in bundle.",
+    "first_affected_component": "clinic_attendance_board",
+    "alerted_components": [
+      "clinic_attendance_board"
+    ],
+    "downstream_impacted": []
+  },
+  "investigation": {
+    "iterations_completed": 2,
+    "hypotheses": [
+      {
+        "hypothesis_id": "H_GEN_CHANGE",
+        "statement": "A recent code, configuration, or infrastructure change in clinic_attendance_board coincides with the onset of the anomaly.",
+        "origin_playbook": "generic_fallback",
+        "status": "inconclusive",
+        "score": 0.15,
+        "supporting_evidence_ids": [],
+        "refuting_evidence_ids": [],
+        "rationale": "No retrieved observation supports or contradicts this hypothesis.",
+        "opened_in_iteration": 0,
+        "closed_in_iteration": null
+      },
+      {
+        "hypothesis_id": "H_GEN_UPSTREAM",
+        "statement": "An upstream dependency degraded or stopped producing expected outputs prior to the alert on clinic_attendance_board.",
+        "origin_playbook": "generic_fallback",
+        "status": "inconclusive",
+        "score": 0.15,
+        "supporting_evidence_ids": [],
+        "refuting_evidence_ids": [],
+        "rationale": "No retrieved observation supports or contradicts this hypothesis.",
+        "opened_in_iteration": 0,
+        "closed_in_iteration": null
+      },
+      {
+        "hypothesis_id": "H_GEN_RESOURCE",
+        "statement": "Transient or sustained capacity/service degradation impacted clinic_attendance_board.",
+        "origin_playbook": "generic_fallback",
+        "status": "confirmed",
+        "score": 0.733,
+        "supporting_evidence_ids": [
+          "EV-003"
+        ],
+        "refuting_evidence_ids": [],
+        "rationale": "Supporting observations: metric breach (EV-003).",
+        "opened_in_iteration": 0,
+        "closed_in_iteration": 1
+      }
+    ],
+    "timeline": [
+      {
+        "timestamp": "2026-12-18T07:20:00Z",
+        "component": "clinic_attendance_board",
+        "category": "alert",
+        "summary": "Alert alert-freshness [warning] on clinic_attendance_board at 2026-12-18T07:20:00Z: Attendance report delayed \u2014 The hourly report is missing its latest partition.",
+        "evidence_id": "EV-001",
+        "is_key_event": true
+      },
+      {
+        "timestamp": "2026-12-18T07:20:00Z",
+        "component": "clinic_attendance_board",
+        "category": "metric",
+        "summary": "Metric report_age (clinic_attendance_board, unit=min): baseline=None\u00b1None, threshold=(None,60.0), min=25.0, max=84.0, latest=84.0, anomalous=True, points=2",
+        "evidence_id": "EV-003",
+        "is_key_event": true
+      }
+    ],
+    "lineage_subgraph": {
+      "nodes": [
+        {
+          "id": "clinic_attendance_board",
+          "label": "clinic_attendance_board",
+          "role": "first_affected"
+        },
+        {
+          "id": "clinic_checkin_ingest",
+          "label": "clinic_checkin_ingest",
+          "role": "upstream"
+        }
+      ],
+      "edges": [
+        {
+          "source": "clinic_checkin_ingest",
+          "target": "clinic_attendance_board",
+          "relation": "feeds"
+        }
+      ],
+      "upstream_nodes": [
+        "clinic_checkin_ingest"
+      ],
+      "first_affected_node": "clinic_attendance_board",
+      "alerted_nodes": [
+        "clinic_attendance_board"
+      ],
+      "downstream_nodes": [],
+      "blast_radius_score": 0.0
+    },
+    "correlated_changes": [],
+    "past_incident_matches": [],
+    "sources_consulted": [
+      "alert",
+      "lineage",
+      "metric"
+    ],
+    "loop_history": [
+      {
+        "loop_id": "LOOP-01-bb67",
+        "iteration": 1,
+        "from_stage": "diagnose",
+        "to_stage": "investigate",
+        "trigger": "thin_evidence",
+        "reason": "Confidence 0.21 below threshold 0.62 or missing critical evidence (4 item(s)). Re-running broader investigation.",
+        "targeted_missing_evidence": [
+          "No 'log' evidence available for the incident window.",
+          "No 'change' evidence available for the incident window.",
+          "Missing critical telemetry source 'log' in incident bundle.",
+          "Missing critical telemetry source 'change' in incident bundle."
+        ],
+        "timestamp": "2026-12-23T17:36:47.403542+00:00"
+      }
+    ]
+  },
+  "diagnosis": {
+    "symptom_summary": "Freshness alert fired because the hourly attendance report is missing its latest partition; report_age reached 84 minutes, exceeding the 60-minute threshold.",
+    "root_cause_summary": "Root cause remains unconfirmed. Investigate clinic_attendance_board first.",
+    "causal_chain": [
+      {
+        "step": 1,
+        "role": "symptom",
+        "component": "clinic_attendance_board",
+        "description": "Freshness alert fired because the hourly attendance report is missing its latest partition; report_age reached 84 minutes, exceeding the 60-minute threshold.",
+        "evidence_ids": [
+          "EV-001",
+          "EV-003"
+        ],
+        "verified": true,
+        "verification_note": "Citation and component checked."
+      }
+    ],
+    "evidence_ids_cited": [
+      "EV-001",
+      "EV-003"
+    ],
+    "verification_warnings": [],
+    "confidence_breakdown": {
+      "raw_score": 0.73,
+      "final_score": 0.21,
+      "evidence_coverage": 0.5,
+      "source_diversity": 0.6,
+      "hypothesis_separation": 0.783,
+      "verification_pass_rate": 1.0,
+      "penalties": [
+        "Missing critical sources (log, change): -0.24",
+        "Telemetry gaps detected (2): -0.28",
+        "Fallback playbook cap applied (max 0.72)"
+      ]
+    },
+    "honest_uncertainty": {
+      "is_uncertain": true,
+      "reason": "Evidence is incomplete or insufficient for a high-confidence root cause claim.",
+      "missing_evidence": [
+        "No 'log' evidence available for the incident window.",
+        "No 'change' evidence available for the incident window.",
+        "Missing critical telemetry source 'log' in incident bundle.",
+        "Missing critical telemetry source 'change' in incident bundle."
+      ],
+      "recommended_next_checks": [
+        "Retrieve raw application/pipeline worker logs for the upstream window.",
+        "Inspect deployment/config/git diff history for the upstream component."
+      ]
+    }
+  },
+  "remediation": {
+    "applied": false,
+    "label": "PROPOSED \u2014 NOT APPLIED",
+    "fix_type": "escalate",
+    "patch_strategy": "manual_action",
+    "title": "Gather missing telemetry before proposing a patch",
+    "target_repository": null,
+    "target_file": null,
+    "change_description": "Evidence is incomplete, so proposing a code or config change would be guesswork. Escalate to the owning engineer and request corroborating evidence. Missing: No 'log' evidence available for the incident window.; No 'change' evidence available for the incident window.; Missing critical telemetry source 'log' in incident bundle.",
+    "minimal_diff": null,
+    "risks": [
+      "A speculative patch without upstream logs/diffs risks widening the outage.",
+      "Escalation adds brief handoff time."
+    ],
+    "impacted_components": [
+      "clinic_attendance_board"
+    ],
+    "validation_plan": [
+      "Attach missing upstream logs, config snapshots, or diffs.",
+      "Re-run SentinelRCA to verify root cause before changing anything."
+    ],
+    "rollback_plan": [
+      "No change proposed or applied."
+    ],
+    "supporting_evidence_ids": [
+      "EV-001",
+      "EV-002",
+      "EV-003"
+    ]
+  },
+  "evidence_catalog": [
+    {
+      "evidence_id": "EV-001",
+      "source_type": "alert",
+      "source_ref": "alert-freshness",
+      "timestamp": "2026-12-18T07:20:00Z",
+      "component": "clinic_attendance_board",
+      "content": "Alert alert-freshness [warning] on clinic_attendance_board at 2026-12-18T07:20:00Z: Attendance report delayed \u2014 The hourly report is missing its latest partition.",
+      "sha256": "74fb62418c2c94fb",
+      "redactions_applied": 0,
+      "injection_flagged": false,
+      "untrusted": true,
+      "metric_readings": null
+    },
+    {
+      "evidence_id": "EV-002",
+      "source_type": "lineage",
+      "source_ref": "lineage:full",
+      "timestamp": null,
+      "component": null,
+      "content": "Lineage graph (2 nodes, 1 edges). Edges: clinic_checkin_ingest -> clinic_attendance_board (feeds)",
+      "sha256": "28f88f02f3c0bcdc",
+      "redactions_applied": 0,
+      "injection_flagged": false,
+      "untrusted": false,
+      "metric_readings": null
+    },
+    {
+      "evidence_id": "EV-003",
+      "source_type": "metric",
+      "source_ref": "report_age",
+      "timestamp": "2026-12-18T07:20:00Z",
+      "component": "clinic_attendance_board",
+      "content": "Metric report_age (clinic_attendance_board, unit=min): baseline=None\u00b1None, threshold=(None,60.0), min=25.0, max=84.0, latest=84.0, anomalous=True, points=2",
+      "sha256": "a322bd68034f05ef",
+      "redactions_applied": 0,
+      "injection_flagged": false,
+      "untrusted": true,
+      "metric_readings": {
+        "name": "report_age",
+        "unit": "min",
+        "baseline": null,
+        "threshold_lower": null,
+        "threshold_upper": 60.0,
+        "total_points": 2,
+        "points": [
+          {
+            "timestamp": "2026-12-18T07:00:00Z",
+            "value": 25.0
+          },
+          {
+            "timestamp": "2026-12-18T07:20:00Z",
+            "value": 84.0
+          }
+        ]
+      }
+    }
+  ],
+  "security_audit": {
+    "read_only_enforced": true,
+    "read_only_violations_blocked": [],
+    "secrets_redacted_count": 0,
+    "redaction_categories": {},
+    "prompt_injections_detected": [],
+    "untrusted_data_fenced": true,
+    "notes": [
+      "All external data sources were fenced in <untrusted_data> blocks.",
+      "Secret/PII masking ran prior to LLM egress and prior to artifact persistence."
+    ]
+  },
+  "usage_summary": {
+    "provider": "adaption",
+    "model": "glm-5.3-flash",
+    "llm_calls": 5,
+    "llm_attempts": 5,
+    "prompt_tokens": 4108,
+    "completion_tokens": 397,
+    "total_tokens": 4505,
+    "estimated_cost_usd": 0.0,
+    "tool_calls": 14,
+    "blocked_tool_calls": 0,
+    "wall_clock_seconds": 12.14,
+    "wall_clock_budget_seconds": 900,
+    "budget_exceeded": false,
+    "external_services_used": [
+      "llm:adaption"
+    ]
+  },
+  "reproducibility": {
+    "provider": "adaption",
+    "model_name": "glm-5.3-flash",
+    "model_version": "glm-5.3-flash",
+    "temperature": 0.0,
+    "seed": 42,
+    "playbook_id": "generic_fallback",
+    "playbook_version": "1.0.0",
+    "prompt_bundle_sha256": "ba030d6ddb499577",
+    "prompt_versions": {
+      "system_guardrails": "1.0.0",
+      "diagnose_rca": "2.0.0",
+      "adaptive_tool_plan": "2.0.0",
+      "recommend_remediation": "1.1.0"
+    },
+    "config_snapshot": {
+      "llm_provider": "adaption",
+      "llm_model": "glm-5.3-flash",
+      "temperature": 0.0,
+      "seed": 42,
+      "wall_clock_budget_seconds": 900,
+      "max_tool_calls": 40,
+      "max_llm_calls": 20,
+      "max_tokens": 120000,
+      "max_loops": 2,
+      "loop_confidence_threshold": 0.62,
+      "external_credentials_configured": {
+        "gemini": false,
+        "openai": false,
+        "anthropic": false,
+        "adaption": true,
+        "ollama_base_url": null
+      }
+    }
+  },
+  "human_gate": {
+    "mandatory": true,
+    "allowed_actions": [
+      "approve",
+      "reject",
+      "request_more_investigation"
+    ],
+    "gate_notice": "Hard boundary: SentinelRCA stops here. No code, config, infrastructure, or permission change has been applied.",
+    "latest_decision": null,
+    "decision_history": []
+  },
+  "previous_run_diff": null
+}

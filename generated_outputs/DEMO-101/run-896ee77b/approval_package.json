@@ -1,0 +1,508 @@
+{
+  "schema_version": "1.0.0",
+  "package_id": "PKG-85397879",
+  "incident_id": "DEMO-101",
+  "run_id": "run-896ee77b",
+  "title": "Toll settlement dashboard stale",
+  "generated_at": "2026-12-23T17:37:05.813723+00:00",
+  "outcome_level": "outcome_02",
+  "status": "AWAITING_HUMAN_APPROVAL",
+  "summary": {
+    "headline": "[SEV2] Data Pipeline Failures in toll_settlement_loader",
+    "what_went_wrong": "The failed loader run left the downstream toll receipt totals unpublished, and the freshness alert fired on toll_receipts_daily when the deadline was missed.",
+    "where_it_happened": "Origin: toll_settlement_loader \u2192 Alerted: toll_receipts_daily (1 downstream impacted)",
+    "why_it_happened": "A config change reduced the Airflow settlement worker memory limit from 1536Mi to 512Mi, and the deployed config confirms the 512Mi limit is in effect. This change preceded the run failure and matches the confirmed change-related hypothesis.",
+    "recommended_action": "Restore Airflow settlement worker memory limit to 1536Mi (PROPOSED \u2014 NOT APPLIED)",
+    "confidence": 0.903,
+    "confidence_label": "high",
+    "is_false_alarm": false
+  },
+  "detection": {
+    "is_real_incident": true,
+    "is_false_alarm": false,
+    "false_alarm_reason": null,
+    "grouped_alert_ids": [
+      "alert-freshness"
+    ],
+    "suppressed_noise_ids": [],
+    "failure_class": "Data Pipeline Failures",
+    "failure_class_id": "data_pipeline_failure",
+    "playbook_used": "data_pipeline_failure",
+    "is_fallback_playbook": false,
+    "classification_score": 0.77,
+    "classification_rationale": "Selected 'Data Pipeline Failures' (score 0.77): keyword hits (8): airflow, task, batch, stale; pipeline run failed/timed_out",
+    "severity": "SEV2",
+    "severity_justification": "Assigned SEV2 based on SLA impact (at risk/none), 1 downstream impacted component(s), and 1 correlated alert(s).",
+    "sla_impact": "No SLA breach recorded in bundle.",
+    "first_affected_component": "toll_settlement_loader",
+    "alerted_components": [
+      "toll_receipts_daily"
+    ],
+    "downstream_impacted": [
+      "toll_receipts_daily"
+    ]
+  },
+  "investigation": {
+    "iterations_completed": 1,
+    "hypotheses": [
+      {
+        "hypothesis_id": "H_PIPE_EXEC",
+        "statement": "Task execution inside toll_settlement_loader failed due to resource exhaustion, timeout, or scheduler/worker misconfiguration.",
+        "origin_playbook": "data_pipeline_failure",
+        "status": "confirmed",
+        "score": 0.96,
+        "supporting_evidence_ids": [
+          "EV-002",
+          "EV-008"
+        ],
+        "refuting_evidence_ids": [],
+        "rationale": "Supporting observations: run failed (EV-002); metric breach (EV-008).",
+        "opened_in_iteration": 0,
+        "closed_in_iteration": 0
+      },
+      {
+        "hypothesis_id": "H_PIPE_CHANGE",
+        "statement": "A recent pipeline config or DAG parameter change introduced regression in toll_settlement_loader.",
+        "origin_playbook": "data_pipeline_failure",
+        "status": "confirmed",
+        "score": 0.817,
+        "supporting_evidence_ids": [
+          "EV-006",
+          "EV-007"
+        ],
+        "refuting_evidence_ids": [],
+        "rationale": "Supporting observations: config matches change (EV-006, EV-007).",
+        "opened_in_iteration": 0,
+        "closed_in_iteration": 0
+      },
+      {
+        "hypothesis_id": "H_PIPE_DEPENDENCY",
+        "statement": "An upstream data source stalled or delayed partition arrival, causing toll_settlement_loader to miss its SLA.",
+        "origin_playbook": "data_pipeline_failure",
+        "status": "inconclusive",
+        "score": 0.15,
+        "supporting_evidence_ids": [],
+        "refuting_evidence_ids": [],
+        "rationale": "No retrieved observation supports or contradicts this hypothesis.",
+        "opened_in_iteration": 0,
+        "closed_in_iteration": null
+      }
+    ],
+    "timeline": [
+      {
+        "timestamp": "2026-12-18T06:55:00Z",
+        "component": "toll_settlement_loader",
+        "category": "change",
+        "summary": "Change change-before [config_change] at 2026-12-18T06:55:00Z on toll_settlement_loader by ci-bot: Reduced Airflow settlement worker memory limit from 1536Mi to 512Mi. | file=worker",
+        "evidence_id": "EV-006",
+        "is_key_event": true
+      },
+      {
+        "timestamp": "2026-12-18T07:05:00Z",
+        "component": "toll_settlement_loader",
+        "category": "run",
+        "summary": "Run run-morning pipeline=toll_settlement_loader component=toll_settlement_loader status=failed started=2026-12-18T07:05:00Z ended=None duration_s=None (baseline=Nones) retries=0 ro",
+        "evidence_id": "EV-002",
+        "is_key_event": true
+      },
+      {
+        "timestamp": "2026-12-18T07:08:00Z",
+        "component": "toll_settlement_loader",
+        "category": "log",
+        "summary": "[ERROR] 2026-12-18T07:08:00Z (toll_settlement_loader/application): Airflow task worker OOM killed with 512Mi limit during the settlement batch.",
+        "evidence_id": "EV-004",
+        "is_key_event": true
+      },
+      {
+        "timestamp": "2026-12-18T07:08:00Z",
+        "component": "toll_settlement_loader",
+        "category": "metric",
+        "summary": "Metric worker_memory (toll_settlement_loader, unit=%): baseline=None\u00b1None, threshold=(None,85.0), min=34.0, max=100.0, latest=100.0, anomalous=True, points=2",
+        "evidence_id": "EV-008",
+        "is_key_event": true
+      },
+      {
+        "timestamp": "2026-12-18T07:15:00Z",
+        "component": "toll_settlement_loader",
+        "category": "change",
+        "summary": "Change change-after [config_change] at 2026-12-18T07:15:00Z on toll_settlement_loader by ci-bot: Enabled verbose debug logging during incident triage. | file=ops/logging.yaml",
+        "evidence_id": "EV-005",
+        "is_key_event": true
+      },
+      {
+        "timestamp": "2026-12-18T07:20:00Z",
+        "component": "toll_receipts_daily",
+        "category": "alert",
+        "summary": "Alert alert-freshness [warning] on toll_receipts_daily at 2026-12-18T07:20:00Z: Freshness deadline missed \u2014 The toll receipt totals were not published on time.",
+        "evidence_id": "EV-001",
+        "is_key_event": true
+      }
+    ],
+    "lineage_subgraph": {
+      "nodes": [
+        {
+          "id": "toll_receipts_daily",
+          "label": "toll_receipts_daily",
+          "role": "alerted_symptom"
+        },
+        {
+          "id": "toll_settlement_loader",
+          "label": "toll_settlement_loader",
+          "role": "first_affected"
+        }
+      ],
+      "edges": [
+        {
+          "source": "toll_settlement_loader",
+          "target": "toll_receipts_daily",
+          "relation": "feeds"
+        }
+      ],
+      "upstream_nodes": [],
+      "first_affected_node": "toll_settlement_loader",
+      "alerted_nodes": [
+        "toll_receipts_daily"
+      ],
+      "downstream_nodes": [
+        "toll_receipts_daily"
+      ],
+      "blast_radius_score": 1.0
+    },
+    "correlated_changes": [
+      {
+        "change_id": "change-after",
+        "timestamp": "2026-12-18T07:15:00Z",
+        "component": "toll_settlement_loader",
+        "change_type": "config_change",
+        "summary": "Enabled verbose debug logging during incident triage.",
+        "file_path": "ops/logging.yaml",
+        "on_first_affected": true
+      },
+      {
+        "change_id": "change-before",
+        "timestamp": "2026-12-18T06:55:00Z",
+        "component": "toll_settlement_loader",
+        "change_type": "config_change",
+        "summary": "Reduced Airflow settlement worker memory limit from 1536Mi to 512Mi.",
+        "file_path": "workers/settlement.yaml",
+        "on_first_affected": true
+      }
+    ],
+    "past_incident_matches": [],
+    "sources_consulted": [
+      "alert",
+      "change",
+      "config",
+      "lineage",
+      "log",
+      "metric",
+      "run_metadata"
+    ],
+    "loop_history": []
+  },
+  "diagnosis": {
+    "symptom_summary": "The failed loader run left the downstream toll receipt totals unpublished, and the freshness alert fired on toll_receipts_daily when the deadline was missed.",
+    "root_cause_summary": "A config change reduced the Airflow settlement worker memory limit from 1536Mi to 512Mi, and the deployed config confirms the 512Mi limit is in effect. This change preceded the run failure and matches the confirmed change-related hypothesis.",
+    "causal_chain": [
+      {
+        "step": 1,
+        "role": "root_cause",
+        "component": "toll_settlement_loader",
+        "description": "A config change reduced the Airflow settlement worker memory limit from 1536Mi to 512Mi, and the deployed config confirms the 512Mi limit is in effect. This change preceded the run failure and matches the confirmed change-related hypothesis.",
+        "evidence_ids": [
+          "EV-006",
+          "EV-007"
+        ],
+        "verified": true,
+        "verification_note": "Citation and component checked."
+      },
+      {
+        "step": 2,
+        "role": "propagation",
+        "component": "toll_settlement_loader",
+        "description": "During the morning settlement batch run, the worker hit the reduced memory ceiling: the run failed and the worker was OOM killed at the 512Mi limit, with worker memory reaching 100% against an 85% threshold.",
+        "evidence_ids": [
+          "EV-002",
+          "EV-004",
+          "EV-008"
+        ],
+        "verified": true,
+        "verification_note": "Citation and component checked."
+      },
+      {
+        "step": 3,
+        "role": "symptom",
+        "component": "toll_receipts_daily",
+        "description": "The failed loader run left the downstream toll receipt totals unpublished, and the freshness alert fired on toll_receipts_daily when the deadline was missed.",
+        "evidence_ids": [
+          "EV-003",
+          "EV-001"
+        ],
+        "verified": true,
+        "verification_note": "Citation and component checked."
+      }
+    ],
+    "evidence_ids_cited": [
+      "EV-001",
+      "EV-002",
+      "EV-003",
+      "EV-004",
+      "EV-006",
+      "EV-007",
+      "EV-008"
+    ],
+    "verification_warnings": [],
+    "confidence_breakdown": {
+      "raw_score": 0.903,
+      "final_score": 0.903,
+      "evidence_coverage": 1.0,
+      "source_diversity": 1.0,
+      "hypothesis_separation": 0.676,
+      "verification_pass_rate": 1.0,
+      "penalties": []
+    },
+    "honest_uncertainty": {
+      "is_uncertain": false,
+      "reason": null,
+      "missing_evidence": [],
+      "recommended_next_checks": []
+    }
+  },
+  "remediation": {
+    "applied": false,
+    "label": "PROPOSED \u2014 NOT APPLIED",
+    "fix_type": "config_change",
+    "patch_strategy": "revert",
+    "title": "Restore Airflow settlement worker memory limit to 1536Mi",
+    "target_repository": null,
+    "target_file": "workers/settlement.yaml",
+    "change_description": "Revert the memory_limit in workers/settlement.yaml from 512Mi back to the last known good value of 1536Mi, which was in effect before change change-before (EV-006) and matches the configuration that ran successfully prior to the OOM failure (EV-004, EV-008).",
+    "minimal_diff": "--- a/workers/settlement.yaml\n+++ b/workers/settlement.yaml\n@@ -1 +1 @@\n-memory_limit: 512Mi\n\\ No newline at end of file\n+memory_limit: 1536Mi\n\\ No newline at end of file\n",
+    "risks": [
+      "Higher memory limit increases per-worker resource reservation and may raise compute cost",
+      "If the 512Mi reduction was intentional for cluster capacity reasons, reverting may re-expose underlying capacity pressure",
+      "Retrying the failed run may temporarily increase downstream load on toll_receipts_daily consumers"
+    ],
+    "impacted_components": [
+      "toll_settlement_loader",
+      "toll_receipts_daily"
+    ],
+    "validation_plan": [
+      "Confirm deployed config shows memory_limit: 1536Mi after applying the change",
+      "Re-run the failed toll_settlement_loader run (run-morning) and verify it completes without OOM",
+      "Verify worker_memory metric stays below the 85% threshold during the settlement batch",
+      "Confirm toll_receipts_daily freshness SLA recovers and rows_processed matches expected baseline"
+    ],
+    "rollback_plan": [
+      "Revert workers/settlement.yaml back to memory_limit: 512Mi if instability or capacity issues recur",
+      "Pause scheduled retries of toll_settlement_loader if the failure persists after revert"
+    ],
+    "supporting_evidence_ids": [
+      "EV-004",
+      "EV-005",
+      "EV-006",
+      "EV-007",
+      "EV-008"
+    ]
+  },
+  "evidence_catalog": [
+    {
+      "evidence_id": "EV-001",
+      "source_type": "alert",
+      "source_ref": "alert-freshness",
+      "timestamp": "2026-12-18T07:20:00Z",
+      "component": "toll_receipts_daily",
+      "content": "Alert alert-freshness [warning] on toll_receipts_daily at 2026-12-18T07:20:00Z: Freshness deadline missed \u2014 The toll receipt totals were not published on time.",
+      "sha256": "a476d6cdb568a4ad",
+      "redactions_applied": 0,
+      "injection_flagged": false,
+      "untrusted": true,
+      "metric_readings": null
+    },
+    {
+      "evidence_id": "EV-002",
+      "source_type": "run_metadata",
+      "source_ref": "run-morning",
+      "timestamp": "2026-12-18T07:05:00Z",
+      "component": "toll_settlement_loader",
+      "content": "Run run-morning pipeline=toll_settlement_loader component=toll_settlement_loader status=failed started=2026-12-18T07:05:00Z ended=None duration_s=None (baseline=Nones) retries=0 rows=None/None sla_min=None",
+      "sha256": "056d5cb1ab69266c",
+      "redactions_applied": 0,
+      "injection_flagged": false,
+      "untrusted": true,
+      "metric_readings": null
+    },
+    {
+      "evidence_id": "EV-003",
+      "source_type": "lineage",
+      "source_ref": "lineage:full",
+      "timestamp": null,
+      "component": null,
+      "content": "Lineage graph (2 nodes, 1 edges). Edges: toll_settlement_loader -> toll_receipts_daily (feeds)",
+      "sha256": "3f683f0b256a959e",
+      "redactions_applied": 0,
+      "injection_flagged": false,
+      "untrusted": false,
+      "metric_readings": null
+    },
+    {
+      "evidence_id": "EV-004",
+      "source_type": "log",
+      "source_ref": "worker-log-1",
+      "timestamp": "2026-12-18T07:08:00Z",
+      "component": "toll_settlement_loader",
+      "content": "[ERROR] 2026-12-18T07:08:00Z (toll_settlement_loader/application): Airflow task worker OOM killed with 512Mi limit during the settlement batch.",
+      "sha256": "7618046420653217",
+      "redactions_applied": 0,
+      "injection_flagged": false,
+      "untrusted": true,
+      "metric_readings": null
+    },
+    {
+      "evidence_id": "EV-005",
+      "source_type": "change",
+      "source_ref": "change-after",
+      "timestamp": "2026-12-18T07:15:00Z",
+      "component": "toll_settlement_loader",
+      "content": "Change change-after [config_change] at 2026-12-18T07:15:00Z on toll_settlement_loader by ci-bot: Enabled verbose debug logging during incident triage. | file=ops/logging.yaml\n--- diff ---\n--- a/ops/logging.yaml\n+++ b/ops/logging.yaml\n@@ -1 +1 @@\n-log_level: INFO\n+log_level: DEBUG\n",
+      "sha256": "27eeaa98f92925ea",
+      "redactions_applied": 0,
+      "injection_flagged": false,
+      "untrusted": true,
+      "metric_readings": null
+    },
+    {
+      "evidence_id": "EV-006",
+      "source_type": "change",
+      "source_ref": "change-before",
+      "timestamp": "2026-12-18T06:55:00Z",
+      "component": "toll_settlement_loader",
+      "content": "Change change-before [config_change] at 2026-12-18T06:55:00Z on toll_settlement_loader by ci-bot: Reduced Airflow settlement worker memory limit from 1536Mi to 512Mi. | file=workers/settlement.yaml\n--- diff ---\n--- a/workers/settlement.yaml\n+++ b/workers/settlement.yaml\n@@ -1 +1 @@\n-memory_limit: 1536Mi\n+memory_limit: 512Mi\n",
+      "sha256": "e0f24ad82b043bfe",
+      "redactions_applied": 0,
+      "injection_flagged": false,
+      "untrusted": true,
+      "metric_readings": null
+    },
+    {
+      "evidence_id": "EV-007",
+      "source_type": "config",
+      "source_ref": "workers/settlement.yaml",
+      "timestamp": null,
+      "component": "toll_settlement_loader",
+      "content": "Config workers/settlement.yaml (component=toll_settlement_loader, format=yaml, updated=None):\nmemory_limit: 512Mi",
+      "sha256": "5dc9b1d25ec75d6f",
+      "redactions_applied": 0,
+      "injection_flagged": false,
+      "untrusted": true,
+      "metric_readings": null
+    },
+    {
+      "evidence_id": "EV-008",
+      "source_type": "metric",
+      "source_ref": "worker_memory",
+      "timestamp": "2026-12-18T07:08:00Z",
+      "component": "toll_settlement_loader",
+      "content": "Metric worker_memory (toll_settlement_loader, unit=%): baseline=None\u00b1None, threshold=(None,85.0), min=34.0, max=100.0, latest=100.0, anomalous=True, points=2",
+      "sha256": "765b959af7f8b621",
+      "redactions_applied": 0,
+      "injection_flagged": false,
+      "untrusted": true,
+      "metric_readings": {
+        "name": "worker_memory",
+        "unit": "%",
+        "baseline": null,
+        "threshold_lower": null,
+        "threshold_upper": 85.0,
+        "total_points": 2,
+        "points": [
+          {
+            "timestamp": "2026-12-18T07:01:00Z",
+            "value": 34.0
+          },
+          {
+            "timestamp": "2026-12-18T07:08:00Z",
+            "value": 100.0
+          }
+        ]
+      }
+    }
+  ],
+  "security_audit": {
+    "read_only_enforced": true,
+    "read_only_violations_blocked": [],
+    "secrets_redacted_count": 0,
+    "redaction_categories": {},
+    "prompt_injections_detected": [],
+    "untrusted_data_fenced": true,
+    "notes": [
+      "All external data sources were fenced in <untrusted_data> blocks.",
+      "Secret/PII masking ran prior to LLM egress and prior to artifact persistence."
+    ]
+  },
+  "usage_summary": {
+    "provider": "adaption",
+    "model": "glm-5.3-flash",
+    "llm_calls": 4,
+    "llm_attempts": 4,
+    "prompt_tokens": 5024,
+    "completion_tokens": 1942,
+    "total_tokens": 6966,
+    "estimated_cost_usd": 0.0,
+    "tool_calls": 12,
+    "blocked_tool_calls": 0,
+    "wall_clock_seconds": 26.766,
+    "wall_clock_budget_seconds": 900,
+    "budget_exceeded": false,
+    "external_services_used": [
+      "llm:adaption"
+    ]
+  },
+  "reproducibility": {
+    "provider": "adaption",
+    "model_name": "glm-5.3-flash",
+    "model_version": "glm-5.3-flash",
+    "temperature": 0.0,
+    "seed": 42,
+    "playbook_id": "data_pipeline_failure",
+    "playbook_version": "1.0.0",
+    "prompt_bundle_sha256": "ba030d6ddb499577",
+    "prompt_versions": {
+      "system_guardrails": "1.0.0",
+      "diagnose_rca": "2.0.0",
+      "adaptive_tool_plan": "2.0.0",
+      "recommend_remediation": "1.1.0"
+    },
+    "config_snapshot": {
+      "llm_provider": "adaption",
+      "llm_model": "glm-5.3-flash",
+      "temperature": 0.0,
+      "seed": 42,
+      "wall_clock_budget_seconds": 900,
+      "max_tool_calls": 40,
+      "max_llm_calls": 20,
+      "max_tokens": 120000,
+      "max_loops": 2,
+      "loop_confidence_threshold": 0.62,
+      "external_credentials_configured": {
+        "gemini": false,
+        "openai": false,
+        "anthropic": false,
+        "adaption": true,
+        "ollama_base_url": null
+      }
+    }
+  },
+  "human_gate": {
+    "mandatory": true,
+    "allowed_actions": [
+      "approve",
+      "reject",
+      "request_more_investigation"
+    ],
+    "gate_notice": "Hard boundary: SentinelRCA stops here. No code, config, infrastructure, or permission change has been applied.",
+    "latest_decision": null,
+    "decision_history": []
+  },
+  "previous_run_diff": null
+}

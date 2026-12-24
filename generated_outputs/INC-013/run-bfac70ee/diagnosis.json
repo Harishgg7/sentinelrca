@@ -1,0 +1,93 @@
+{
+  "schema_version": "1.0.0",
+  "incident_id": "INC-013",
+  "run_id": "run-bfac70ee",
+  "status": "AWAITING_HUMAN_APPROVAL",
+  "detection": {
+    "is_real_incident": true,
+    "is_false_alarm": false,
+    "false_alarm_reason": null,
+    "grouped_alert_ids": [
+      "ALT-1301"
+    ],
+    "suppressed_noise_ids": [],
+    "failure_class": "Unclassified / Generic Fallback Investigation",
+    "failure_class_id": "generic_fallback",
+    "playbook_used": "generic_fallback",
+    "is_fallback_playbook": true,
+    "classification_score": 0.08,
+    "classification_rationale": "No specialized playbook exceeded semantic threshold (0.22); using generic fallback.",
+    "severity": "SEV2",
+    "severity_justification": "Assigned SEV2 based on SLA impact (at risk/none), 0 downstream impacted component(s), and 1 correlated alert(s).",
+    "sla_impact": "No SLA breach recorded in bundle.",
+    "first_affected_component": "legacy_kpi_board",
+    "alerted_components": [
+      "legacy_kpi_board"
+    ],
+    "downstream_impacted": []
+  },
+  "diagnosis": {
+    "symptom_summary": "Row volume lower than expected on legacy_kpi_board. Downstream table row count dropped 28% with no accompanying error message.",
+    "root_cause_summary": "Root cause remains unconfirmed. Investigate legacy_kpi_board first.",
+    "causal_chain": [
+      {
+        "step": 1,
+        "role": "symptom",
+        "component": "legacy_kpi_board",
+        "description": "Row volume lower than expected on legacy_kpi_board. Downstream table row count dropped 28% with no accompanying error message.",
+        "evidence_ids": [
+          "EV-001"
+        ],
+        "verified": true,
+        "verification_note": "Citation and component checked."
+      }
+    ],
+    "evidence_ids_cited": [
+      "EV-001"
+    ],
+    "verification_warnings": [],
+    "confidence_breakdown": {
+      "raw_score": 0.473,
+      "final_score": 0.1,
+      "evidence_coverage": 0.333,
+      "source_diversity": 0.4,
+      "hypothesis_separation": 0.2,
+      "verification_pass_rate": 1.0,
+      "penalties": [
+        "Missing critical sources (log, change): -0.24",
+        "Telemetry gaps detected (3): -0.35",
+        "Fallback playbook cap applied (max 0.72)"
+      ]
+    },
+    "honest_uncertainty": {
+      "is_uncertain": true,
+      "reason": "Evidence is incomplete or insufficient for a high-confidence root cause claim.",
+      "missing_evidence": [
+        "No 'log' evidence available for the incident window.",
+        "No 'change' evidence available for the incident window.",
+        "Missing critical telemetry source 'log' in incident bundle.",
+        "Missing critical telemetry source 'change' in incident bundle.",
+        "Upstream logs/changes appear truncated for the root-cause time window."
+      ],
+      "recommended_next_checks": [
+        "Retrieve raw application/pipeline worker logs for the upstream window.",
+        "Inspect deployment/config/git diff history for the upstream component."
+      ]
+    }
+  },
+  "evidence_catalog": [
+    {
+      "evidence_id": "EV-001",
+      "source_type": "alert",
+      "source_ref": "ALT-1301",
+      "timestamp": "2026-12-20T23:40:00Z",
+      "component": "legacy_kpi_board",
+      "content": "Alert ALT-1301 [warning] on legacy_kpi_board at 2026-12-20T23:40:00Z: Row volume lower than expected — Downstream table row count dropped 28% with no accompanying error message.",
+      "sha256": "f291263adfc860b2",
+      "redactions_applied": 0,
+      "injection_flagged": false,
+      "untrusted": true,
+      "metric_readings": null
+    }
+  ]
+}

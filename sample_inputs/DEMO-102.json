@@ -1,0 +1,42 @@
+{
+  "bundle_id": "DEMO-102",
+  "metadata": {
+    "title": "Clinic attendance figures delayed",
+    "triggered_at": "2026-12-18T07:20:00Z",
+    "environment": "demo"
+  },
+  "alerts": [
+    {
+      "alert_id": "alert-freshness",
+      "timestamp": "2026-12-18T07:20:00Z",
+      "component": "clinic_attendance_board",
+      "title": "Attendance report delayed",
+      "message": "The hourly report is missing its latest partition."
+    }
+  ],
+  "lineage_edges": [
+    {
+      "source": "clinic_checkin_ingest",
+      "target": "clinic_attendance_board"
+    }
+  ],
+  "metrics": [
+    {
+      "metric_id": "report_age",
+      "name": "report_age",
+      "component": "clinic_attendance_board",
+      "points": [
+        {
+          "timestamp": "2026-12-18T07:00:00Z",
+          "value": 25
+        },
+        {
+          "timestamp": "2026-12-18T07:20:00Z",
+          "value": 84
+        }
+      ],
+      "unit": "min",
+      "threshold_upper": 60
+    }
+  ]
+}

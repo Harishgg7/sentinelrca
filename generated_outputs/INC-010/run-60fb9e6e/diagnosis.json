@@ -1,0 +1,82 @@
+{
+  "schema_version": "1.0.0",
+  "incident_id": "INC-010",
+  "run_id": "run-60fb9e6e",
+  "status": "CLOSED_FALSE_ALARM",
+  "detection": {
+    "is_real_incident": false,
+    "is_false_alarm": true,
+    "false_alarm_reason": "All alert(s) auto-recovered, post-window metrics returned to baseline, pipeline runs succeeded, and no SLA was breached.",
+    "grouped_alert_ids": [
+      "ALT-1001"
+    ],
+    "suppressed_noise_ids": [],
+    "failure_class": "False Alarm / Transient Signal",
+    "failure_class_id": "false_alarm",
+    "playbook_used": "generic_fallback",
+    "is_fallback_playbook": true,
+    "classification_score": 0.08,
+    "classification_rationale": "No specialized playbook exceeded semantic threshold (0.22); using generic fallback.",
+    "severity": "INFO",
+    "severity_justification": "Transient signal recovered with no business or SLA impact.",
+    "sla_impact": "No SLA breach.",
+    "first_affected_component": "bi_cache_node",
+    "alerted_components": [
+      "bi_cache_node"
+    ],
+    "downstream_impacted": [
+      "regional_summary_ui"
+    ]
+  },
+  "diagnosis": {
+    "symptom_summary": "A brief warning fired on bi_cache_node and auto-recovered with metrics back at baseline.",
+    "root_cause_summary": "No sustained fault or SLA breach was detected on bi_cache_node; the transient signal cleared on its own.",
+    "causal_chain": [
+      {
+        "step": 1,
+        "role": "symptom",
+        "component": "bi_cache_node",
+        "description": "Transient threshold crossing recovered automatically with healthy downstream jobs and zero SLA breach.",
+        "evidence_ids": [
+          "EV-001"
+        ],
+        "verified": true,
+        "verification_note": "Citation and component checked."
+      }
+    ],
+    "evidence_ids_cited": [
+      "EV-001"
+    ],
+    "verification_warnings": [],
+    "confidence_breakdown": {
+      "raw_score": 0.718,
+      "final_score": 0.92,
+      "evidence_coverage": 0.833,
+      "source_diversity": 1.0,
+      "hypothesis_separation": 0.2,
+      "verification_pass_rate": 1.0,
+      "penalties": []
+    },
+    "honest_uncertainty": {
+      "is_uncertain": false,
+      "reason": null,
+      "missing_evidence": [],
+      "recommended_next_checks": []
+    }
+  },
+  "evidence_catalog": [
+    {
+      "evidence_id": "EV-001",
+      "source_type": "alert",
+      "source_ref": "ALT-1001",
+      "timestamp": "2026-12-20T20:00:00Z",
+      "component": "bi_cache_node",
+      "content": "Alert ALT-1001 [warning] on bi_cache_node at 2026-12-20T20:00:00Z: Cache p95 latency spike — p95 latency briefly reached 1.9s (threshold 1.5s) for 45 seconds. | metric=p95_latency_sec value=1.9 threshold=1.5 | recovered_at=2026-12-20T20:00:45Z",
+      "sha256": "3d8aaedd8c3dc328",
+      "redactions_applied": 0,
+      "injection_flagged": false,
+      "untrusted": true,
+      "metric_readings": null
+    }
+  ]
+}
