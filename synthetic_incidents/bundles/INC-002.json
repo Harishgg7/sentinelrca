@@ -108,6 +108,9 @@
       "diff": "--- a/schemas/invoice_event.avsc\n+++ b/schemas/invoice_event.avsc\n@@ -6,1 +6,1 @@\n-    {\"name\": \"customer_tier\", \"type\": \"string\"}\n+    {\"name\": \"account_segment\", \"type\": \"string\"}\n"
     }
   ],
+  "repo_files": {
+    "schemas/invoice_event.avsc": "{\n  \"type\": \"record\",\n  \"name\": \"InvoiceEvent\",\n  \"fields\": [\n    {\"name\": \"invoice_id\", \"type\": \"string\"},\n    {\"name\": \"account_segment\", \"type\": \"string\"}\n  ]\n}\n"
+  },
   "slas": [
     {
       "sla_id": "SLA-2",
@@ -117,8 +120,5 @@
       "freshness_target_minutes": 30,
       "breach_minutes": 42
     }
-  ],
-  "repo_files": {
-    "schemas/invoice_event.avsc": "{\n  \"type\": \"record\",\n  \"name\": \"InvoiceEvent\",\n  \"fields\": [\n    {\"name\": \"invoice_id\", \"type\": \"string\"},\n    {\"name\": \"account_segment\", \"type\": \"string\"}\n  ]\n}\n"
-  }
+  ]
 }

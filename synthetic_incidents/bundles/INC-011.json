@@ -81,6 +81,9 @@
       "diff": "--- a/schemas/settlement.json\n+++ b/schemas/settlement.json\n@@ -3,1 +3,1 @@\n-  \"settlement_currency\": \"string\"\n+  \"ccy_code\": \"string\"\n"
     }
   ],
+  "repo_files": {
+    "schemas/settlement.json": "{\n  \"settlement_id\": \"string\",\n  \"ccy_code\": \"string\"\n}\n"
+  },
   "tickets": [
     {
       "ticket_id": "TKT-991",
@@ -100,8 +103,5 @@
       "freshness_target_minutes": 30,
       "breach_minutes": 35
     }
-  ],
-  "repo_files": {
-    "schemas/settlement.json": "{\n  \"settlement_id\": \"string\",\n  \"ccy_code\": \"string\"\n}\n"
-  }
+  ]
 }

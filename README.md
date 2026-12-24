@@ -1,5 +1,7 @@
 # SentinelRCA — Self-Healing Platform (SHAASTRA 2027 Hackathon)
 
+**Team Tafuna Yatsura:** Harish GG and Harshini Arun
+
 **SentinelRCA** is an autonomous, **strictly read-only** AI Incident Intelligence & Approval Package framework. Given an abnormal signal (incident bundle) from a data platform, it works through five connected responsibilities—**Observe & Detect → Investigate → Diagnose (RCA) → Recommend Remediation → Prepare Approval Package**—with recorded feedback loops, declarative failure-class playbooks, hard security guardrails, and a mandatory human-in-the-loop approval gate.
 
 > **Advisor, never an operator:** SentinelRCA reads, reasons, verifies, and recommends. It never writes, restarts, redeploys, alters permissions, or marks a remediation as applied.
@@ -193,7 +195,7 @@ Choose a hosted model that your [Adaption account can access](https://docs.adapt
 
 ## Documentation & Deliverables
 
-- [Technical design source](docs/TECHNICAL_DESIGN_DOCUMENT.md) — Architecture, playbooks, guardrails, tools, and known limits
+- [Technical design document](docs/TECHNICAL_DESIGN_DOCUMENT.pdf) — Architecture, playbooks, guardrails, tools, and known limits
 - [`docs/ADDING_A_FAILURE_CLASS.md`](docs/ADDING_A_FAILURE_CLASS.md) — Guide to adding a new failure class without rewriting the agent
 - [`docs/USAGE_DECLARATION.md`](docs/USAGE_DECLARATION.md) — Models, versions, token/tool totals, external services, OSS licenses
 - [`schemas/incident_bundle.schema.json`](schemas/incident_bundle.schema.json) — Canonical input schema
