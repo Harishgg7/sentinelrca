@@ -1,9 +1,12 @@
 """Check proposed single-file text diffs in memory without applying changes."""
 
+import ast
 import json
 import re
 from difflib import unified_diff
 from pathlib import PurePosixPath
+
+import yaml
 
 from sentinelrca.models.incident import IncidentBundle
 
@@ -21,7 +24,10 @@ def validate_proposed_patch(bundle: IncidentBundle, target: str | None, diff: st
     current = bundle.repo_files.get(target)
     if current is None:
         current = next((item.content for item in bundle.configs if item.path == target), None)
-    structured = target.lower().endswith((".json", ".avsc"))
+    lower_target = target.lower()
+    structured = lower_target.endswith((".json", ".avsc"))
+    yaml_target = lower_target.endswith((".yaml", ".yml"))
+    python_target = lower_target.endswith(".py")
     if structured and current is None:
         raise ValueError("A JSON patch requires the current file snapshot.")
     source = current.splitlines() if current is not None else None
@@ -66,8 +72,19 @@ def validate_proposed_patch(bundle: IncidentBundle, target: str | None, diff: st
     if source is None:
         return diff.rstrip("\r\n") + "\n"
     updated = result + source[source_offset:]
+    updated_text = "\n".join(updated)
     if structured:
-        json.loads("\n".join(updated))
+        json.loads(updated_text)
+    elif yaml_target:
+        try:
+            yaml.safe_load(updated_text)
+        except yaml.YAMLError as exc:
+            raise ValueError(f"Patched YAML is invalid: {exc}") from exc
+    elif python_target:
+        try:
+            ast.parse(updated_text, filename=target)
+        except SyntaxError as exc:
+            raise ValueError(f"Patched Python file has syntax error: {exc}") from exc
     # Include actual context so the preview is checkable with standard Git defaults.
     normalized = list(unified_diff(source, updated, f"a/{target}", f"b/{target}", lineterm=""))
     if not normalized:

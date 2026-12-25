@@ -276,6 +276,8 @@ class HumanDecision(BaseModel):
     decided_at: str
     applied: Literal[False] = False
     disclaimer: str = "Decision recorded externally. SentinelRCA is read-only and has not applied any change."
+    prev_hash: str | None = None
+    entry_hash: str | None = None
 
 
 class HumanGateInfo(BaseModel):

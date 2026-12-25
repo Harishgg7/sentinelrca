@@ -11,6 +11,11 @@ services:
       - SENTINELRCA_HOST=0.0.0.0
       - SENTINELRCA_PORT=8000
       - SENTINELRCA_LLM_PROVIDER=${SENTINELRCA_LLM_PROVIDER:-offline}
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
     volumes:
       - ./artifacts:/app/artifacts
     restart: unless-stopped

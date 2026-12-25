@@ -26,5 +26,10 @@ COPY --from=frontend-builder /app/frontend/dist ./frontend/dist
 RUN uv pip install --system --no-cache .
 RUN python synthetic_incidents/generator.py && python synthetic_incidents/hard_generator.py && sentinelrca export-schemas && sentinelrca validate-playbooks
 
+RUN useradd --create-home --shell /usr/sbin/nologin sentinel \
+    && mkdir -p /app/artifacts/runs /app/artifacts/decisions /app/artifacts/uploads \
+    && chown -R sentinel:sentinel /app/artifacts
+
+USER sentinel
 EXPOSE 8000
 CMD ["sentinelrca", "serve", "--host", "0.0.0.0", "--port", "8000"]

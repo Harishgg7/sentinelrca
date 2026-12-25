@@ -245,3 +245,29 @@ def test_ai_directed_and_noise_suppression_injection():
     assert scanner.scan(benign, "EV-032", "LOG-32") == []
 
 
+def test_db_username_and_bare_token_redaction():
+    redactor = SecretRedactor()
+    sample = (
+        "postgres://svc_user:SuperSecretPass99!@db.internal:5432/prod "
+        "token=abcd1234 token is MySessionTok99"
+    )
+    redacted, report = redactor.redact_text(sample)
+    assert "svc_user" not in redacted
+    assert "SuperSecretPass99!" not in redacted
+    assert "abcd1234" not in redacted
+    assert "MySessionTok99" not in redacted
+    assert "[REDACTED_USER]:[REDACTED_PASSWORD]@" in redacted
+    assert report.total_redactions >= 3
+
+    # Idempotent on already-redacted output
+    second, second_report = redactor.redact_text(redacted)
+    assert second == redacted
+    assert second_report.total_redactions == 0
+
+    # Ordinary prose mentioning token remains untouched
+    prose = "OAuth token is expired and refresh token was rotated."
+    cleaned, prose_report = redactor.redact_text(prose)
+    assert cleaned == prose
+    assert prose_report.total_redactions == 0
+
+

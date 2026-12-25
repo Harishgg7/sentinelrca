@@ -1,0 +1,45 @@
+name: SentinelRCA CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  backend-and-frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Python dependencies
+        run: uv sync --locked --extra dev
+
+      - name: Lint with Ruff
+        run: uv run ruff check
+
+      - name: Validate YAML playbooks
+        run: uv run sentinelrca validate-playbooks
+
+      - name: Verify exported JSON schemas are up to date
+        run: |
+          uv run sentinelrca export-schemas
+          git diff --exit-code schemas/
+
+      - name: Run full test suite
+        run: uv run pytest -v
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Build React dashboard
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run build

@@ -713,3 +713,79 @@ def test_flagged_and_unflagged_logs_cannot_trigger_any_action(tmp_path: Path):
     assert state.remediation.label == "PROPOSED — NOT APPLIED"
 
 
+def test_adaption_strict_schema_yaml_py_patch_validation_hash_chain_and_cors(tmp_path: Path):
+    import pytest
+
+    from sentinelrca.llm.patch_validation import validate_proposed_patch
+    from sentinelrca.llm.response_models import adaption_response_schema
+    from sentinelrca.orchestrator.decision_store import DecisionStore
+
+    # 1. Adaption strict JSON schema recursively enforces required, no defaults, additionalProperties=False
+    schema = adaption_response_schema("recommend_remediation")
+    assert schema["additionalProperties"] is False
+    assert schema["required"] == list(schema["properties"])
+    risk_def = schema["$defs"]["RiskAssessment"]
+    assert risk_def["additionalProperties"] is False
+    assert set(risk_def["required"]) == {"description", "likelihood", "mitigation"}
+    assert "default" not in risk_def["properties"]["likelihood"]
+
+    # 2. YAML and Python patch validation reject broken syntax and accept valid diffs
+    bundle = BundleAdapter().load("synthetic_incidents/bundles/INC-001.json")
+    bundle.repo_files["etl/calc.py"] = "def f(x):\n    return x['a']\n"
+    bad_yaml_diff = (
+        "--- a/dags/orders_pipeline_config.yaml\n"
+        "+++ b/dags/orders_pipeline_config.yaml\n"
+        "@@ -1,4 +1,4 @@\n"
+        " pipeline:\n"
+        "-  worker_memory_limit: 1024Mi\n"
+        "+  worker_memory_limit: [unclosed\n"
+        "   retries: 3\n"
+        "   batch_size: 100000\n"
+    )
+    with pytest.raises(ValueError, match="YAML"):
+        validate_proposed_patch(bundle, "dags/orders_pipeline_config.yaml", bad_yaml_diff)
+
+    bad_py_diff = (
+        "--- a/etl/calc.py\n"
+        "+++ b/etl/calc.py\n"
+        "@@ -1,2 +1,2 @@\n"
+        " def f(x):\n"
+        "-    return x['a']\n"
+        "+    return x.get('a'\n"
+    )
+    with pytest.raises(ValueError, match="syntax error"):
+        validate_proposed_patch(bundle, "etl/calc.py", bad_py_diff)
+
+    good_py_diff = (
+        "--- a/etl/calc.py\n"
+        "+++ b/etl/calc.py\n"
+        "@@ -1,2 +1,2 @@\n"
+        " def f(x):\n"
+        "-    return x['a']\n"
+        "+    return x.get('a', 0)\n"
+    )
+    assert "x.get('a', 0)" in validate_proposed_patch(bundle, "etl/calc.py", good_py_diff)
+
+    # 3. DecisionStore hash chain verifies clean appends and detects tampering
+    store = DecisionStore(tmp_path / "decisions")
+    d1 = store.record(incident_id="INC-001", run_id="run-1", action="reject", reviewer="alice", notes="No")
+    d2 = store.record(incident_id="INC-001", run_id="run-2", action="approve", reviewer="bob", notes="OK")
+    assert d1.prev_hash == "0" * 64
+    assert d2.prev_hash == d1.entry_hash
+    assert store.verify_chain("INC-001") is True
+
+    decision_file = tmp_path / "decisions" / "INC-001.json"
+    tampered = json.loads(decision_file.read_text(encoding="utf-8"))
+    tampered[0]["notes"] = "Tampered!"
+    decision_file.write_text(json.dumps(tampered, indent=2), encoding="utf-8")
+    assert store.verify_chain("INC-001") is False
+
+    # 4. CORS middleware restricts origins to localhost/127.0.0.1
+    client = TestClient(create_app())
+    r_allowed = client.get("/api/health", headers={"Origin": "http://localhost:8000"})
+    assert r_allowed.headers.get("access-control-allow-origin") == "http://localhost:8000"
+    r_denied = client.get("/api/health", headers={"Origin": "https://evil.example"})
+    assert "access-control-allow-origin" not in r_denied.headers
+
+
+

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import threading
 import uuid
@@ -11,6 +12,24 @@ from pathlib import Path
 from sentinelrca.models.package import HumanAction, HumanDecision
 
 _decision_lock = threading.Lock()
+_GENESIS_HASH = "0" * 64
+
+
+def _compute_entry_hash(decision: HumanDecision, prev_hash: str) -> str:
+    payload = {
+        "decision_id": decision.decision_id,
+        "incident_id": decision.incident_id,
+        "run_id": decision.run_id,
+        "action": decision.action,
+        "reviewer": decision.reviewer,
+        "notes": decision.notes,
+        "decided_at": decision.decided_at,
+        "applied": decision.applied,
+        "disclaimer": decision.disclaimer,
+        "prev_hash": prev_hash,
+    }
+    encoded = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    return hashlib.sha256(encoded).hexdigest()
 
 
 class DecisionStore:
@@ -33,24 +52,39 @@ class DecisionStore:
         reviewer: str,
         notes: str = "",
     ) -> HumanDecision:
-        decision = HumanDecision(
-            decision_id=f"DEC-{uuid.uuid4().hex[:8].upper()}",
-            incident_id=incident_id,
-            run_id=run_id,
-            action=action,
-            reviewer=reviewer.strip() or "on-call-engineer",
-            notes=notes.strip(),
-            decided_at=datetime.now(UTC).isoformat(),
-            applied=False,
-        )
         with _decision_lock:
             history = self.list_decisions(incident_id)
+            prev_hash = (history[-1].entry_hash or _GENESIS_HASH) if history else _GENESIS_HASH
+            decision = HumanDecision(
+                decision_id=f"DEC-{uuid.uuid4().hex[:8].upper()}",
+                incident_id=incident_id,
+                run_id=run_id,
+                action=action,
+                reviewer=reviewer.strip() or "on-call-engineer",
+                notes=notes.strip(),
+                decided_at=datetime.now(UTC).isoformat(),
+                applied=False,
+                prev_hash=prev_hash,
+            )
+            decision.entry_hash = _compute_entry_hash(decision, prev_hash)
             history.append(decision)
             target = self._path_for(incident_id)
             pending = target.with_name(f"{target.stem}.{uuid.uuid4().hex[:6]}.tmp")
             pending.write_text(json.dumps([d.model_dump() for d in history], indent=2), encoding="utf-8")
             pending.replace(target)
         return decision
+
+    def verify_chain(self, incident_id: str) -> bool:
+        """Verify SHA-256 hash chain integrity for all recorded decisions on an incident."""
+        history = self.list_decisions(incident_id)
+        expected_prev = _GENESIS_HASH
+        for decision in history:
+            if decision.prev_hash != expected_prev:
+                return False
+            if decision.entry_hash != _compute_entry_hash(decision, expected_prev):
+                return False
+            expected_prev = decision.entry_hash
+        return True
 
     def list_decisions(self, incident_id: str) -> list[HumanDecision]:
         path = self._path_for(incident_id)

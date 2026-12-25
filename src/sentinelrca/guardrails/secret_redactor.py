@@ -80,14 +80,14 @@ _SECRET_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
     (
         "db_connection_password",
         re.compile(
-            r"([a-z][a-z0-9+.-]*://[^:\s/@]+:)([^\s/?#]+)(@)(?=[^\s/@?#]+(?:[:/?#\s\"',;)]|$))",
+            r"([a-z][a-z0-9+.-]*://)([^:\s/@]+)(:)([^\s/?#]+)(@)(?=[^\s/@?#]+(?:[:/?#\s\"',;)]|$))",
             re.IGNORECASE,
         ),
     ),
     (
         "kv_secret",
         re.compile(
-            r"(?i)(\b(?:password|passphrase|pass[_-]?phrase|passwd|pwd|secret|api[_-]?key|access[_-]?token|auth[_-]?token|"
+            r"(?i)(\b(?:password|passphrase|pass[_-]?phrase|passwd|pwd|secret|token|api[_-]?key|access[_-]?token|auth[_-]?token|"
             r"client[_-]?secret|service[_-]?account[_-]?key|aws_secret_access_key)[\"']?"
             r"(?:\s*[:=]\s*|\s+(?:(?:is|was)\s+set\s+to|is|was|set\s+to)(?:\s*[:=]\s*|\s+)))"
             r"(?:\"([^\"]{4,})\"|'([^']{4,})'|([^\s\"',;}{)]{4,}))"
@@ -113,7 +113,7 @@ _ENTROPY_KV_RE = re.compile(
 )
 
 _SENSITIVE_FIELD = re.compile(
-    r"(?i)^(?:password|passphrase|pass[_-]?phrase|passwd|pwd|secret|api[_-]?key|access[_-]?token|auth[_-]?token|"
+    r"(?i)^(?:password|passphrase|pass[_-]?phrase|passwd|pwd|secret|token|api[_-]?key|access[_-]?token|auth[_-]?token|"
     r"client[_-]?secret|service[_-]?account[_-]?key|aws_secret_access_key|authorization|"
     r"email|phone|ssn|private[_-]?key)$"
 )
@@ -209,6 +209,7 @@ _NON_SECRET_PROSE_WORDS: frozenset[str] = frozenset({
 _KNOWN_PLACEHOLDERS: frozenset[str] = frozenset(
     {f"[REDACTED_{cat.upper()}]" for cat, _ in _SECRET_PATTERNS}
     | {
+        "[REDACTED_USER]",
         "[REDACTED_PASSWORD]",
         "[REDACTED_SECRET]",
         "[REDACTED_EMAIL]",
@@ -254,11 +255,11 @@ class SecretRedactor:
                 current = pattern.sub(_repl_bearer, current)
             elif category == "db_connection_password":
                 def _repl_db(m: re.Match[str], cat: str = category) -> str:
-                    val = m.group(2)
-                    if _is_known_placeholder(val):
+                    scheme, user, colon, pwd, at = m.group(1), m.group(2), m.group(3), m.group(4), m.group(5)
+                    if _is_known_placeholder(user) and _is_known_placeholder(pwd):
                         return m.group(0)
                     _bump(cat)
-                    return f"{m.group(1)}[REDACTED_PASSWORD]{m.group(3)}"
+                    return f"{scheme}[REDACTED_USER]{colon}[REDACTED_PASSWORD]{at}"
                 current = pattern.sub(_repl_db, current)
             elif category == "kv_secret":
                 def _repl_kv(m: re.Match[str], cat: str = category) -> str:

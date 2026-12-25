@@ -450,6 +450,30 @@
           "default": "Decision recorded externally. SentinelRCA is read-only and has not applied any change.",
           "title": "Disclaimer",
           "type": "string"
+        },
+        "prev_hash": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Prev Hash"
+        },
+        "entry_hash": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Entry Hash"
         }
       },
       "required": [
