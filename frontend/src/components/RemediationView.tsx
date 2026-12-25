@@ -105,14 +105,59 @@ export const RemediationView: React.FC<Props> = ({ pkg, onInspectEvidence }) => 
         </div>
       )}
 
+      {(rem.justification || rem.alternative_rejected || rem.expected_downtime) && (
+        <dl className="grid gap-3 border border-[var(--border)] bg-[var(--surface)] p-4 text-[12.5px] md:grid-cols-3">
+          <div>
+            <dt className="font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-[var(--text-muted)]">
+              Justification
+            </dt>
+            <dd className="mt-1.5 leading-snug text-[var(--text-secondary)]">{rem.justification || '—'}</dd>
+          </div>
+          <div>
+            <dt className="font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-[var(--text-muted)]">
+              Alternative rejected
+            </dt>
+            <dd className="mt-1.5 leading-snug text-[var(--text-secondary)]">{rem.alternative_rejected || '—'}</dd>
+          </div>
+          <div>
+            <dt className="font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-[var(--text-muted)]">
+              Expected downtime
+            </dt>
+            <dd className="mt-1.5 leading-snug text-[var(--text-secondary)]">{rem.expected_downtime || '—'}</dd>
+          </div>
+        </dl>
+      )}
+
       {/* 3-column hairline risk/validation/rollback matrix */}
       <div className="grid border border-[var(--border)] bg-[var(--surface)] md:grid-cols-3">
+        <div className="border-b border-[var(--border)] p-4 md:border-b-0 md:border-r">
+          <div className="font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-[var(--text-muted)]">
+            Risks
+          </div>
+          <ul className="mt-2 space-y-2.5 text-[12.5px] leading-snug text-[var(--text-secondary)]">
+            {rem.risks.map((risk, i) => (
+              <li key={i} className="space-y-0.5">
+                <div className="flex items-start gap-2">
+                  <span className="font-mono text-[10px] font-semibold uppercase text-[var(--sev-high)]">
+                    [{risk.likelihood}]
+                  </span>
+                  <span>{risk.description}</span>
+                </div>
+                <div className="pl-1 text-[11.5px] text-[var(--text-muted)]">
+                  Mitigation: {risk.mitigation}
+                </div>
+              </li>
+            ))}
+          </ul>
+          <div className="mt-3 border-t border-[var(--border)] pt-2 font-mono text-[10.5px] text-[var(--text-muted)]">
+            Impacted: {rem.impacted_components.join(', ')}
+          </div>
+        </div>
         {[
-          ['Risks', rem.risks, `Impacted: ${rem.impacted_components.join(', ')}`],
-          ['Validation Plan', rem.validation_plan, null],
-          ['Rollback Plan', rem.rollback_plan, null],
-        ].map(([title, items, footer], idx) => (
-          <div key={String(title)} className={`p-4 ${idx < 2 ? 'border-b border-[var(--border)] md:border-b-0 md:border-r' : ''}`}>
+          ['Validation Plan', rem.validation_plan],
+          ['Rollback Plan', rem.rollback_plan],
+        ].map(([title, items], idx) => (
+          <div key={String(title)} className={`p-4 ${idx === 0 ? 'border-b border-[var(--border)] md:border-b-0 md:border-r' : ''}`}>
             <div className="font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-[var(--text-muted)]">
               {title}
             </div>
@@ -124,11 +169,6 @@ export const RemediationView: React.FC<Props> = ({ pkg, onInspectEvidence }) => 
                 </li>
               ))}
             </ul>
-            {footer && (
-              <div className="mt-3 border-t border-[var(--border)] pt-2 font-mono text-[10.5px] text-[var(--text-muted)]">
-                {footer}
-              </div>
-            )}
           </div>
         ))}
       </div>

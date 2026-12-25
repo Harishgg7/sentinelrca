@@ -48,11 +48,24 @@ def run_recommend(state: InvestigationState) -> None:
                 ]
                 if not proposal.supporting_evidence_ids:
                     raise ValueError("Proposal lacks evidence")
-                proposal.risks = [item for item in proposal.risks if item.strip()]
+                proposal.risks = [
+                    r for r in proposal.risks if r.description.strip() and r.mitigation.strip()
+                ]
                 proposal.validation_plan = [item for item in proposal.validation_plan if item.strip()]
                 proposal.rollback_plan = [item for item in proposal.rollback_plan if item.strip()]
                 if not proposal.risks or not proposal.validation_plan or not proposal.rollback_plan:
                     raise ValueError("Proposal lacks required risks, validation_plan, or rollback_plan")
+                if not proposal.justification.strip():
+                    proposal.justification = (
+                        f"Targets the verified root cause in {state.detection.first_affected_component} "
+                        "with the smallest reversible change."
+                    )
+                if not proposal.alternative_rejected.strip():
+                    proposal.alternative_rejected = (
+                        "Rejected broader infrastructure resizing or unvalidated hotfixes that expand blast radius."
+                    )
+                if not proposal.expected_downtime.strip():
+                    proposal.expected_downtime = "None expected (staged validation before rollout)."
                 # Redact any secrets that might appear inside LLM-suggested diff
                 if proposal.minimal_diff:
                     proposal.minimal_diff, _ = state.redactor.redact_text(proposal.minimal_diff)

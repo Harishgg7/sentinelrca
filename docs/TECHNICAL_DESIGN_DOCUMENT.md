@@ -51,7 +51,7 @@ The loader discovers the file automatically. Existing tools and checks can be re
 | Secret and PII redaction | Pattern and entropy checks mask recognized values before model requests and export. |
 | Prompt injection | Pattern-based flagging and untrusted-data fencing. Flagged evidence is excluded from hypothesis checks and diagnosis citations. |
 | Evidence checks | Citations resolve to retrieved evidence. Model findings use nonempty numbered lines. Root and symptom links are checked for relevance, and later changes cannot explain earlier faults. |
-| Human review | A reviewer can approve, reject or send back. A proposal stays unapplied after approval. |
+| Human review | A reviewer can approve (`APPROVED_NOT_APPLIED`), reject (`REJECTED`) or send back (`MORE_INVESTIGATION_REQUESTED`). A proposal stays unapplied after approval. |
 | Budgets | Defaults are 40 tool calls, 20 model requests, 120,000 tokens and 900 seconds. Automatic re-investigation is bounded. |
 
 ## Confidence and limitations
@@ -60,7 +60,7 @@ The heuristic combines coverage (25%), diversity (20%), hypothesis separation (3
 
 - The shipped adapters read captured JSON telemetry and optional local Git. Live production connectors are outside this build.
 - Synthetic evaluation measures the included scenarios. Confidence is uncalibrated on production incidents. Incomplete or contradictory telemetry leaves the root cause unconfirmed. The published causal chain then shows cited symptoms, while the investigation preserves competing hypotheses and contradicting records. The agent withholds the patch.
-- Redaction, injection detection and citation validation have bounded coverage. Reviewers judge whether the cited evidence supports the proposal.
+- Pattern-based redaction and injection scanning will never catch every wording; `<untrusted_data>` fencing, read-only tool enforcement, citation checks, and the mandatory human gate ensure neither flagged nor unflagged logs can trigger any action. Reviewers judge whether the cited evidence supports the proposal.
 - Adaption runs depend on provider availability and may vary. Backend hardware is unreported.
 
 The repository preserves the original submission runs and adds four newly authored synthetic holdouts. They exercise a duplicate alert and a late change, missing telemetry, an auto-recovered alert, and contradictory observations. The usage declaration records the offline and Adaption rehearsals.

@@ -16,10 +16,11 @@ from sentinelrca.adapters.bundle_adapter import BundleAdapter
 from sentinelrca.api.schemas import DecisionRequest, RunRequest
 from sentinelrca.config import Settings
 from sentinelrca.guardrails.secret_redactor import SecretRedactor
-from sentinelrca.models.package import ApprovalPackage, HumanGateInfo
+from sentinelrca.models.package import DECISION_STATUS_MAP, ApprovalPackage, HumanGateInfo
 from sentinelrca.models.trace import ReasoningTrace
 from sentinelrca.orchestrator.decision_store import DecisionStore
 from sentinelrca.orchestrator.engine import InvestigationEngine
+from sentinelrca.orchestrator.stages.package import build_diagnosis_export
 from sentinelrca.playbooks.loader import PlaybookLoader
 from sentinelrca.renderers.html_report import render_approval_package_html
 
@@ -48,10 +49,13 @@ def _find_latest_run_dir(settings: Settings, incident_id: str) -> Path | None:
 
 def _attach_decisions(pkg: ApprovalPackage, decision_store: DecisionStore) -> ApprovalPackage:
     decisions = decision_store.list_decisions(pkg.incident_id)
+    latest = next((d for d in reversed(decisions) if d.run_id == pkg.run_id), None)
     pkg.human_gate = HumanGateInfo(
-        latest_decision=next((d for d in reversed(decisions) if d.run_id == pkg.run_id), None),
+        latest_decision=latest,
         decision_history=decisions,
     )
+    if latest is not None:
+        pkg.status = DECISION_STATUS_MAP[latest.action]
     return pkg
 
 
@@ -346,6 +350,27 @@ def record_decision(incident_id: str, req: DecisionRequest) -> JSONResponse:
         notes=notes,
     )
 
+    decision_status = DECISION_STATUS_MAP[decision.action]
+    decided_pkg = _attach_decisions(pkg, store)
+    (run_dir / "approval_package.json").write_text(
+        json.dumps(decided_pkg.model_dump(), indent=2),
+        encoding="utf-8",
+    )
+    (run_dir / "diagnosis.json").write_text(
+        json.dumps(build_diagnosis_export(decided_pkg), indent=2),
+        encoding="utf-8",
+    )
+    trace_path = run_dir / "reasoning_trace.json"
+    decided_trace = (
+        ReasoningTrace.model_validate_json(trace_path.read_text(encoding="utf-8"))
+        if trace_path.exists()
+        else None
+    )
+    (run_dir / "approval_package.html").write_text(
+        render_approval_package_html(decided_pkg, decided_trace),
+        encoding="utf-8",
+    )
+
     reinvestigated = False
     trace = None
     if req.action == "request_more_investigation" and req.reinvestigate_on_request:
@@ -373,6 +398,7 @@ def record_decision(incident_id: str, req: DecisionRequest) -> JSONResponse:
     pkg = _attach_decisions(pkg, store)
     return JSONResponse(
         content={
+            "status": decision_status,
             "decision": decision.model_dump(),
             "applied": False,
             "reinvestigated": reinvestigated,

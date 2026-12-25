@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from sentinelrca.models.trace import HypothesisRecord, LoopRecord
 
@@ -21,6 +21,20 @@ FixType = Literal[
 SeverityLevel = Literal["SEV1", "SEV2", "SEV3", "SEV4", "INFO"]
 ConfidenceLabel = Literal["high", "medium", "low"]
 HumanAction = Literal["approve", "reject", "request_more_investigation"]
+PackageStatus = Literal[
+    "AWAITING_HUMAN_APPROVAL",
+    "APPROVED_NOT_APPLIED",
+    "REJECTED",
+    "MORE_INVESTIGATION_REQUESTED",
+    "CLOSED_FALSE_ALARM",
+    "DIAGNOSIS_COMPLETE",
+]
+
+DECISION_STATUS_MAP: dict[HumanAction, PackageStatus] = {
+    "approve": "APPROVED_NOT_APPLIED",
+    "reject": "REJECTED",
+    "request_more_investigation": "MORE_INVESTIGATION_REQUESTED",
+}
 
 
 class MetricReading(BaseModel):
@@ -179,6 +193,12 @@ class DiagnosisSummary(BaseModel):
     honest_uncertainty: HonestUncertainty = Field(default_factory=HonestUncertainty)
 
 
+class RiskAssessment(BaseModel):
+    description: str
+    likelihood: Literal["low", "medium", "high"] = "medium"
+    mitigation: str
+
+
 class RemediationProposal(BaseModel):
     applied: Literal[False] = False
     label: str = "PROPOSED — NOT APPLIED"
@@ -188,12 +208,32 @@ class RemediationProposal(BaseModel):
     target_repository: str | None = None
     target_file: str | None = None
     change_description: str
+    justification: str = ""
+    alternative_rejected: str = ""
+    expected_downtime: str = "None expected (staged validation before rollout)."
     minimal_diff: str | None = None
-    risks: list[str] = Field(default_factory=list)
+    risks: list[RiskAssessment] = Field(default_factory=list)
     impacted_components: list[str] = Field(default_factory=list)
     validation_plan: list[str] = Field(default_factory=list)
     rollback_plan: list[str] = Field(default_factory=list)
     supporting_evidence_ids: list[str] = Field(default_factory=list)
+
+    @field_validator("risks", mode="before")
+    @classmethod
+    def _coerce_legacy_risks(cls, value: Any) -> Any:
+        if not isinstance(value, list):
+            return value
+        normalized: list[Any] = []
+        for item in value:
+            if isinstance(item, str):
+                normalized.append({
+                    "description": item,
+                    "likelihood": "medium",
+                    "mitigation": "Validate in staging first and follow the rollback plan if instability appears.",
+                })
+            else:
+                normalized.append(item)
+        return normalized
 
 
 class UsageSummary(BaseModel):
@@ -261,11 +301,7 @@ class ApprovalPackage(BaseModel):
     title: str
     generated_at: str
     outcome_level: Literal["outcome_01", "outcome_02"]
-    status: Literal[
-        "AWAITING_HUMAN_APPROVAL",
-        "CLOSED_FALSE_ALARM",
-        "DIAGNOSIS_COMPLETE",
-    ] = "AWAITING_HUMAN_APPROVAL"
+    status: PackageStatus = "AWAITING_HUMAN_APPROVAL"
     summary: PackageSummary
     detection: DetectionSummary
     investigation: InvestigationSummary

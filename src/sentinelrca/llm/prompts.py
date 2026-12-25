@@ -46,7 +46,7 @@ Return {"choice": <integer id>} using the exact id from choices, or {"choice": n
 to defer further tool selection to the local engine. Do not supply tool arguments.""",
     ),
     "recommend_remediation": (
-        "1.1.0",
+        "1.2.0",
         """Based on the verified diagnosis and playbook remediation patterns, propose the MINIMAL fix.
 Prefer a safe forward fix (e.g., backward-compatible alias, NULLIF guard, quarantine gate)
 when reverting would break intentional changes; otherwise propose a minimal revert.
@@ -57,8 +57,11 @@ Return a JSON object with keys:
 - target_repository (string or null)
 - target_file (string or null)
 - change_description (string)
+- justification (string): why this minimal change addresses the verified root cause
+- alternative_rejected (string): what broader/riskier alternative was rejected and why
+- expected_downtime (string): expected service/pipeline downtime during validation and rollout
 - minimal_diff (string or null): unified diff showing proposed fix (NEVER applied)
-- risks (array of strings)
+- risks (array of objects): each with description (string), likelihood (low|medium|high), and mitigation (string)
 - validation_plan (array of strings)
 - rollback_plan (array of strings)
 - supporting_evidence_ids (array of real EV-XXX IDs)""",

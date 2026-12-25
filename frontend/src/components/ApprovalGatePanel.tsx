@@ -13,6 +13,12 @@ const labels: Record<HumanAction, string> = {
   request_more_investigation: 'Send back',
 };
 
+const statusMap: Record<HumanAction, string> = {
+  approve: 'APPROVED_NOT_APPLIED',
+  reject: 'REJECTED',
+  request_more_investigation: 'MORE_INVESTIGATION_REQUESTED',
+};
+
 export function ApprovalGatePanel({ pkg, busy, onDecide }: Props) {
   const [reviewer, setReviewer] = useState('');
   const [notes, setNotes] = useState('');
@@ -20,11 +26,12 @@ export function ApprovalGatePanel({ pkg, busy, onDecide }: Props) {
   const latest = pkg.human_gate.latest_decision;
   const canApprove = !!pkg.remediation && !pkg.detection.is_false_alarm;
   const history = pkg.human_gate.decision_history;
+  const currentStatus = latest ? statusMap[latest.action] : pkg.status;
   return (
     <section className="review-panel" aria-labelledby="review-title">
       <div className="review-heading">
         <div><h2 id="review-title">Review this run</h2><code>{pkg.run_id}</code></div>
-        <span>{latest ? labels[latest.action] + ' · recorded' : 'Awaiting review'}</span>
+        <code>{currentStatus}</code>
       </div>
       <p>Decisions are recorded here. No changes are applied.</p>
       <form onSubmit={(event) => {
@@ -47,7 +54,7 @@ export function ApprovalGatePanel({ pkg, busy, onDecide }: Props) {
       </form>
       {history.length > 0 && <details className="decision-history"><summary>Decision history ({history.length})</summary>
         <ul>{[...history].reverse().map((decision) => <li key={decision.decision_id}>
-          <strong>{labels[decision.action]}</strong> · {decision.reviewer} · <code>{decision.run_id}</code> · <span>not applied</span>
+          <strong>{statusMap[decision.action]}</strong> · {decision.reviewer} · <code>{decision.run_id}</code> · <span>not applied</span>
           {decision.notes && <p>{decision.notes}</p>}
         </li>)}</ul>
       </details>}

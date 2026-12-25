@@ -15,7 +15,7 @@ Each directory is organized by incident ID and run ID. The diagnosis export is a
 
 Resolve evidence IDs against the same run's catalog. Saved proposals remain unapplied. A missing-evidence case can produce an escalation with a null patch. Human review decisions are recorded separately from run snapshots.
 
-> **Snapshot note:** The checked-in saved runs under `generated_outputs/` (especially the live Adaption runs `DEMO-101` and `DEMO-102`) are point-in-time captures from the recorded runs and predate the expanded 15-field `diagnosis.json` export and `detection.duplicate_alert_ids` field. Re-running the CLI emits the full current schema.
+> **Snapshot note:** The checked-in saved runs under `generated_outputs/` (especially the live Adaption runs `DEMO-101` and `DEMO-102`) are point-in-time captures from the recorded runs and predate the expanded 15-field `diagnosis.json` export, `detection.duplicate_alert_ids`, structured `remediation` fields (`justification`, `alternative_rejected`, `expected_downtime`, and per-risk `likelihood`/`mitigation`), and decision statuses (`APPROVED_NOT_APPLIED`, `REJECTED`, `MORE_INVESTIGATION_REQUESTED`). Re-running the CLI or API emits the full current schema.
 
 | Input | Mode and saved run |
 | --- | --- |

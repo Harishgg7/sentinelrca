@@ -1,6 +1,19 @@
 export type SeverityLevel = 'SEV1' | 'SEV2' | 'SEV3' | 'SEV4' | 'INFO';
 export type ConfidenceLabel = 'high' | 'medium' | 'low';
 export type HumanAction = 'approve' | 'reject' | 'request_more_investigation';
+export type PackageStatus =
+  | 'AWAITING_HUMAN_APPROVAL'
+  | 'APPROVED_NOT_APPLIED'
+  | 'REJECTED'
+  | 'MORE_INVESTIGATION_REQUESTED'
+  | 'CLOSED_FALSE_ALARM'
+  | 'DIAGNOSIS_COMPLETE';
+
+export interface RiskAssessment {
+  description: string;
+  likelihood: 'low' | 'medium' | 'high';
+  mitigation: string;
+}
 
 export interface HumanDecision {
   decision_id: string;
@@ -163,7 +176,7 @@ export interface ApprovalPackage {
   title: string;
   generated_at: string;
   outcome_level: 'outcome_01' | 'outcome_02';
-  status: 'AWAITING_HUMAN_APPROVAL' | 'CLOSED_FALSE_ALARM' | 'DIAGNOSIS_COMPLETE';
+  status: PackageStatus;
   summary: {
     headline: string;
     what_went_wrong: string;
@@ -243,8 +256,11 @@ export interface ApprovalPackage {
     target_repository: string | null;
     target_file: string | null;
     change_description: string;
+    justification?: string;
+    alternative_rejected?: string;
+    expected_downtime?: string;
     minimal_diff: string | null;
-    risks: string[];
+    risks: RiskAssessment[];
     impacted_components: string[];
     validation_plan: string[];
     rollback_plan: string[];

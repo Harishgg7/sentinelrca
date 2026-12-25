@@ -1011,6 +1011,21 @@
           "title": "Change Description",
           "type": "string"
         },
+        "justification": {
+          "default": "",
+          "title": "Justification",
+          "type": "string"
+        },
+        "alternative_rejected": {
+          "default": "",
+          "title": "Alternative Rejected",
+          "type": "string"
+        },
+        "expected_downtime": {
+          "default": "None expected (staged validation before rollout).",
+          "title": "Expected Downtime",
+          "type": "string"
+        },
         "minimal_diff": {
           "anyOf": [
             {
@@ -1025,7 +1040,7 @@
         },
         "risks": {
           "items": {
-            "type": "string"
+            "$ref": "#/$defs/RiskAssessment"
           },
           "title": "Risks",
           "type": "array"
@@ -1125,6 +1140,34 @@
         "prompt_bundle_sha256"
       ],
       "title": "ReproducibilityInfo",
+      "type": "object"
+    },
+    "RiskAssessment": {
+      "properties": {
+        "description": {
+          "title": "Description",
+          "type": "string"
+        },
+        "likelihood": {
+          "default": "medium",
+          "enum": [
+            "low",
+            "medium",
+            "high"
+          ],
+          "title": "Likelihood",
+          "type": "string"
+        },
+        "mitigation": {
+          "title": "Mitigation",
+          "type": "string"
+        }
+      },
+      "required": [
+        "description",
+        "mitigation"
+      ],
+      "title": "RiskAssessment",
       "type": "object"
     },
     "SecurityAuditSummary": {
@@ -1379,6 +1422,9 @@
       "default": "AWAITING_HUMAN_APPROVAL",
       "enum": [
         "AWAITING_HUMAN_APPROVAL",
+        "APPROVED_NOT_APPLIED",
+        "REJECTED",
+        "MORE_INVESTIGATION_REQUESTED",
         "CLOSED_FALSE_ALARM",
         "DIAGNOSIS_COMPLETE"
       ],

@@ -87,8 +87,9 @@ _SECRET_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
     (
         "kv_secret",
         re.compile(
-            r"(?i)((?:password|passwd|pwd|secret|api[_-]?key|access[_-]?token|auth[_-]?token|"
-            r"client[_-]?secret|service[_-]?account[_-]?key|aws_secret_access_key)[\"']?\s*[:=]\s*)"
+            r"(?i)(\b(?:password|passphrase|pass[_-]?phrase|passwd|pwd|secret|api[_-]?key|access[_-]?token|auth[_-]?token|"
+            r"client[_-]?secret|service[_-]?account[_-]?key|aws_secret_access_key)[\"']?"
+            r"(?:\s*[:=]\s*|\s+(?:(?:is|was)\s+set\s+to|is|was|set\s+to)(?:\s*[:=]\s*|\s+)))"
             r"(?:\"([^\"]{4,})\"|'([^']{4,})'|([^\s\"',;}{)]{4,}))"
         ),
     ),
@@ -112,10 +113,96 @@ _ENTROPY_KV_RE = re.compile(
 )
 
 _SENSITIVE_FIELD = re.compile(
-    r"(?i)^(?:password|passwd|pwd|secret|api[_-]?key|access[_-]?token|auth[_-]?token|"
+    r"(?i)^(?:password|passphrase|pass[_-]?phrase|passwd|pwd|secret|api[_-]?key|access[_-]?token|auth[_-]?token|"
     r"client[_-]?secret|service[_-]?account[_-]?key|aws_secret_access_key|authorization|"
     r"email|phone|ssn|private[_-]?key)$"
 )
+
+# Ordinary English status/action words that commonly follow "<field> is/was/set to ..."
+# in logs and operational prose without representing an actual secret value.
+_NON_SECRET_PROSE_WORDS: frozenset[str] = frozenset({
+    "accepted",
+    "already",
+    "always",
+    "available",
+    "being",
+    "blank",
+    "changed",
+    "checked",
+    "cleared",
+    "compromised",
+    "configured",
+    "corrupt",
+    "corrupted",
+    "default",
+    "deleted",
+    "denied",
+    "deprecated",
+    "disabled",
+    "empty",
+    "enabled",
+    "encrypted",
+    "expected",
+    "expire",
+    "expired",
+    "expiring",
+    "exposed",
+    "failed",
+    "false",
+    "hashed",
+    "here",
+    "hidden",
+    "ignored",
+    "incorrect",
+    "invalid",
+    "leaked",
+    "loaded",
+    "locked",
+    "malformed",
+    "managed",
+    "masked",
+    "missing",
+    "needed",
+    "never",
+    "none",
+    "null",
+    "only",
+    "optional",
+    "passed",
+    "present",
+    "protected",
+    "provided",
+    "public",
+    "readable",
+    "redacted",
+    "rejected",
+    "removed",
+    "replaced",
+    "required",
+    "reset",
+    "revoked",
+    "rotate",
+    "rotated",
+    "rotating",
+    "stale",
+    "still",
+    "stored",
+    "supplied",
+    "there",
+    "true",
+    "unavailable",
+    "unchanged",
+    "undefined",
+    "unknown",
+    "unrecognized",
+    "unset",
+    "updated",
+    "used",
+    "valid",
+    "verified",
+    "visible",
+    "wrong",
+})
 
 # Skip only exact placeholders emitted by SecretRedactor so crafted values like
 # "[REDACTED_FAKE]" are still masked.
@@ -183,7 +270,13 @@ class SecretRedactor:
                         val, quote = sq_val, "'"
                     else:
                         val, quote = bare_val or "", ""
-                    if _is_known_placeholder(val) or val.lower() in {"true", "false", "null", "none", "env"}:
+                    is_prose_sep = bool(re.search(r"(?i)\b(?:is|was|set\s+to)\b", prefix))
+                    normalized_bare = val.rstrip(".,:;!?").lower()
+                    if (
+                        _is_known_placeholder(val)
+                        or val.lower() in {"true", "false", "null", "none", "env"}
+                        or (not quote and is_prose_sep and normalized_bare in _NON_SECRET_PROSE_WORDS)
+                    ):
                         return m.group(0)
                     _bump(cat)
                     return f"{prefix}{quote}[REDACTED_SECRET]{quote}"

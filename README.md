@@ -162,7 +162,7 @@ On our own labeled synthetic fixtures, offline classification matched **14/14 st
 - Tools read the supplied bundle and, when configured, local Git. Live production telemetry ingestion and remediation execution are outside the current scope.
 - Evidence checks cover the fields and predicates defined by the playbook. Thin or conflicting observations can leave a hypothesis inconclusive.
 - Evidence IDs, line numbers, and component matches help ground a finding. A reviewer still needs to judge whether the cited records support the claim.
-- The confidence score has no calibration against production incidents. Prompt-injection detection and secret masking are pattern-based.
+- The confidence score has no calibration against production incidents. Pattern matching for prompt injections and secrets will never catch every wording; defense-in-depth relies on `<untrusted_data>` fencing, read-only tool enforcement, citation checks, and the human approval gate (`APPROVED_NOT_APPLIED`, `REJECTED`, `MORE_INVESTIGATION_REQUESTED`) so neither flagged nor unflagged logs can trigger any action.
 
 ## Demo Walkthrough
 

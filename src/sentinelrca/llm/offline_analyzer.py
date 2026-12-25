@@ -13,7 +13,13 @@ from collections import deque
 from difflib import unified_diff
 
 from sentinelrca.models.incident import ChangeRecord, GitCommitRecord, IncidentBundle, telemetry_time
-from sentinelrca.models.package import CausalLink, EvidenceItem, FixType, RemediationProposal
+from sentinelrca.models.package import (
+    CausalLink,
+    EvidenceItem,
+    FixType,
+    RemediationProposal,
+    RiskAssessment,
+)
 from sentinelrca.models.playbook import Playbook
 from sentinelrca.models.trace import HypothesisRecord
 from sentinelrca.tools.evidence_ledger import EvidenceLedger
@@ -244,6 +250,46 @@ def _format_concise_log(log_ev: EvidenceItem | None) -> str | None:
     return _truncate_words(line, 140)
 
 
+def _build_risk_assessment(text: str, fix_type: str, patch_strategy: str | None) -> RiskAssessment:
+    low = text.lower()
+    if any(tok in low for tok in ("outage", "widen", "blast radius", "unverified", "data loss")):
+        likelihood = "medium"
+        mitigation = "Validate on a single staging partition or canary target first and halt immediately on error."
+    elif any(tok in low for tok in ("cost", "compute", "storage", "overhead")):
+        likelihood = "low"
+        mitigation = "Scope the setting strictly to the affected job/schema and review resource utilization after 24h."
+    elif any(tok in low for tok in ("spike", "load", "backfill", "throttle", "rate")):
+        likelihood = "medium"
+        mitigation = "Replay affected partitions in bounded batches with rate/concurrency caps enabled."
+    elif any(tok in low for tok in ("partial", "stale", "delay", "handoff")):
+        likelihood = "medium"
+        mitigation = "Notify downstream owners and verify SLA freshness recovery across two consecutive runs."
+    elif fix_type == "permission_change":
+        likelihood = "low"
+        mitigation = "Verify least-privilege scope in staging before promoting the policy binding."
+    elif patch_strategy == "forward_fix":
+        likelihood = "low"
+        mitigation = "Test both legacy and new consumers against a staging payload before rollout."
+    else:
+        likelihood = "medium"
+        mitigation = "Verify the change in staging first and execute the rollback plan if metrics regress."
+    return RiskAssessment(description=text, likelihood=likelihood, mitigation=mitigation)
+
+
+def _expected_downtime_for(fix_type: str, patch_strategy: str | None) -> str:
+    if fix_type == "wait_and_monitor":
+        return "None (read-only monitoring only)."
+    if fix_type == "escalate":
+        return "None from SentinelRCA (no change proposed while awaiting missing telemetry)."
+    if fix_type == "permission_change":
+        return "None expected (IAM/credential binding updates take effect without restarting workers)."
+    if fix_type == "config_change" or patch_strategy == "config_tune":
+        return "None expected during staging validation; < 1 min worker reload if promoted by an operator."
+    if fix_type in {"code_change", "infra_change"}:
+        return "None expected during staging validation; brief rolling restart (< 1 min) if deployed."
+    return "None expected with staged validation and rolling execution."
+
+
 class OfflineStructuralAnalyzer:
     """Produces concise, evidence-grounded hypotheses, causal chains, and minimal proposals."""
 
@@ -463,8 +509,23 @@ class OfflineStructuralAnalyzer:
                     f"The alert on {first_component} recovered on its own without SLA impact. "
                     "Keep the current thresholds and watch the next three monitoring intervals."
                 ),
+                justification=(
+                    f"All alerts on {first_component} auto-recovered with metrics back within baseline and zero SLA breach, "
+                    "so passive observation avoids unnecessary churn."
+                ),
+                alternative_rejected=(
+                    "Rejected altering alert thresholds or rolling back recent deployments, which could suppress real future faults "
+                    "or introduce instability for a transient blip."
+                ),
+                expected_downtime=_expected_downtime_for("wait_and_monitor", "manual_action"),
                 minimal_diff=None,
-                risks=["The transient symptom may recur during monitoring."],
+                risks=[
+                    RiskAssessment(
+                        description="The transient symptom may recur during monitoring.",
+                        likelihood="low",
+                        mitigation="Re-evaluate immediately and escalate if the alert re-fires or SLA metrics drift.",
+                    )
+                ],
                 impacted_components=[first_component],
                 validation_plan=[
                     "Confirm metrics stay within baseline for three intervals.",
@@ -486,10 +547,26 @@ class OfflineStructuralAnalyzer:
                     "Escalate to the owning engineer and request corroborating evidence."
                     + (" Missing: " + "; ".join(missing_evidence[:3]) if missing_evidence else "")
                 ),
+                justification=(
+                    "Critical telemetry is missing or contradictory, so escalating to the owning team protects production "
+                    "from an unverified change."
+                ),
+                alternative_rejected=(
+                    "Rejected proposing a speculative config revert or code edit without logs, diffs, or reconciled metrics."
+                ),
+                expected_downtime=_expected_downtime_for("escalate", "manual_action"),
                 minimal_diff=None,
                 risks=[
-                    "A speculative patch without upstream logs/diffs risks widening the outage.",
-                    "Escalation adds brief handoff time.",
+                    RiskAssessment(
+                        description="A speculative patch without upstream logs/diffs risks widening the outage.",
+                        likelihood="high",
+                        mitigation="Hold any mutation until missing logs/diffs are collected and re-investigated.",
+                    ),
+                    RiskAssessment(
+                        description="Escalation adds brief handoff time.",
+                        likelihood="medium",
+                        mitigation="Attach the collected evidence ledger and recommended checks directly to the escalation.",
+                    ),
                 ],
                 impacted_components=impacted,
                 validation_plan=[
@@ -579,6 +656,43 @@ class OfflineStructuralAnalyzer:
                 ]
                 rollback = [f"If the staging replay fails, stop the rollout. If the proposal was later deployed by an engineer, restore the saved pre-deployment version of {target_file} and pause retries before investigating."]
 
+        if patch_strategy == "forward_fix":
+            justification = (
+                f"Targets the confirmed fault in {first_component} ({target_file or 'affected artifact'}) with a minimal "
+                "backward-compatible forward fix while preserving intentional recent changes."
+            )
+            alternative_rejected = (
+                "Rejected a blind full commit revert, which would break downstream consumers or workflows already relying on the new contract."
+            )
+        elif chosen_change:
+            justification = (
+                f"Directly addresses change {chosen_change.change_id} on {first_component}"
+                + (f" ({target_file})" if target_file else "")
+                + " with the smallest reversible adjustment."
+            )
+            alternative_rejected = (
+                f"Rejected broader infrastructure resizing or multi-component code rewrites, which expand blast radius beyond {first_component}."
+            )
+        elif chosen_commit:
+            justification = (
+                f"Directly addresses commit {chosen_commit.commit_sha[:10]} in {first_component}"
+                + (f" ({target_file})" if target_file else "")
+                + " with a minimal targeted patch."
+            )
+            alternative_rejected = (
+                "Rejected bypassing validation checks or modifying downstream consumers, which masks the upstream fault."
+            )
+        else:
+            justification = (
+                f"Applies the {playbook.name} playbook guidance scoped specifically to {first_component} without modifying unrelated services."
+            )
+            alternative_rejected = (
+                "Rejected unvalidated hotfixes or cluster-wide restarts that do not address the underlying root cause."
+            )
+
+        raw_risks = list(pattern.risks) if pattern and pattern.risks else ["Review impact carefully before applying."]
+        risk_items = [_build_risk_assessment(r, fix_type, patch_strategy) for r in raw_risks]
+
         return RemediationProposal(
             applied=False,
             label="PROPOSED — NOT APPLIED",
@@ -588,8 +702,11 @@ class OfflineStructuralAnalyzer:
             target_repository=target_repo,
             target_file=target_file,
             change_description=desc,
+            justification=justification,
+            alternative_rejected=alternative_rejected,
+            expected_downtime=_expected_downtime_for(fix_type, patch_strategy),
             minimal_diff=minimal_diff,
-            risks=list(pattern.risks) if pattern else ["Review impact carefully before applying."],
+            risks=risk_items,
             impacted_components=impacted,
             validation_plan=validation,
             rollback_plan=rollback,

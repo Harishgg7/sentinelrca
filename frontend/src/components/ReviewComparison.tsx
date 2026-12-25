@@ -136,7 +136,19 @@ function RunComparison({ baseline, pkg, trace, onInspectEvidence, onOpenReview }
                   {[previousProposal, currentProposal].map((proposal, index) => (
                     <div key={index}>
                       <span className="compare-label">{index === 0 ? 'Previous' : 'Current'}</span>
-                      {proposal[key].length ? <ul>{proposal[key].map((item, itemIndex) => <li key={itemIndex}>{item}</li>)}</ul> : <p>None recorded.</p>}
+                      {proposal[key].length ? (
+                        <ul>
+                          {proposal[key].map((item, itemIndex) => (
+                            <li key={itemIndex}>
+                              {typeof item === 'string'
+                                ? item
+                                : `[${item.likelihood.toUpperCase()}] ${item.description} — Mitigation: ${item.mitigation}`}
+                            </li>
+                          ))}
+                        </ul>
+                      ) : (
+                        <p>None recorded.</p>
+                      )}
                     </div>
                   ))}
                 </div>

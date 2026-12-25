@@ -17,9 +17,9 @@ const sevColor: Record<string, string> = {
 };
 
 const decisionLabels: Record<HumanAction, string> = {
-  approve: 'Proposal approved',
-  reject: 'Review rejected',
-  request_more_investigation: 'More evidence requested',
+  approve: 'APPROVED_NOT_APPLIED',
+  reject: 'REJECTED',
+  request_more_investigation: 'MORE_INVESTIGATION_REQUESTED',
 };
 
 export const ExecutiveSummary: React.FC<Props> = ({ pkg, onJumpToDetails, onInspectEvidence }) => {
@@ -73,14 +73,8 @@ export const ExecutiveSummary: React.FC<Props> = ({ pkg, onJumpToDetails, onInsp
 
           <span className="text-[var(--border-strong)]">|</span>
 
-          <span className="text-[12px] text-[var(--text-muted)]">
-            {latestDecision
-              ? `${decisionLabels[latestDecision.action]} (not applied)`
-              : pkg.detection.is_false_alarm
-              ? 'Closed as false alarm'
-              : pkg.status === 'DIAGNOSIS_COMPLETE'
-              ? 'Diagnosis complete'
-              : 'Awaiting human approval'}
+          <span className="font-mono text-[12px] text-[var(--text-muted)]">
+            {latestDecision ? decisionLabels[latestDecision.action] : pkg.status}
           </span>
 
           {pkg.investigation.loop_history.length > 0 && (

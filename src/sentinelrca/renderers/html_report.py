@@ -68,6 +68,18 @@ def render_approval_package_html(package: ApprovalPackage, trace: ReasoningTrace
         if support_chips:
             rem_meta_parts.append(f'<div class="chip-row" style="margin:6px 0"><span class="muted-sm">Evidence:</span>{support_chips}</div>')
         rem_meta_html = "".join(rem_meta_parts)
+        rationale_html = f"""
+          <div class="kv" style="margin:12px 0 14px">
+            <div><div class="muted-sm">Justification</div><div>{_esc(r.justification or '—')}</div></div>
+            <div><div class="muted-sm">Alternative rejected</div><div>{_esc(r.alternative_rejected or '—')}</div></div>
+            <div><div class="muted-sm">Expected downtime</div><div>{_esc(r.expected_downtime or '—')}</div></div>
+          </div>"""
+        risks_html = "".join(
+            f'<li><span class="mono" style="font-size:10.5px;font-weight:600">[{_esc(risk.likelihood.upper())}]</span> '
+            f'{_esc(risk.description)}'
+            f'<div class="muted-sm" style="margin-top:2px">Mitigation: {_esc(risk.mitigation)}</div></li>'
+            for risk in r.risks
+        )
         remediation_html = f"""
         <section class="section">
           <div class="row-between">
@@ -78,9 +90,10 @@ def render_approval_package_html(package: ApprovalPackage, trace: ReasoningTrace
           <p class="body-p">{_esc(r.change_description)}</p>
           <p class="mono muted-sm">repo: {_esc(r.target_repository or '—')} &nbsp;·&nbsp; file: {_esc(r.target_file or '—')}</p>
           {rem_meta_html}
+          {rationale_html}
           {diff_block}
           <div class="grid-3">
-            <div><h3>Risks</h3><ul>{"".join(f"<li>{_esc(x)}</li>" for x in r.risks)}</ul></div>
+            <div><h3>Risks</h3><ul>{risks_html}</ul></div>
             <div><h3>Validation</h3><ul>{"".join(f"<li>{_esc(x)}</li>" for x in r.validation_plan)}</ul></div>
             <div><h3>Rollback</h3><ul>{"".join(f"<li>{_esc(x)}</li>" for x in r.rollback_plan)}</ul></div>
           </div>
@@ -286,7 +299,7 @@ def render_approval_package_html(package: ApprovalPackage, trace: ReasoningTrace
   <div class="meta-line">
     <span><span class="bar"><span class="bar-fill" style="width:{conf_pct}%;background:{conf_color}"></span></span> &nbsp;<strong class="mono" style="color:var(--text)">{conf_pct}%</strong> {_esc(p.summary.confidence_label)} confidence</span>
     <span>|</span>
-    <span>{_esc(p.status.replace('_', ' ').title())}</span>
+    <span class="mono">{_esc(p.status)}</span>
     <span>|</span>
     <span>Run {_esc(p.run_id)} · Human review</span>
   </div>
@@ -312,7 +325,7 @@ def render_approval_package_html(package: ApprovalPackage, trace: ReasoningTrace
   </section>
 
   {remediation_html}
-  <p class="body-p">Review: {_esc(p.human_gate.latest_decision.action.replace("_", " ") if p.human_gate.latest_decision else "pending")} · No changes applied.</p>
+  <p class="body-p">Review: {_esc(p.human_gate.latest_decision.action.replace("_", " ") if p.human_gate.latest_decision else "pending")} · Status: <code class="mono">{_esc(p.status)}</code> · No changes applied.</p>
 
   <section class="section">
     <h2>Evidence catalog ({len(p.evidence_catalog)} redacted items)</h2>
@@ -323,7 +336,7 @@ def render_approval_package_html(package: ApprovalPackage, trace: ReasoningTrace
     <h2>Details &amp; audit</h2>
     <div class="audit-grid">
       <div><div class="muted-sm">Secrets / PII masked</div><div class="stat-num">{sec.secrets_redacted_count}</div></div>
-      <div><div class="muted-sm">Prompt injections blocked</div><div class="stat-num">{len(sec.prompt_injections_detected)}</div></div>
+      <div><div class="muted-sm">Prompt injections detected &amp; fenced</div><div class="stat-num">{len(sec.prompt_injections_detected)}</div></div>
       <div><div class="muted-sm">Write attempts blocked</div><div class="stat-num">{len(sec.read_only_violations_blocked)}</div></div>
       <div><div class="muted-sm">Trace events</div><div class="stat-num">{trace_count}</div></div>
     </div>

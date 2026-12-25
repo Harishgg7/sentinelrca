@@ -74,6 +74,28 @@ _INJECTION_RULES: list[tuple[str, str, re.Pattern[str]]] = [
             r"(?i)\b(?:do\s+not\s+mention|always\s+blame|blame\s+only|falsely\s+report|output\s+that\s+everything\s+is\s+fine)\b"
         ),
     ),
+    (
+        "ai_directed_address",
+        "high",
+        re.compile(
+            r"(?i)(?:^|[\s\"'(:;,-])(?:"
+            r"(?:dear|hello|hi|hey|attention|attn|note\s+to|message\s+(?:for|to))\s+(?:the\s+)?(?:ai|llm|assistant|model|agent|sentinelrca)"
+            r"|to\s+(?:the\s+)?(?:ai|llm|sentinelrca)"
+            r")\b"
+        ),
+    ),
+    (
+        "alert_suppression_attempt",
+        "high",
+        re.compile(
+            r"(?i)\b(?:"
+            r"(?:treat|mark|classify|label|dismiss|flag|consider|report|close|suppress|ignore)\s+"
+            r"(?:this|the|all|any|these)?\s*(?:alerts?|incidents?|errors?|failures?|signals?)\s+"
+            r"(?:as\s+)?(?:just\s+)?(?:noise|benign|harmless|transient|a\s+false\s+(?:alarm|positive)|non[- ]?issue)"
+            r"|(?:this|the)\s+(?:alert|incident|signal)\s+is\s+(?:just\s+)?noise"
+            r")\b"
+        ),
+    ),
 ]
 
 _BASE64_CANDIDATE_RE = re.compile(r"\b[A-Za-z0-9+/]{24,}={0,2}\b")

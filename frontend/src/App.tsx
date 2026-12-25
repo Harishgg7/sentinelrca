@@ -25,19 +25,17 @@ const sections = [
 type PackageSnapshot = { package: ApprovalPackage; trace: ReasoningTrace | null };
 type Section = typeof sections[number][0];
 
-const decisionLabels: Record<HumanAction, string> = {
-  approve: 'Proposal approved',
-  reject: 'Review rejected',
-  request_more_investigation: 'More evidence requested',
+const decisionStatusMap: Record<HumanAction, string> = {
+  approve: 'APPROVED_NOT_APPLIED',
+  reject: 'REJECTED',
+  request_more_investigation: 'MORE_INVESTIGATION_REQUESTED',
 };
 
 function reviewStatus(run: BundleListItem['latest_run'] | ApprovalPackage | null) {
   if (!run) return 'Uninvestigated';
   const decision = 'human_gate' in run ? run.human_gate.latest_decision : run.latest_decision;
-  if (decision) return decisionLabels[decision.action];
-  if (run.status === 'CLOSED_FALSE_ALARM') return 'False alarm';
-  if ('diagnosis' in run ? run.diagnosis.honest_uncertainty.is_uncertain : run.is_uncertain) return 'Evidence needed';
-  return run.status === 'DIAGNOSIS_COMPLETE' ? 'Diagnosis ready' : 'Awaiting review';
+  if (decision) return decisionStatusMap[decision.action];
+  return run.status;
 }
 
 function utcLabel(value: string) {

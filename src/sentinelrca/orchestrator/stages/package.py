@@ -8,11 +8,13 @@ from pathlib import Path
 
 from sentinelrca.llm.prompts import PROMPT_BUNDLE_SHA256, PROMPT_VERSIONS
 from sentinelrca.models.package import (
+    DECISION_STATUS_MAP,
     ApprovalPackage,
     ConfidenceLabel,
     EvidenceItem,
     HumanGateInfo,
     InvestigationSummary,
+    PackageStatus,
     PackageSummary,
     ReproducibilityInfo,
     SecurityAuditSummary,
@@ -36,7 +38,11 @@ _INVESTIGATION_STEP_TYPES = {
 
 _LIMITATIONS = [
     "Confidence score is a heuristic and is not calibrated against production incidents.",
-    "Prompt-injection detection and secret masking are pattern/entropy-based and have bounded coverage.",
+    (
+        "Pattern-based prompt-injection detection and secret masking will never catch every wording; "
+        "defense-in-depth relies on <untrusted_data> fencing, read-only tool enforcement, and the "
+        "mandatory human gate so neither flagged nor unflagged logs can trigger any action."
+    ),
     "Tools operate strictly read-only over the supplied incident bundle and optional local Git.",
 ]
 
@@ -75,6 +81,42 @@ def _confidence_label(score: float) -> ConfidenceLabel:
     return "low"
 
 
+def build_diagnosis_export(package: ApprovalPackage) -> dict[str, object]:
+    """Project canonical ApprovalPackage into the Level 1 diagnosis.json view."""
+    cited_set = set(package.diagnosis.evidence_ids_cited)
+    for hyp in package.investigation.hypotheses:
+        cited_set.update(hyp.supporting_evidence_ids)
+        cited_set.update(hyp.refuting_evidence_ids)
+    for tev in package.investigation.timeline:
+        if tev.evidence_id:
+            cited_set.add(tev.evidence_id)
+    for sig_ev in package.initial_signal:
+        cited_set.add(sig_ev.evidence_id)
+    return {
+        "schema_version": package.schema_version,
+        "incident_id": package.incident_id,
+        "run_id": package.run_id,
+        "status": package.status,
+        "summary": package.summary.model_dump(),
+        "initial_signal": [ev.model_dump() for ev in package.initial_signal],
+        "detection": package.detection.model_dump(),
+        "dependencies": {
+            "upstream_nodes": package.investigation.lineage_subgraph.upstream_nodes,
+            "first_affected_node": package.investigation.lineage_subgraph.first_affected_node,
+            "alerted_nodes": package.investigation.lineage_subgraph.alerted_nodes,
+            "downstream_nodes": package.investigation.lineage_subgraph.downstream_nodes,
+            "blast_radius_score": package.investigation.lineage_subgraph.blast_radius_score,
+        },
+        "timeline": [ev.model_dump() for ev in package.investigation.timeline],
+        "investigation_steps": package.investigation_steps,
+        "sources_consulted": package.investigation.sources_consulted,
+        "hypotheses": [h.model_dump() for h in package.investigation.hypotheses],
+        "diagnosis": package.diagnosis.model_dump(),
+        "limitations": package.limitations,
+        "evidence_catalog": [ev.model_dump() for ev in package.evidence_catalog if ev.evidence_id in cited_set],
+    }
+
+
 def run_package(
     state: InvestigationState,
     decision_store: DecisionStore,
@@ -87,7 +129,7 @@ def run_package(
     score = state.diagnosis.confidence_breakdown.final_score
     is_fa = state.detection.is_false_alarm
     if state.outcome_target == "outcome_01":
-        status = "CLOSED_FALSE_ALARM" if is_fa else "DIAGNOSIS_COMPLETE"
+        status: PackageStatus = "CLOSED_FALSE_ALARM" if is_fa else "DIAGNOSIS_COMPLETE"
         rec_action = "Outcome 01 scope ends at RCA diagnosis. Re-run with Outcome 02 for remediation recommendation."
     else:
         status = "CLOSED_FALSE_ALARM" if is_fa else "AWAITING_HUMAN_APPROVAL"
@@ -170,8 +212,11 @@ def run_package(
     )
 
     decisions = decision_store.list_decisions(state.bundle.bundle_id)
+    latest_decision = next((d for d in reversed(decisions) if d.run_id == state.run_id), None)
+    if latest_decision is not None:
+        status = DECISION_STATUS_MAP[latest_decision.action]
     human_gate = HumanGateInfo(
-        latest_decision=next((d for d in reversed(decisions) if d.run_id == state.run_id), None),
+        latest_decision=latest_decision,
         decision_history=decisions,
     )
 
@@ -222,7 +267,7 @@ def run_package(
         title=state.bundle.metadata.title,
         generated_at=completed_at,
         outcome_level=state.outcome_target,
-        status=status,  # type: ignore[arg-type]
+        status=status,
         summary=summary,
         detection=state.detection,
         investigation=investigation,
@@ -268,38 +313,7 @@ def run_package(
     # Persist all deliverables for this run
     out_dir = state.settings.artifacts_dir / "runs" / state.bundle.bundle_id / state.run_id
     out_dir.mkdir(parents=True, exist_ok=True)
-    cited_set = set(package.diagnosis.evidence_ids_cited)
-    for hyp in package.investigation.hypotheses:
-        cited_set.update(hyp.supporting_evidence_ids)
-        cited_set.update(hyp.refuting_evidence_ids)
-    for tev in package.investigation.timeline:
-        if tev.evidence_id:
-            cited_set.add(tev.evidence_id)
-    for sig_ev in package.initial_signal:
-        cited_set.add(sig_ev.evidence_id)
-    diagnosis_export = {
-        "schema_version": package.schema_version,
-        "incident_id": package.incident_id,
-        "run_id": package.run_id,
-        "status": package.status,
-        "summary": package.summary.model_dump(),
-        "initial_signal": [ev.model_dump() for ev in package.initial_signal],
-        "detection": package.detection.model_dump(),
-        "dependencies": {
-            "upstream_nodes": package.investigation.lineage_subgraph.upstream_nodes,
-            "first_affected_node": package.investigation.lineage_subgraph.first_affected_node,
-            "alerted_nodes": package.investigation.lineage_subgraph.alerted_nodes,
-            "downstream_nodes": package.investigation.lineage_subgraph.downstream_nodes,
-            "blast_radius_score": package.investigation.lineage_subgraph.blast_radius_score,
-        },
-        "timeline": [ev.model_dump() for ev in package.investigation.timeline],
-        "investigation_steps": package.investigation_steps,
-        "sources_consulted": package.investigation.sources_consulted,
-        "hypotheses": [h.model_dump() for h in package.investigation.hypotheses],
-        "diagnosis": package.diagnosis.model_dump(),
-        "limitations": package.limitations,
-        "evidence_catalog": [ev.model_dump() for ev in package.evidence_catalog if ev.evidence_id in cited_set],
-    }
+    diagnosis_export = build_diagnosis_export(package)
     (out_dir / "diagnosis.json").write_text(
         json.dumps(diagnosis_export, indent=2),
         encoding="utf-8",
