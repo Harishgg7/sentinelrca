@@ -31,10 +31,11 @@ class EvidenceVerifier:
         is_false_alarm: bool = False,
         telemetry_gaps: list[str] | None = None,
         suppressed_alert_ids: list[str] | None = None,
+        duplicate_alert_ids: list[str] | None = None,
     ) -> tuple[list[CausalLink], list[str], ConfidenceBreakdown, HonestUncertainty]:
         by_id = {ev.evidence_id: ev for ev in evidence_catalog}
         warnings: list[str] = []
-        suppressed = set(suppressed_alert_ids or [])
+        suppressed = set(suppressed_alert_ids or []) | set(duplicate_alert_ids or [])
 
         total_citations = 0
         valid_citations = 0
@@ -65,7 +66,7 @@ class EvidenceVerifier:
                 else:
                     missing_ids.append(eid)
                     warnings.append(
-                        f"Causal step {link.step} cited unavailable, flagged or suppressed evidence ID '{eid}'."
+                        f"Causal step {link.step} cited unavailable, flagged, suppressed, or duplicate evidence ID '{eid}'."
                     )
 
             # Check quoted literals in description against cited evidence corpus (if any quotes >= 8 chars)
@@ -115,10 +116,15 @@ class EvidenceVerifier:
             if bad:
                 warnings.append(f"Hypothesis {hyp.hypothesis_id} referenced unknown evidence IDs: {', '.join(bad)}")
 
-        # Compute objective confidence components
+        # Compute objective confidence components (exclude duplicate & suppressed alerts)
         req = playbook.evidence_requirements
-        distinct_sources = {ev.source_type for ev in evidence_catalog if not ev.injection_flagged}
-        evidence_coverage = min(1.0, len(evidence_catalog) / max(1, req.min_evidence_items + 2))
+        active_evidence = [
+            ev
+            for ev in evidence_catalog
+            if not (ev.source_type == "alert" and ev.source_ref in suppressed)
+        ]
+        distinct_sources = {ev.source_type for ev in active_evidence if not ev.injection_flagged}
+        evidence_coverage = min(1.0, len(active_evidence) / max(1, req.min_evidence_items + 2))
         source_diversity = min(1.0, len(distinct_sources) / max(1, req.min_distinct_sources + 2))
 
         if hypotheses:
@@ -161,6 +167,28 @@ class EvidenceVerifier:
             final_score -= penalty
             penalties.append(f"Verification warnings ({len(warnings)}): -{penalty:.2f}")
 
+        conflicting_hyps = [
+            h for h in hypotheses if h.supporting_evidence_ids and h.refuting_evidence_ids
+        ]
+        top_hyp_score = max((h.score for h in hypotheses), default=0.0)
+        confirmed_hyps = [h for h in hypotheses if h.status == "confirmed"]
+        tied_confirmed_hyps = [
+            h for h in confirmed_hyps if abs(h.score - top_hyp_score) <= 0.02
+        ]
+        has_tied_confirmed = (not is_false_alarm) and len(tied_confirmed_hyps) >= 2
+
+        if conflicting_hyps:
+            conflict_ids = ", ".join(h.hypothesis_id for h in conflicting_hyps)
+            penalty = min(0.25, 0.12 * len(conflicting_hyps))
+            final_score -= penalty
+            penalties.append(f"Contradictory hypothesis evidence ({conflict_ids}): -{penalty:.2f}")
+
+        if has_tied_confirmed:
+            tied_ids = ", ".join(h.hypothesis_id for h in tied_confirmed_hyps)
+            penalty = 0.15
+            final_score -= penalty
+            penalties.append(f"Ambiguous tied confirmed hypotheses ({tied_ids}): -{penalty:.2f}")
+
         if playbook.is_fallback:
             final_score = min(final_score, playbook.confidence_cap)
             penalties.append(f"Fallback playbook cap applied (max {playbook.confidence_cap:.2f})")
@@ -170,29 +198,58 @@ class EvidenceVerifier:
         if is_false_alarm:
             # An auto-recovered alert with healthy runs, baseline metrics, and zero SLA breach
             # should report high confidence in its benign classification (not be penalized for
-            # lacking a broken deployment/change record).
+            # lacking a broken deployment/change record), unless hypotheses conflict.
             healthy_sources = len(distinct_sources & {"alert", "metric", "run_metadata", "log", "lineage"})
             final_score = round(min(0.92, 0.78 + 0.03 * healthy_sources), 3)
-            penalties = []
+            if conflicting_hyps:
+                conflict_ids = ", ".join(h.hypothesis_id for h in conflicting_hyps)
+                conflict_penalty = min(0.25, 0.12 * len(conflicting_hyps))
+                final_score = max(0.10, round(final_score - conflict_penalty, 3))
+                penalties = [f"Contradictory hypothesis evidence ({conflict_ids}): -{conflict_penalty:.2f}"]
+            else:
+                penalties = []
             missing_sources = []
             gaps = []
             verification_pass_rate = 1.0 if valid_citations > 0 else 0.85
+
+        unresolved_contradiction = bool(conflicting_hyps) and (
+            not confirmed_hyps
+            or max(h.score for h in conflicting_hyps) >= top_hyp_score - 0.15
+        )
 
         missing_evidence: list[str] = []
         for s in missing_sources:
             missing_evidence.append(f"No '{s}' evidence available for the incident window.")
         missing_evidence.extend(gaps)
+        if unresolved_contradiction:
+            missing_evidence.append(
+                f"Contradictory observations across hypothesis ({', '.join(h.hypothesis_id for h in conflicting_hyps)}); corroboration required."
+            )
+        if has_tied_confirmed:
+            missing_evidence.append(
+                f"Multiple confirmed hypotheses tie near top score ({', '.join(h.hypothesis_id for h in tied_confirmed_hyps)}); disambiguation required."
+            )
         if not verified_chain or not any(c.verified for c in verified_chain):
             missing_evidence.append("No fully verified causal link citing retrieved evidence.")
 
-        is_uncertain = (not is_false_alarm) and (
-            final_score < 0.62 or bool(gaps) or bool(missing_sources)
-            or not any(c.verified and c.role == "root_cause" for c in verified_chain)
+        is_uncertain = unresolved_contradiction or (
+            (not is_false_alarm)
+            and (
+                final_score < 0.62
+                or bool(gaps)
+                or bool(missing_sources)
+                or has_tied_confirmed
+                or not any(c.verified and c.role == "root_cause" for c in verified_chain)
+            )
         )
         if is_uncertain:
             final_score = min(final_score, 0.54)
         next_checks: list[str] = []
         if is_uncertain:
+            if unresolved_contradiction:
+                next_checks.append("Reconcile conflicting telemetry (compare timestamps, sampling windows, and raw records).")
+            if has_tied_confirmed:
+                next_checks.append("Gather discriminating telemetry to separate tied competing hypotheses.")
             if "log" in missing_sources or any("log" in g.lower() for g in gaps):
                 next_checks.append("Retrieve raw application/pipeline worker logs for the upstream window.")
             if "change" in missing_sources or "git_diff" in missing_sources or any("change" in g.lower() or "git" in g.lower() for g in gaps):
@@ -203,6 +260,21 @@ class EvidenceVerifier:
                 next_checks.append("Collect effective runtime configuration and resource limits.")
             if not next_checks:
                 next_checks.append("Expand telemetry retention window and request manual SME verification.")
+
+        uncertainty_reason = None
+        if is_uncertain:
+            if unresolved_contradiction:
+                uncertainty_reason = (
+                    "Retrieved telemetry contains contradictory evidence, so no high-confidence root cause can be claimed."
+                )
+            elif has_tied_confirmed:
+                uncertainty_reason = (
+                    "Multiple confirmed hypotheses tie near the top score, so no single root cause can be claimed with high confidence."
+                )
+            else:
+                uncertainty_reason = (
+                    "Evidence is incomplete or insufficient for a high-confidence root cause claim."
+                )
 
         breakdown = ConfidenceBreakdown(
             raw_score=round(raw_score, 3),
@@ -215,11 +287,7 @@ class EvidenceVerifier:
         )
         uncertainty = HonestUncertainty(
             is_uncertain=is_uncertain,
-            reason=(
-                "Evidence is incomplete or insufficient for a high-confidence root cause claim."
-                if is_uncertain
-                else None
-            ),
+            reason=uncertainty_reason,
             missing_evidence=missing_evidence,
             recommended_next_checks=next_checks,
         )

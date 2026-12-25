@@ -60,6 +60,14 @@ def render_approval_package_html(package: ApprovalPackage, trace: ReasoningTrace
                 )
                 lines.append(f'<div class="diff-ln {cls}"><span class="gutter">{idx}</span><span>{_esc(ln or " ")}</span></div>')
             diff_block = f'<div class="diff-wrap"><div class="diff-bar"><span>{_esc(r.target_file or "proposed.patch")}</span><span class="warn-t">READ-ONLY PREVIEW</span></div>{"".join(lines)}</div>'
+        impacted_chips = " ".join(f'<code class="chip">{_esc(c)}</code>' for c in r.impacted_components)
+        support_chips = " ".join(f'<code class="chip">{_esc(eid)}</code>' for eid in r.supporting_evidence_ids)
+        rem_meta_parts = []
+        if impacted_chips:
+            rem_meta_parts.append(f'<div class="chip-row" style="margin:6px 0"><span class="muted-sm">Impacted:</span>{impacted_chips}</div>')
+        if support_chips:
+            rem_meta_parts.append(f'<div class="chip-row" style="margin:6px 0"><span class="muted-sm">Evidence:</span>{support_chips}</div>')
+        rem_meta_html = "".join(rem_meta_parts)
         remediation_html = f"""
         <section class="section">
           <div class="row-between">
@@ -69,6 +77,7 @@ def render_approval_package_html(package: ApprovalPackage, trace: ReasoningTrace
           <p class="title-sm">{_esc(r.title)}</p>
           <p class="body-p">{_esc(r.change_description)}</p>
           <p class="mono muted-sm">repo: {_esc(r.target_repository or '—')} &nbsp;·&nbsp; file: {_esc(r.target_file or '—')}</p>
+          {rem_meta_html}
           {diff_block}
           <div class="grid-3">
             <div><h3>Risks</h3><ul>{"".join(f"<li>{_esc(x)}</li>" for x in r.risks)}</ul></div>
@@ -80,10 +89,22 @@ def render_approval_package_html(package: ApprovalPackage, trace: ReasoningTrace
     uncertainty_html = ""
     if p.diagnosis.honest_uncertainty.is_uncertain:
         u = p.diagnosis.honest_uncertainty
+        reason_text = u.reason or "Not enough evidence for a high-confidence answer"
+        missing_html = (
+            f'<div class="muted-sm" style="margin-top:6px">Missing evidence:</div><ul>{"".join(f"<li>{_esc(m)}</li>" for m in u.missing_evidence[:5])}</ul>'
+            if u.missing_evidence
+            else ""
+        )
+        checks_html = (
+            f'<div class="muted-sm" style="margin-top:8px">Recommended next checks:</div><ul>{"".join(f"<li>{_esc(c)}</li>" for c in u.recommended_next_checks[:5])}</ul>'
+            if u.recommended_next_checks
+            else ""
+        )
         uncertainty_html = f"""
         <div class="notice">
-          <div class="warn-t" style="font-weight:600;margin-bottom:6px">Not enough evidence for a high-confidence answer</div>
-          <ul>{"".join(f"<li>{_esc(m)}</li>" for m in u.missing_evidence[:5])}</ul>
+          <div class="warn-t" style="font-weight:600;margin-bottom:4px">{_esc(reason_text)}</div>
+          {missing_html}
+          {checks_html}
         </div>"""
 
     sec = p.security_audit
@@ -97,6 +118,73 @@ def render_approval_package_html(package: ApprovalPackage, trace: ReasoningTrace
         <div class="notice err-notice">
           <div class="err-t" style="font-weight:600;margin-bottom:6px">Untrusted data tried to redirect the agent — all directives were ignored</div>
           <div>{inj_chips}</div>
+        </div>"""
+
+    det = p.detection
+    dup_text = ", ".join(_esc(a) for a in det.duplicate_alert_ids) if det.duplicate_alert_ids else "None"
+    noise_text = ", ".join(_esc(a) for a in det.suppressed_noise_ids) if det.suppressed_noise_ids else "None"
+    detection_details_html = f"""
+    <section class="section">
+      <h2>Detection &amp; severity</h2>
+      <div class="kv">
+        <div><div class="muted-sm">Severity justification</div><div>{_esc(det.severity_justification)}</div></div>
+        <div><div class="muted-sm">SLA impact</div><div>{_esc(det.sla_impact)}</div></div>
+        <div><div class="muted-sm">Duplicate alerts deduplicated ({len(det.duplicate_alert_ids)})</div><div class="mono">{dup_text}</div></div>
+        <div><div class="muted-sm">Suppressed noise alerts ({len(det.suppressed_noise_ids)})</div><div class="mono">{noise_text}</div></div>
+      </div>
+    </section>"""
+
+    hypotheses_html = ""
+    if p.investigation.hypotheses:
+        hyp_rows = ""
+        for h in p.investigation.hypotheses:
+            h_cls = "ok" if h.status == "confirmed" else ("warn-t" if h.status == "inconclusive" else "muted")
+            sup_chips = " ".join(f'<code class="chip">{_esc(eid)}</code>' for eid in h.supporting_evidence_ids)
+            ref_chips = " ".join(f'<code class="chip err-chip">{_esc(eid)}</code>' for eid in h.refuting_evidence_ids)
+            ev_line = ""
+            if sup_chips or ref_chips:
+                parts = []
+                if sup_chips:
+                    parts.append(f'<span class="muted-sm">supports:</span> {sup_chips}')
+                if ref_chips:
+                    parts.append(f'<span class="muted-sm">refutes:</span> {ref_chips}')
+                ev_line = f'<div class="chip-row" style="margin-top:6px">{" &nbsp; ".join(parts)}</div>'
+            hyp_rows += f"""
+            <div class="ledger-row">
+              <div class="ledger-meta">
+                <div class="mono" style="font-size:11.5px;font-weight:600">{_esc(h.hypothesis_id)}</div>
+                <div class="{h_cls}" style="font-size:11.5px">{_esc(h.status.upper())} ({round(h.score * 100)}%)</div>
+              </div>
+              <div class="ledger-body">
+                <p><strong>{_esc(h.statement)}</strong></p>
+                <p class="muted">{_esc(h.rationale)}</p>
+                {ev_line}
+              </div>
+            </div>"""
+        hypotheses_html = f"""
+        <details style="margin-top:16px">
+          <summary>Hypotheses evaluated ({len(p.investigation.hypotheses)})</summary>
+          <div class="ledger" style="margin-top:8px">{hyp_rows}</div>
+        </details>"""
+
+    timeline_html = ""
+    if p.investigation.timeline:
+        tl_rows = "".join(
+            f"""<div class="ledger-row" style="padding:10px 16px"><div class="ledger-meta"><div class="mono muted-sm">{_esc(ev.timestamp)}</div><div class="mono muted-sm">{_esc(ev.component)} · {_esc(ev.category)}</div></div><div class="ledger-body"><p style="margin:0">{_esc(ev.summary)}{f' <code class="chip">{_esc(ev.evidence_id)}</code>' if ev.evidence_id else ""}</p></div></div>"""
+            for ev in p.investigation.timeline
+        )
+        timeline_html = f"""
+        <details style="margin-top:10px">
+          <summary>Event timeline ({len(p.investigation.timeline)} events)</summary>
+          <div class="ledger" style="margin-top:8px">{tl_rows}</div>
+        </details>"""
+
+    limitations_html = ""
+    if p.limitations:
+        limitations_html = f"""
+        <div class="notice" style="margin-top:16px">
+          <strong>Limitations</strong>
+          <ul>{"".join(f"<li>{_esc(lim)}</li>" for lim in p.limitations)}</ul>
         </div>"""
 
     loops_html = ""
@@ -213,9 +301,13 @@ def render_approval_package_html(package: ApprovalPackage, trace: ReasoningTrace
     <div class="cell"><h3>Recommended fix</h3><p>{_esc(p.summary.recommended_action)}</p></div>
   </div>
 
+  {detection_details_html}
+
   <section class="section">
     <h2>Diagnosis &amp; causal chain</h2>
     <div class="ledger">{causal_html}</div>
+    {hypotheses_html}
+    {timeline_html}
     {loops_html}
   </section>
 
@@ -243,6 +335,7 @@ def render_approval_package_html(package: ApprovalPackage, trace: ReasoningTrace
       <div><div class="muted-sm">Temperature / Seed</div><div class="mono">{p.reproducibility.temperature} / {p.reproducibility.seed}</div></div>
       <div><div class="muted-sm">Prompt SHA-256</div><div class="mono">{_esc(p.reproducibility.prompt_bundle_sha256)}</div></div>
     </div>
+    {limitations_html}
     <details style="margin-top:20px">
       <summary>Inspect raw ApprovalPackage JSON</summary>
       <pre>{raw_json_esc}</pre>

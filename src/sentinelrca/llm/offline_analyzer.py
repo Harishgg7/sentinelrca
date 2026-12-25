@@ -117,7 +117,11 @@ def _try_forward_minimal_diff(
     if playbook_id == "app_code_defect" and fpath.endswith(".py") and ".get(" in change_diff:
         return reverse_unified_diff(change_diff), "forward_fix"
 
-    if playbook_id in {"infra_config_change", "data_pipeline_failure", "api_ratelimit_dependency", "gcp_service_degradation"}:
+    code_extensions = (".py", ".sql", ".ts", ".js", ".go", ".java")
+    if (
+        playbook_id in {"infra_config_change", "data_pipeline_failure", "api_ratelimit_dependency", "gcp_service_degradation"}
+        and not fpath.endswith(code_extensions)
+    ):
         return reverse_unified_diff(change_diff), "config_tune"
 
     return reverse_unified_diff(change_diff), "revert"
@@ -304,7 +308,21 @@ class OfflineStructuralAnalyzer:
         config_evs = _pick_evidence_ids(ledger, ["config"], first_component, limit=1)
         lineage_evs = _pick_evidence_ids(ledger, ["lineage"], limit=1)
 
-        root_ev_ids = list(dict.fromkeys(change_evs + source_evs + log_evs[:1] + config_evs + metric_evs[:1] + run_evs[:1]))
+        root_log_evs = [
+            eid for eid in log_evs
+            if (ev := ledger.get(eid)) and (ev.component == first_component or not ev.component)
+        ]
+        has_local_root_evidence = bool(change_evs or source_evs or config_evs or metric_evs or run_evs)
+        root_ev_ids = list(
+            dict.fromkeys(
+                change_evs
+                + source_evs
+                + (root_log_evs[:1] if has_local_root_evidence else log_evs[:1])
+                + config_evs
+                + metric_evs[:1]
+                + run_evs[:1]
+            )
+        )
         clean_root_evs = [eid for eid in root_ev_ids if (ev := ledger.get(eid)) and not ev.injection_flagged]
         if clean_root_evs:
             root_ev_ids = clean_root_evs[:4]
@@ -338,7 +356,7 @@ class OfflineStructuralAnalyzer:
             mech_parts.append(concise_change.split(" | ", 1)[0].rstrip(".") + ".")
         if concise_dq:
             mech_parts.append(concise_dq)
-        if concise_log:
+        if concise_log and (root_log_evs or not has_local_root_evidence):
             mech_parts.append(f"Error observed: {concise_log}")
         if not mech_parts and concise_change and changes:
             mech_parts.append(f"Preceded alert on {primary_alerted} after change in {first_component}.")
@@ -437,7 +455,7 @@ class OfflineStructuralAnalyzer:
         if is_false_alarm:
             return RemediationProposal(
                 fix_type="wait_and_monitor",
-                patch_strategy="config_tune",
+                patch_strategy="manual_action",
                 title="Monitor the recovered alert for three intervals",
                 target_repository=bundle.metadata.repository,
                 target_file=None,

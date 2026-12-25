@@ -18,10 +18,10 @@ from sentinelrca.config import Settings
 from sentinelrca.guardrails.secret_redactor import SecretRedactor
 from sentinelrca.models.package import ApprovalPackage, HumanGateInfo
 from sentinelrca.models.trace import ReasoningTrace
-from sentinelrca.renderers.html_report import render_approval_package_html
 from sentinelrca.orchestrator.decision_store import DecisionStore
 from sentinelrca.orchestrator.engine import InvestigationEngine
 from sentinelrca.playbooks.loader import PlaybookLoader
+from sentinelrca.renderers.html_report import render_approval_package_html
 
 router = APIRouter(prefix="/api")
 

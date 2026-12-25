@@ -10,6 +10,7 @@ from sentinelrca.llm.prompts import PROMPT_BUNDLE_SHA256, PROMPT_VERSIONS
 from sentinelrca.models.package import (
     ApprovalPackage,
     ConfidenceLabel,
+    EvidenceItem,
     HumanGateInfo,
     InvestigationSummary,
     PackageSummary,
@@ -17,10 +18,53 @@ from sentinelrca.models.package import (
     SecurityAuditSummary,
     UsageSummary,
 )
-from sentinelrca.models.trace import ReasoningTrace
+from sentinelrca.models.trace import ReasoningTrace, TraceEvent
 from sentinelrca.orchestrator.decision_store import DecisionStore
 from sentinelrca.orchestrator.state import InvestigationState, utc_now
 from sentinelrca.renderers.html_report import render_approval_package_html
+
+_INVESTIGATION_STEP_TYPES = {
+    "stage_enter",
+    "tool_selected",
+    "tool_call",
+    "tool_blocked",
+    "hypothesis_updated",
+    "verification_check",
+    "loop_recorded",
+    "security_flag",
+}
+
+_LIMITATIONS = [
+    "Confidence score is a heuristic and is not calibrated against production incidents.",
+    "Prompt-injection detection and secret masking are pattern/entropy-based and have bounded coverage.",
+    "Tools operate strictly read-only over the supplied incident bundle and optional local Git.",
+]
+
+
+def _project_initial_signal(
+    evidence_catalog: list[EvidenceItem],
+    grouped_alert_ids: list[str],
+) -> list[EvidenceItem]:
+    grouped_set = set(grouped_alert_ids)
+    return [
+        ev
+        for ev in evidence_catalog
+        if ev.source_type == "alert" and ev.source_ref in grouped_set
+    ]
+
+
+def _project_investigation_steps(events: list[TraceEvent]) -> list[dict[str, object]]:
+    return [
+        {
+            "event_id": ev.event_id,
+            "stage": ev.stage,
+            "event_type": ev.event_type,
+            "summary": ev.summary,
+            "timestamp": ev.timestamp,
+        }
+        for ev in events
+        if ev.event_type in _INVESTIGATION_STEP_TYPES
+    ]
 
 
 def _confidence_label(score: float) -> ConfidenceLabel:
@@ -66,9 +110,13 @@ def run_package(
             f"Origin: {state.detection.first_affected_component} → "
             f"Alerted: {', '.join(state.detection.alerted_components) or 'n/a'}"
             + (
-                f" ({len(state.detection.downstream_impacted)} downstream impacted)"
-                if state.detection.downstream_impacted
-                else ""
+                " (no SLA or downstream impact)"
+                if is_fa
+                else (
+                    f" ({len(state.detection.downstream_impacted)} downstream impacted)"
+                    if state.detection.downstream_impacted
+                    else ""
+                )
             )
         ),
         why_it_happened=state.diagnosis.root_cause_summary,
@@ -186,6 +234,9 @@ def run_package(
         reproducibility=repro,
         human_gate=human_gate,
         previous_run_diff=prev_diff,
+        initial_signal=_project_initial_signal(state.ledger.items, state.detection.grouped_alert_ids),
+        investigation_steps=_project_investigation_steps(state.events),
+        limitations=list(_LIMITATIONS),
     )
 
     # Final output redaction sweep (Rule 7 defense-in-depth)
@@ -217,6 +268,42 @@ def run_package(
     # Persist all deliverables for this run
     out_dir = state.settings.artifacts_dir / "runs" / state.bundle.bundle_id / state.run_id
     out_dir.mkdir(parents=True, exist_ok=True)
+    cited_set = set(package.diagnosis.evidence_ids_cited)
+    for hyp in package.investigation.hypotheses:
+        cited_set.update(hyp.supporting_evidence_ids)
+        cited_set.update(hyp.refuting_evidence_ids)
+    for tev in package.investigation.timeline:
+        if tev.evidence_id:
+            cited_set.add(tev.evidence_id)
+    for sig_ev in package.initial_signal:
+        cited_set.add(sig_ev.evidence_id)
+    diagnosis_export = {
+        "schema_version": package.schema_version,
+        "incident_id": package.incident_id,
+        "run_id": package.run_id,
+        "status": package.status,
+        "summary": package.summary.model_dump(),
+        "initial_signal": [ev.model_dump() for ev in package.initial_signal],
+        "detection": package.detection.model_dump(),
+        "dependencies": {
+            "upstream_nodes": package.investigation.lineage_subgraph.upstream_nodes,
+            "first_affected_node": package.investigation.lineage_subgraph.first_affected_node,
+            "alerted_nodes": package.investigation.lineage_subgraph.alerted_nodes,
+            "downstream_nodes": package.investigation.lineage_subgraph.downstream_nodes,
+            "blast_radius_score": package.investigation.lineage_subgraph.blast_radius_score,
+        },
+        "timeline": [ev.model_dump() for ev in package.investigation.timeline],
+        "investigation_steps": package.investigation_steps,
+        "sources_consulted": package.investigation.sources_consulted,
+        "hypotheses": [h.model_dump() for h in package.investigation.hypotheses],
+        "diagnosis": package.diagnosis.model_dump(),
+        "limitations": package.limitations,
+        "evidence_catalog": [ev.model_dump() for ev in package.evidence_catalog if ev.evidence_id in cited_set],
+    }
+    (out_dir / "diagnosis.json").write_text(
+        json.dumps(diagnosis_export, indent=2),
+        encoding="utf-8",
+    )
     (out_dir / "approval_package.json").write_text(
         json.dumps(package.model_dump(), indent=2),
         encoding="utf-8",

@@ -96,6 +96,7 @@ class DetectionSummary(BaseModel):
     is_false_alarm: bool = False
     false_alarm_reason: str | None = None
     grouped_alert_ids: list[str] = Field(default_factory=list)
+    duplicate_alert_ids: list[str] = Field(default_factory=list)
     suppressed_noise_ids: list[str] = Field(default_factory=list)
     failure_class: str
     failure_class_id: str
@@ -276,3 +277,6 @@ class ApprovalPackage(BaseModel):
     reproducibility: ReproducibilityInfo
     human_gate: HumanGateInfo = Field(default_factory=HumanGateInfo)
     previous_run_diff: dict[str, Any] | None = None
+    initial_signal: list[EvidenceItem] = Field(default_factory=list)
+    investigation_steps: list[dict[str, Any]] = Field(default_factory=list)
+    limitations: list[str] = Field(default_factory=list)

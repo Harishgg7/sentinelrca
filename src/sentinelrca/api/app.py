@@ -34,7 +34,7 @@ def create_app() -> FastAPI:
         @app.get("/{full_path:path}")
         def serve_spa(full_path: str) -> FileResponse:
             target = (dist_dir / full_path).resolve()
-            if full_path and target.is_file() and str(target).startswith(str(dist_dir.resolve())):
+            if full_path and target.is_file() and target.is_relative_to(dist_dir.resolve()):
                 return FileResponse(str(target))
             return FileResponse(str(dist_dir / "index.html"))
 

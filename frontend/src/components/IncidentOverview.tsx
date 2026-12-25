@@ -83,6 +83,9 @@ export function IncidentOverview({ pkg, reviewStatus, onInspectEvidence, onOpenF
           <div><dt>Severity and rationale</dt><dd>{detection.severity} · {detection.severity_justification}</dd></div>
           <div><dt>First affected component</dt><dd><code>{detection.first_affected_component}</code></dd></div>
           <div><dt>Downstream components</dt><dd>{detection.downstream_impacted.length}</dd></div>
+          {detection.duplicate_alert_ids && detection.duplicate_alert_ids.length > 0 && (
+            <div><dt>Duplicate alerts deduplicated</dt><dd>{detection.duplicate_alert_ids.length}</dd></div>
+          )}
           <div><dt>SLA impact</dt><dd>{detection.sla_impact}</dd></div>
           <div>
             <dt>Diagnosis confidence</dt>

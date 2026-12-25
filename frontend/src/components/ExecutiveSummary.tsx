@@ -1,6 +1,6 @@
 import React from 'react';
 import { AlertTriangle, CheckCircle2, ShieldAlert } from 'lucide-react';
-import type { ApprovalPackage } from '../types/package';
+import type { ApprovalPackage, HumanAction } from '../types/package';
 
 interface Props {
   pkg: ApprovalPackage;
@@ -16,10 +16,18 @@ const sevColor: Record<string, string> = {
   INFO: 'var(--sev-ok)',
 };
 
+const decisionLabels: Record<HumanAction, string> = {
+  approve: 'Proposal approved',
+  reject: 'Review rejected',
+  request_more_investigation: 'More evidence requested',
+};
+
 export const ExecutiveSummary: React.FC<Props> = ({ pkg, onJumpToDetails, onInspectEvidence }) => {
   const pct = Math.round(pkg.summary.confidence * 100);
   const confColor = pct >= 78 ? 'var(--sev-ok)' : pct >= 55 ? 'var(--sev-high)' : 'var(--sev-crit)';
   const sec = pkg.security_audit;
+  const latestDecision = pkg.human_gate.latest_decision;
+  const uncertainty = pkg.diagnosis.honest_uncertainty;
   const hasSecEvents =
     sec.prompt_injections_detected.length > 0 ||
     sec.read_only_violations_blocked.length > 0 ||
@@ -66,7 +74,9 @@ export const ExecutiveSummary: React.FC<Props> = ({ pkg, onJumpToDetails, onInsp
           <span className="text-[var(--border-strong)]">|</span>
 
           <span className="text-[12px] text-[var(--text-muted)]">
-            {pkg.detection.is_false_alarm
+            {latestDecision
+              ? `${decisionLabels[latestDecision.action]} (not applied)`
+              : pkg.detection.is_false_alarm
               ? 'Closed as false alarm'
               : pkg.status === 'DIAGNOSIS_COMPLETE'
               ? 'Diagnosis complete'
@@ -88,7 +98,7 @@ export const ExecutiveSummary: React.FC<Props> = ({ pkg, onJumpToDetails, onInsp
               <ShieldAlert className="h-3.5 w-3.5" />
               {[
                 sec.prompt_injections_detected.length
-                  ? `${sec.prompt_injections_detected.length} injection(s) blocked`
+                  ? `${sec.prompt_injections_detected.length} injection(s) detected & fenced`
                   : null,
                 sec.secrets_redacted_count ? `${sec.secrets_redacted_count} secret(s) masked` : null,
                 sec.read_only_violations_blocked.length
@@ -103,17 +113,31 @@ export const ExecutiveSummary: React.FC<Props> = ({ pkg, onJumpToDetails, onInsp
       </div>
 
       {/* Only show banners when genuinely actionable */}
-      {pkg.diagnosis.honest_uncertainty.is_uncertain && (
+      {uncertainty.is_uncertain && (
         <div className="rounded-lg border border-[var(--border)] bg-[var(--surface)] px-5 py-4">
           <div className="flex items-center gap-2 text-[13px] font-semibold text-[var(--sev-high)]">
             <AlertTriangle className="h-4 w-4 shrink-0" />
-            Not enough evidence for a high-confidence answer
+            {uncertainty.reason || 'Not enough evidence for a high-confidence answer'}
           </div>
-          <ul className="mt-2 space-y-1 text-[13px] text-[var(--text-secondary)]">
-            {pkg.diagnosis.honest_uncertainty.missing_evidence.slice(0, 4).map((m, i) => (
-              <li key={i}>• {m}</li>
-            ))}
-          </ul>
+          {uncertainty.missing_evidence.length > 0 && (
+            <ul className="mt-2 space-y-1 text-[13px] text-[var(--text-secondary)]">
+              {uncertainty.missing_evidence.slice(0, 4).map((m, i) => (
+                <li key={i}>• {m}</li>
+              ))}
+            </ul>
+          )}
+          {uncertainty.recommended_next_checks.length > 0 && (
+            <div className="mt-3 border-t border-[var(--border)] pt-2.5">
+              <div className="text-[11px] font-medium uppercase tracking-[0.06em] text-[var(--text-muted)]">
+                Recommended next checks
+              </div>
+              <ul className="mt-1 space-y-1 text-[12.5px] text-[var(--text-secondary)]">
+                {uncertainty.recommended_next_checks.slice(0, 4).map((check, i) => (
+                  <li key={i}>• {check}</li>
+                ))}
+              </ul>
+            </div>
+          )}
         </div>
       )}
 

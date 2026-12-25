@@ -169,6 +169,7 @@ def run_diagnose(state: InvestigationState) -> list[str]:
         is_false_alarm=state.detection.is_false_alarm,
         telemetry_gaps=state.telemetry_gaps,
         suppressed_alert_ids=state.detection.suppressed_noise_ids,
+        duplicate_alert_ids=state.detection.duplicate_alert_ids,
     )
 
     if uncertainty.is_uncertain:

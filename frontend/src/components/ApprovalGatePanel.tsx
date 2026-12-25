@@ -47,7 +47,7 @@ export function ApprovalGatePanel({ pkg, busy, onDecide }: Props) {
       </form>
       {history.length > 0 && <details className="decision-history"><summary>Decision history ({history.length})</summary>
         <ul>{[...history].reverse().map((decision) => <li key={decision.decision_id}>
-          <strong>{labels[decision.action]}</strong> · {decision.reviewer} · <code>{decision.run_id}</code>
+          <strong>{labels[decision.action]}</strong> · {decision.reviewer} · <code>{decision.run_id}</code> · <span>not applied</span>
           {decision.notes && <p>{decision.notes}</p>}
         </li>)}</ul>
       </details>}

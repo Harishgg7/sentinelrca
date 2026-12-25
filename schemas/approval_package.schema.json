@@ -144,6 +144,13 @@
           "title": "Grouped Alert Ids",
           "type": "array"
         },
+        "duplicate_alert_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Duplicate Alert Ids",
+          "type": "array"
+        },
         "suppressed_noise_ids": {
           "items": {
             "type": "string"
@@ -1432,6 +1439,28 @@
       ],
       "default": null,
       "title": "Previous Run Diff"
+    },
+    "initial_signal": {
+      "items": {
+        "$ref": "#/$defs/EvidenceItem"
+      },
+      "title": "Initial Signal",
+      "type": "array"
+    },
+    "investigation_steps": {
+      "items": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "title": "Investigation Steps",
+      "type": "array"
+    },
+    "limitations": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Limitations",
+      "type": "array"
     }
   },
   "required": [

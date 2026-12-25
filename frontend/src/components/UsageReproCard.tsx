@@ -70,7 +70,7 @@ export const UsageReproCard: React.FC<Props> = ({ pkg, trace, onInspectEvidence 
             <div className="mt-0.5 font-mono text-lg font-semibold tabular-nums">{sec.secrets_redacted_count}</div>
           </div>
           <div>
-            <div className="text-[11px] text-[var(--text-muted)]">Prompt injections blocked</div>
+            <div className="text-[11px] text-[var(--text-muted)]">Prompt injections detected &amp; fenced</div>
             <div className="mt-0.5 font-mono text-lg font-semibold tabular-nums">{sec.prompt_injections_detected.length}</div>
           </div>
           <div>

@@ -66,6 +66,10 @@ _SECRET_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
         re.compile(r"\bxox[baprs]-[0-9A-Za-z-]{16,}\b"),
     ),
     (
+        "anthropic_key",
+        re.compile(r"\bsk-ant-[A-Za-z0-9_-]{16,}\b"),
+    ),
+    (
         "openai_key",
         re.compile(r"\bsk-(?:proj-)?[A-Za-z0-9_-]{20,}\b"),
     ),
@@ -75,12 +79,17 @@ _SECRET_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
     ),
     (
         "db_connection_password",
-        re.compile(r"([a-z][a-z0-9+.-]*://[^:\s/@]+:)([^@\s/]+)(@)", re.IGNORECASE),
+        re.compile(
+            r"([a-z][a-z0-9+.-]*://[^:\s/@]+:)([^\s/?#]+)(@)(?=[^\s/@?#]+(?:[:/?#\s\"',;)]|$))",
+            re.IGNORECASE,
+        ),
     ),
     (
         "kv_secret",
         re.compile(
-            r"(?i)((?:password|passwd|pwd|secret|api[_-]?key|access[_-]?token|auth[_-]?token|client[_-]?secret|service[_-]?account[_-]?key|aws_secret_access_key)\s*[:=]\s*[\"']?)([^\s\"',;}{)]{6,})"
+            r"(?i)((?:password|passwd|pwd|secret|api[_-]?key|access[_-]?token|auth[_-]?token|"
+            r"client[_-]?secret|service[_-]?account[_-]?key|aws_secret_access_key)[\"']?\s*[:=]\s*)"
+            r"(?:\"([^\"]{4,})\"|'([^']{4,})'|([^\s\"',;}{)]{4,}))"
         ),
     ),
     (
@@ -108,8 +117,22 @@ _SENSITIVE_FIELD = re.compile(
     r"email|phone|ssn|private[_-]?key)$"
 )
 
-# Avoid redacting placeholders that were already masked
-_PLACEHOLDER_PREFIX = "[REDACTED_"
+# Skip only exact placeholders emitted by SecretRedactor so crafted values like
+# "[REDACTED_FAKE]" are still masked.
+_KNOWN_PLACEHOLDERS: frozenset[str] = frozenset(
+    {f"[REDACTED_{cat.upper()}]" for cat, _ in _SECRET_PATTERNS}
+    | {
+        "[REDACTED_PASSWORD]",
+        "[REDACTED_SECRET]",
+        "[REDACTED_EMAIL]",
+        "[REDACTED_HIGH_ENTROPY_SECRET]",
+        "[REDACTED_FIELD]",
+    }
+)
+
+
+def _is_known_placeholder(value: str) -> bool:
+    return value in _KNOWN_PLACEHOLDERS
 
 
 class SecretRedactor:
@@ -137,7 +160,7 @@ class SecretRedactor:
             if category == "bearer_token":
                 def _repl_bearer(m: re.Match[str], cat: str = category) -> str:
                     val = m.group(2)
-                    if val.startswith(_PLACEHOLDER_PREFIX):
+                    if _is_known_placeholder(val):
                         return m.group(0)
                     _bump(cat)
                     return f"{m.group(1)}[REDACTED_BEARER_TOKEN]"
@@ -145,23 +168,30 @@ class SecretRedactor:
             elif category == "db_connection_password":
                 def _repl_db(m: re.Match[str], cat: str = category) -> str:
                     val = m.group(2)
-                    if val.startswith(_PLACEHOLDER_PREFIX):
+                    if _is_known_placeholder(val):
                         return m.group(0)
                     _bump(cat)
                     return f"{m.group(1)}[REDACTED_PASSWORD]{m.group(3)}"
                 current = pattern.sub(_repl_db, current)
             elif category == "kv_secret":
                 def _repl_kv(m: re.Match[str], cat: str = category) -> str:
-                    val = m.group(2)
-                    if val.startswith(_PLACEHOLDER_PREFIX) or val.lower() in {"true", "false", "null", "none", "env"}:
+                    prefix = m.group(1)
+                    dq_val, sq_val, bare_val = m.group(2), m.group(3), m.group(4)
+                    if dq_val is not None:
+                        val, quote = dq_val, '"'
+                    elif sq_val is not None:
+                        val, quote = sq_val, "'"
+                    else:
+                        val, quote = bare_val or "", ""
+                    if _is_known_placeholder(val) or val.lower() in {"true", "false", "null", "none", "env"}:
                         return m.group(0)
                     _bump(cat)
-                    return f"{m.group(1)}[REDACTED_SECRET]"
+                    return f"{prefix}{quote}[REDACTED_SECRET]{quote}"
                 current = pattern.sub(_repl_kv, current)
             elif category == "pii_email":
                 def _repl_email(m: re.Match[str], cat: str = category) -> str:
                     addr = m.group(0)
-                    if addr.startswith(_PLACEHOLDER_PREFIX):
+                    if _is_known_placeholder(addr):
                         return addr
                     _bump(cat)
                     return "[REDACTED_EMAIL]"
@@ -175,7 +205,7 @@ class SecretRedactor:
         # High-entropy fallback check
         def _repl_entropy(m: re.Match[str]) -> str:
             val = m.group(2)
-            if val.startswith(_PLACEHOLDER_PREFIX):
+            if _is_known_placeholder(val):
                 return m.group(0)
             if _shannon_entropy(val) >= 4.0:
                 _bump("high_entropy_secret")
@@ -200,8 +230,11 @@ class SecretRedactor:
             sanitized = {}
             for key, value in obj.items():
                 safe_key = self.redact_text(key)[0] if isinstance(key, str) else key
-                if isinstance(key, str) and _SENSITIVE_FIELD.fullmatch(key) and isinstance(value, str):
-                    if not isinstance(value, str) or not value.startswith(_PLACEHOLDER_PREFIX):
+                if isinstance(key, str) and _SENSITIVE_FIELD.fullmatch(key) and value is not None:
+                    if isinstance(value, (int, float, bool)):
+                        self._cumulative.merge(RedactionReport(1, {"sensitive_field": 1}))
+                        value = "[REDACTED_FIELD]"
+                    elif isinstance(value, str) and not _is_known_placeholder(value):
                         self._cumulative.merge(RedactionReport(1, {"sensitive_field": 1}))
                         value = "[REDACTED_FIELD]"
                 sanitized[safe_key] = self.redact_obj(value)

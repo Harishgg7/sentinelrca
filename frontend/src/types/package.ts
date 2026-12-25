@@ -179,6 +179,7 @@ export interface ApprovalPackage {
     is_false_alarm: boolean;
     false_alarm_reason: string | null;
     grouped_alert_ids: string[];
+    duplicate_alert_ids?: string[];
     suppressed_noise_ids: string[];
     failure_class: string;
     failure_class_id: string;
@@ -305,6 +306,9 @@ export interface ApprovalPackage {
     previous_status: string;
     human_feedback_applied: string | null;
   } | null;
+  initial_signal?: EvidenceItem[];
+  investigation_steps?: Record<string, unknown>[];
+  limitations?: string[];
 }
 
 export interface HealthInfo {

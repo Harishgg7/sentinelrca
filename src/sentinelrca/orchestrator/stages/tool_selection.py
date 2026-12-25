@@ -8,7 +8,6 @@ from sentinelrca.guardrails.injection_scanner import fence_untrusted
 from sentinelrca.orchestrator.stages.hypothesis_checks import hypothesis_checks
 from sentinelrca.orchestrator.state import InvestigationState
 
-
 _TOOL_SOURCES = {
     "list_alerts": "alert",
     "query_logs": "log",
@@ -75,10 +74,20 @@ def gather_evidence(state: InvestigationState, missing: list[str]) -> None:
         sources_to_test = {source for tpl in unresolved for source in tpl.primary_sources} - present
         config_needed = "change" in present and "config" not in present
 
-        def priority(candidate: ToolChoice) -> tuple[bool, bool, bool, bool]:
+        def priority(
+            candidate: ToolChoice,
+            _present: set[str] = present,
+            _critical: set[str] = critical,
+            _config_needed: bool = config_needed,
+            _sources_to_test: set[str] = sources_to_test,
+        ) -> tuple[bool, bool, bool, bool]:
             source = _TOOL_SOURCES.get(candidate[0])
-            return (source in targeted_sources and source not in present, source in critical,
-                    config_needed and source == "config", source in sources_to_test)
+            return (
+                source in targeted_sources and source not in _present,
+                source in _critical,
+                _config_needed and source == "config",
+                source in _sources_to_test,
+            )
 
         selected = max(candidates, key=priority)
         reason = "Prioritized missing telemetry and the observations already retrieved."

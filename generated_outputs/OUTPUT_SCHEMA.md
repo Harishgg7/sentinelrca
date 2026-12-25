@@ -4,7 +4,7 @@ Each directory is organized by incident ID and run ID. The diagnosis export is a
 
 | File | Contents |
 | --- | --- |
-| diagnosis.json | Run identity, status, detection, causal chain, confidence, uncertainty, and the cited evidence catalog subset. |
+| diagnosis.json | 15 top-level fields: `schema_version`, `incident_id`, `run_id`, `status`, `summary`, `initial_signal`, `detection` (including `duplicate_alert_ids`), `dependencies`, `timeline`, `investigation_steps`, `sources_consulted`, `hypotheses`, `diagnosis`, `limitations`, and the cited `evidence_catalog` subset. |
 | approval_package.json | [Canonical approval package](../schemas/approval_package.schema.json) with the investigation, diagnosis, remediation, evidence catalog, usage, security and human gate. |
 | approval_package.html | Point-in-time report for a human engineer. |
 | reasoning_trace.json | Recorded stage and tool events, evidence, hypothesis updates and loops. |
@@ -12,6 +12,8 @@ Each directory is organized by incident ID and run ID. The diagnosis export is a
 | security_audit.json | Redaction and guardrail audit events. |
 
 Resolve evidence IDs against the same run's catalog. Saved proposals remain unapplied. A missing-evidence case can produce an escalation with a null patch. Human review decisions are recorded separately from run snapshots.
+
+> **Snapshot note:** The checked-in saved runs under `generated_outputs/` (especially the live Adaption runs `DEMO-101` and `DEMO-102`) are point-in-time captures from the recorded runs and predate the expanded 15-field `diagnosis.json` export and `detection.duplicate_alert_ids` field. Re-running the CLI emits the full current schema.
 
 | Input | Mode and saved run |
 | --- | --- |

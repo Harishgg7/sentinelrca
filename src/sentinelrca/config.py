@@ -46,9 +46,9 @@ class Settings(BaseSettings):
     loop_confidence_threshold: float = Field(default=0.62, ge=0.1, le=0.95)
 
     # External LLM provider credentials (read from standard env vars via config helper)
-    gemini_api_key: str | None = Field(default=None, validation_alias="GEMINI_API_KEY")
-    openai_api_key: str | None = Field(default=None, validation_alias="OPENAI_API_KEY")
-    anthropic_api_key: str | None = Field(default=None, validation_alias="ANTHROPIC_API_KEY")
+    gemini_api_key: str | None = Field(default=None, validation_alias="GEMINI_API_KEY", repr=False)
+    openai_api_key: str | None = Field(default=None, validation_alias="OPENAI_API_KEY", repr=False)
+    anthropic_api_key: str | None = Field(default=None, validation_alias="ANTHROPIC_API_KEY", repr=False)
     adaption_api_key: str | None = Field(default=None, validation_alias="ADAPTION_API_KEY", repr=False)
     ollama_base_url: str = Field(default="http://localhost:11434", validation_alias="OLLAMA_BASE_URL")
 

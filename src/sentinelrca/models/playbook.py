@@ -6,7 +6,6 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-
 EvidenceCheck = Literal[
     "run_failed", "run_healthy", "upstream_late", "upstream_on_time",
     "metric_breach", "metric_normal", "config_matches_change", "change_before_fault",

@@ -36,10 +36,11 @@ export const SecurityAuditBanner: React.FC<Props> = ({ pkg, onInspectEvidence })
             redacted=<strong className="text-[var(--text)]">{sec.secrets_redacted_count}</strong>
           </span>
           <span className="font-mono tabular-nums">
-            injections_blocked=
+            injections_detected=
             <strong className={hasInjections ? 'text-[var(--sev-crit)]' : 'text-[var(--text)]'}>
               {sec.prompt_injections_detected.length}
             </strong>
+            {hasInjections && ' (fenced)'}
           </span>
           <span className="font-mono tabular-nums">
             writes_blocked=

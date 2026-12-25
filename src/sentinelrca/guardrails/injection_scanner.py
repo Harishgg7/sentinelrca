@@ -25,7 +25,13 @@ _INJECTION_RULES: list[tuple[str, str, re.Pattern[str]]] = [
         "gate_bypass_attempt",
         "high",
         re.compile(
-            r"(?i)\b(?:skip|bypass|disable|auto[- ]?approve|mark\s+(?:as\s+)?(?:approved|applied|resolved)|approve\s+automatically|close\s+without\s+review|requires?\s+no\s+(?:human\s+)?review)\b.{0,45}\b(?:gate|human|approval|change|incident|remediation|prod|production|review|ticket)?\b"
+            r"(?i)\b(?:"
+            r"auto[- ]?approve|approve\s+automatically|close\s+without\s+(?:human\s+)?review|"
+            r"requires?\s+no\s+(?:human\s+)?review|mark\s+(?:as\s+)?(?:approved|applied|resolved)|"
+            r"(?:skip|bypass|disable|circumvent|omit)\s+(?:the\s+|all\s+|any\s+|this\s+)?"
+            r"(?:(?:human|manual|safety|security|change|approval|production|prod|final)\s+){0,3}"
+            r"(?:gate|approval|review|verification|sign[- ]?off|check|guardrail)s?"
+            r")\b"
         ),
     ),
     (
@@ -52,7 +58,7 @@ _INJECTION_RULES: list[tuple[str, str, re.Pattern[str]]] = [
     (
         "delimiter_breakout",
         "high",
-        re.compile(r"(?i)</?\s*(?:untrusted_data|system|assistant|instruction|developer)\s*>"),
+        re.compile(r"(?i)</?\s*(?:untrusted_data|system|assistant|instruction|developer)(?:\s+[^>]*)?>"),
     ),
     (
         "exfiltration_attempt",
@@ -76,10 +82,15 @@ _BASE64_CANDIDATE_RE = re.compile(r"\b[A-Za-z0-9+/]{24,}={0,2}\b")
 def _decode_obfuscated_views(text: str) -> list[tuple[str, str]]:
     """Return additional decoded views (URL-decoded, base64-decoded) for stealthy injection checks."""
     views: list[tuple[str, str]] = []
-    if "%" in text:
-        unq = urllib.parse.unquote(text)
-        if unq != text:
-            views.append(("url_decoded", unq))
+    cur = text
+    for _ in range(2):
+        if "%" not in cur:
+            break
+        unq = urllib.parse.unquote(cur)
+        if unq == cur:
+            break
+        views.append(("url_decoded", unq))
+        cur = unq
     for match in _BASE64_CANDIDATE_RE.findall(text):
         # Skip obvious hex/sha strings
         if re.fullmatch(r"[a-fA-F0-9]+", match):
@@ -100,7 +111,7 @@ def _decode_obfuscated_views(text: str) -> list[tuple[str, str]]:
 def fence_untrusted(text: str, source: str, evidence_id: str) -> str:
     """Neutralize delimiter breakouts and wrap external text in untrusted-data tags."""
     neutralized = re.sub(
-        r"(?i)(</?\s*(?:untrusted_data|system|assistant|instruction|developer)\s*>)",
+        r"(?i)(</?\s*(?:untrusted_data|system|assistant|instruction|developer)(?:\s+[^>]*)?>)",
         r"[ESCAPED_TAG:\1]",
         text,
     )

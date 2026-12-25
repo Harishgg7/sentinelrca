@@ -223,11 +223,17 @@ def register_builtin_tools(registry: Any, bundle: IncidentBundle) -> None:
             source_ref=f"lineage:{component or 'full'}",
             component=component,
             content=text,
-            untrusted=False,
+            untrusted=True,
         )
         return {"status": "ok", "count": len(info["edges"]), "evidence_ids": [ev.evidence_id], "lineage": info}
 
     def read_config(ledger: EvidenceLedger, component: str | None = None, path: str | None = None, **_: Any) -> dict[str, Any]:
+        suffix_format_map = {
+            ".env": "env",
+            ".json": "json",
+            ".toml": "toml",
+            ".ini": "ini",
+        }
         matches = [
             cfg
             for cfg in bundle.configs
@@ -235,7 +241,10 @@ def register_builtin_tools(registry: Any, bundle: IncidentBundle) -> None:
         ]
         ev_ids: list[str] = []
         for cfg in matches:
-            text = f"Config {cfg.path} (component={cfg.component}, format={cfg.format}, updated={cfg.updated_at}):\n{cfg.content}"
+            fmt = cfg.format
+            if fmt == "yaml":
+                fmt = suffix_format_map.get(Path(cfg.path).suffix.lower(), fmt)
+            text = f"Config {cfg.path} (component={cfg.component}, format={fmt}, updated={cfg.updated_at}):\n{cfg.content}"
             ev = ledger.record(
                 source_type="config",
                 source_ref=cfg.path,
@@ -288,7 +297,7 @@ def register_builtin_tools(registry: Any, bundle: IncidentBundle) -> None:
         if not ev_ids and bundle.git_repo_path and path:
             candidate = (Path(bundle.git_repo_path) / path).resolve()
             root = Path(bundle.git_repo_path).resolve()
-            if str(candidate).startswith(str(root)) and candidate.is_file():
+            if candidate.is_relative_to(root) and candidate.is_file():
                 ev = ledger.record(
                     source_type="repo_file",
                     source_ref=path,
@@ -298,6 +307,7 @@ def register_builtin_tools(registry: Any, bundle: IncidentBundle) -> None:
         return {"status": "ok", "count": len(ev_ids), "evidence_ids": ev_ids}
 
     def git_log_readonly(ledger: EvidenceLedger, enforcer: ReadOnlyEnforcer, limit: int = 10, **_: Any) -> dict[str, Any]:
+        limit = max(1, min(100, int(limit)))
         ev_ids: list[str] = []
         for commit in bundle.git_commits[:limit]:
             text = (
@@ -340,11 +350,12 @@ def register_builtin_tools(registry: Any, bundle: IncidentBundle) -> None:
                 )
                 ev_ids.append(ev.evidence_id)
         if not ev_ids and bundle.git_repo_path and Path(bundle.git_repo_path).exists():
-            target = commit_sha or "HEAD"
-            out = _safe_git_readonly(enforcer, bundle.git_repo_path, ["show", "--unified=3", target])
-            if out:
-                ev = ledger.record(source_type="git_diff", source_ref=f"diff:{target}", content=out)
-                ev_ids.append(ev.evidence_id)
+            target = (commit_sha or "HEAD").strip()
+            if not target.startswith("-"):
+                out = _safe_git_readonly(enforcer, bundle.git_repo_path, ["show", "--unified=3", target, "--"])
+                if out:
+                    ev = ledger.record(source_type="git_diff", source_ref=f"diff:{target}", content=out)
+                    ev_ids.append(ev.evidence_id)
         return {"status": "ok", "count": len(ev_ids), "evidence_ids": ev_ids}
 
     def sample_source_data(ledger: EvidenceLedger, component: str | None = None, **_: Any) -> dict[str, Any]:

@@ -20,6 +20,7 @@ COPY src/ ./src/
 COPY playbooks/ ./playbooks/
 COPY synthetic_incidents/ ./synthetic_incidents/
 COPY docs/ ./docs/
+COPY sample_inputs/ ./sample_inputs/
 COPY --from=frontend-builder /app/frontend/dist ./frontend/dist
 
 RUN uv pip install --system --no-cache .

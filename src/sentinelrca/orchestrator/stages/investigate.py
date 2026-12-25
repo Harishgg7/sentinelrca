@@ -154,10 +154,17 @@ def _evaluate_hypotheses(state: InvestigationState) -> None:
 def _build_timeline(state: InvestigationState) -> list[TimelineEvent]:
     events: list[TimelineEvent] = []
     first = state.detection.first_affected_component if state.detection else ""
+    excluded_alert_ids = (
+        set(state.detection.duplicate_alert_ids) | set(state.detection.suppressed_noise_ids)
+        if state.detection
+        else set()
+    )
     for ev in state.ledger.items:
         if not ev.timestamp:
             continue
         if ev.source_type not in {"change", "git_log", "run_metadata", "log", "metric", "alert", "source_data"}:
+            continue
+        if ev.source_type == "alert" and ev.source_ref in excluded_alert_ids:
             continue
         cat_map = {
             "change": "change",

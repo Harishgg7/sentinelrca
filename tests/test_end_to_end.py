@@ -21,7 +21,7 @@ def test_eval_all_13_bundles_outcome_02(tmp_path: Path):
         outcome_target="outcome_02",
     )
     s = report["summary"]
-    assert s["incidents"] >= 14
+    assert s["incidents"] >= 13
     assert s["class_correct"] == s["incidents"], f"Class mismatches: {[r for r in report['results'] if not r['class_ok']]}"
     assert s["first_component_correct"] == s["first_component_total"]
     assert s["false_alarm_correct"] == s["incidents"]
@@ -53,8 +53,15 @@ def test_hard_adversarial_suite_and_real_git_bundle(tmp_path: Path):
     assert s["security_passed"] == 6, f"Hard security failures: {[r for r in report['results'] if not r['security_ok']]}"
     assert s["uncertainty_passed"] == s["uncertainty_total"]
 
-    # Verify INC-014 actually read real git log/diff from disk
-    bundle14 = BundleAdapter().load("synthetic_incidents/bundles/INC-014")
+    # Verify INC-014 actually reads real git log/diff from disk (generate into tmp_path if gitignored dir absent)
+    inc14_dir = Path("synthetic_incidents/bundles/INC-014")
+    if not inc14_dir.exists():
+        import sys
+        sys.path.insert(0, str(Path("synthetic_incidents").resolve()))
+        from hard_generator import build_real_git_bundle
+
+        inc14_dir = build_real_git_bundle(tmp_path / "bundles", tmp_path / "eval_labels.json")
+    bundle14 = BundleAdapter().load(inc14_dir)
     pkg14, _, _ = InvestigationEngine(settings).run(bundle14, outcome_target="outcome_02")
     assert pkg14.detection.failure_class_id == "app_code_defect"
     assert any(ev.source_type == "git_log" for ev in pkg14.evidence_catalog)

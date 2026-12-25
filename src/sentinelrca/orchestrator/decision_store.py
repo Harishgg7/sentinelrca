@@ -10,7 +10,6 @@ from pathlib import Path
 
 from sentinelrca.models.package import HumanAction, HumanDecision
 
-
 _decision_lock = threading.Lock()
 
 
@@ -48,7 +47,7 @@ class DecisionStore:
             history = self.list_decisions(incident_id)
             history.append(decision)
             target = self._path_for(incident_id)
-            pending = target.with_suffix(".tmp")
+            pending = target.with_name(f"{target.stem}.{uuid.uuid4().hex[:6]}.tmp")
             pending.write_text(json.dumps([d.model_dump() for d in history], indent=2), encoding="utf-8")
             pending.replace(target)
         return decision

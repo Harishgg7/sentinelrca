@@ -48,10 +48,44 @@ def run_recommend(state: InvestigationState) -> None:
                 ]
                 if not proposal.supporting_evidence_ids:
                     raise ValueError("Proposal lacks evidence")
+                proposal.risks = [item for item in proposal.risks if item.strip()]
+                proposal.validation_plan = [item for item in proposal.validation_plan if item.strip()]
+                proposal.rollback_plan = [item for item in proposal.rollback_plan if item.strip()]
+                if not proposal.risks or not proposal.validation_plan or not proposal.rollback_plan:
+                    raise ValueError("Proposal lacks required risks, validation_plan, or rollback_plan")
                 # Redact any secrets that might appear inside LLM-suggested diff
                 if proposal.minimal_diff:
                     proposal.minimal_diff, _ = state.redactor.redact_text(proposal.minimal_diff)
                     proposal.minimal_diff = validate_proposed_patch(state.bundle, proposal.target_file, proposal.minimal_diff)
+                else:
+                    known_files = (
+                        set(state.bundle.repo_files)
+                        | {c.file_path for c in state.bundle.changes if c.file_path}
+                        | {cfg.path for cfg in state.bundle.configs if cfg.path}
+                        | {f for commit in state.bundle.git_commits for f in commit.files_changed if f}
+                    )
+                    known_repos = {
+                        r for r in [
+                            state.bundle.metadata.repository,
+                            *(c.repository for c in state.bundle.changes),
+                            *(commit.repository for commit in state.bundle.git_commits),
+                        ]
+                        if r
+                    }
+                    if proposal.target_file and proposal.target_file not in known_files:
+                        state.emit(
+                            "recommend",
+                            "verification_check",
+                            f"Cleared ungrounded target_file '{proposal.target_file}' from model proposal.",
+                        )
+                        proposal.target_file = None
+                    if proposal.target_repository and proposal.target_repository not in known_repos:
+                        state.emit(
+                            "recommend",
+                            "verification_check",
+                            f"Cleared ungrounded target_repository '{proposal.target_repository}' from model proposal.",
+                        )
+                        proposal.target_repository = None
             except ValueError:
                 state.emit("recommend", "verification_check", "Model proposal lacked usable support. Using a playbook recommendation.")
                 proposal = None

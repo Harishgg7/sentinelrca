@@ -6,9 +6,11 @@ justifies severity by SLA/downstream spread, and identifies the first affected c
 
 from __future__ import annotations
 
+import re
 from collections import deque
+from datetime import UTC, datetime
 
-from sentinelrca.models.incident import IncidentBundle, telemetry_time
+from sentinelrca.models.incident import AlertRecord, IncidentBundle, telemetry_time
 from sentinelrca.models.package import DetectionSummary, SeverityLevel
 from sentinelrca.orchestrator.state import InvestigationState
 from sentinelrca.playbooks.loader import PlaybookLoader
@@ -201,7 +203,13 @@ def _classify_severity(
         sev = "SEV2"
         sla_text = f"No confirmed SLA breach yet; {len(downstream_impacted)} downstream component(s) in blast radius."
     else:
-        sev = default_hint if default_hint in {"SEV1", "SEV2", "SEV3", "SEV4", "INFO"} else "SEV3"  # type: ignore[assignment]
+        has_critical_or_high = any(
+            a.severity.lower() in {"critical", "sev1", "fatal", "high", "error"} for a in bundle.alerts
+        )
+        if not downstream_impacted and not has_critical_or_high:
+            sev = "SEV3"
+        else:
+            sev = default_hint if default_hint in {"SEV1", "SEV2", "SEV3", "SEV4", "INFO"} else "SEV3"  # type: ignore[assignment]
         sla_text = "No SLA breach recorded in bundle."
 
     justification = (
@@ -224,19 +232,48 @@ def run_observe_detect(state: InvestigationState, playbook_loader: PlaybookLoade
     state.registry.call("sample_source_data")
 
     bundle = state.bundle
-    # Group related alerts vs noise (info-only auto-recovered unrelated pings)
-    grouped: list[str] = []
+    # Group related alerts vs noise (info-only auto-recovered pings) and deduplicate repeated alerts
+    candidates: list[AlertRecord] = []
     noise: list[str] = []
     for a in bundle.alerts:
         if a.severity.lower() == "info" and a.recovered_at and len(bundle.alerts) > 1:
             noise.append(a.alert_id)
         else:
-            grouped.append(a.alert_id)
-    if not grouped and noise:
-        grouped = noise
+            candidates.append(a)
+    if not candidates and noise:
+        candidates = list(bundle.alerts)
         noise = []
 
-    alerted_components = list(dict.fromkeys(a.component for a in bundle.alerts if a.alert_id in grouped))
+    def _alert_sort_key(alert: AlertRecord) -> tuple[int, datetime, str, str]:
+        ts = alert.timestamp or ""
+        parsed = telemetry_time(ts)
+        if parsed is not None:
+            return (0, parsed.astimezone(UTC), "", alert.alert_id)
+        return (1, datetime.max.replace(tzinfo=UTC), ts, alert.alert_id)
+
+    sorted_candidates = sorted(candidates, key=_alert_sort_key)
+    grouped: list[str] = []
+    duplicates: list[str] = []
+    seen_alert_signatures: set[tuple[str, str, str, str, str, bool]] = set()
+    for a in sorted_candidates:
+        sig = (
+            a.component.strip().lower(),
+            a.severity.strip().lower(),
+            re.sub(r"\s+", " ", a.title).strip().lower(),
+            (a.metric_name or "").strip().lower(),
+            re.sub(r"\s+", " ", a.message).strip().lower(),
+            bool(a.recovered_at),
+        )
+        if sig in seen_alert_signatures:
+            duplicates.append(a.alert_id)
+        else:
+            seen_alert_signatures.add(sig)
+            grouped.append(a.alert_id)
+
+    grouped_set = set(grouped)
+    alerted_components = list(
+        dict.fromkeys(a.component for a in sorted_candidates if a.alert_id in grouped_set)
+    )
     is_fa, fa_reason = _is_false_alarm(bundle)
 
     # Match declarative playbook dynamically
@@ -252,12 +289,15 @@ def run_observe_detect(state: InvestigationState, playbook_loader: PlaybookLoade
         default_hint=playbook.default_severity_hint,
         grouped_count=len(grouped),
     )
+    if duplicates:
+        sev_just += f" ({len(duplicates)} duplicate alert(s) deduplicated)."
 
     state.detection = DetectionSummary(
         is_real_incident=not is_fa,
         is_false_alarm=is_fa,
         false_alarm_reason=fa_reason,
         grouped_alert_ids=grouped,
+        duplicate_alert_ids=duplicates,
         suppressed_noise_ids=noise,
         failure_class="False Alarm / Transient Signal" if is_fa else playbook.name,
         failure_class_id="false_alarm" if is_fa else playbook.id,
@@ -290,6 +330,7 @@ def run_observe_detect(state: InvestigationState, playbook_loader: PlaybookLoade
             "is_false_alarm": is_fa,
             "severity": severity,
             "grouped_alerts": len(grouped),
+            "duplicate_alerts": len(duplicates),
             "suppressed_noise": len(noise),
         },
     )

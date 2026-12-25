@@ -16,12 +16,14 @@ Team Tafuna Yatsura · SHAASTRA 2027 · Harish GG and Harshini Arun
 | INC-001 · run-9399af7f | Offline | 0.015 s | 0 | 12 | 0 |
 | INC-010 · run-60fb9e6e | Offline | 0.000 s | 0 | 11 | 0 |
 | INC-013 · run-bfac70ee | Offline | 0.000 s | 0 | 14 | 0 |
-| DEMO-101 · run-896ee77b | Adaption | 26.766 s | 4 | 12 | 6,966 |
-| DEMO-102 · run-ab6415a7 | Adaption | 12.140 s | 5 | 14 | 4,505 |
-| DEMO-101 · run-fd65d3fa (earlier) | Adaption | 22.781 s | 3 | 20 | 5,028 |
-| DEMO-102 · run-74992877 (earlier) | Adaption | 19.547 s | 4 | 34 | 4,128 |
+| DEMO-101 · run-896ee77b | Adaption | 26.766 s | 4 | 12 | 6,966 (5,024 prompt + 1,942 completion) |
+| DEMO-102 · run-ab6415a7 | Adaption | 12.140 s | 5 | 14 | 4,505 (4,108 prompt + 397 completion) |
+| DEMO-101 · run-fd65d3fa (earlier)* | Adaption | 22.781 s | 3 | 20 | 5,028 |
+| DEMO-102 · run-74992877 (earlier)* | Adaption | 19.547 s | 4 | 34 | 4,128 |
 
-Times are the recorded per-run wall clock. A reported 0.000 s reflects timer resolution. Model calls are completed requests. All requests in the two latest live runs completed. The saved usage reports provide prompt and completion token counts. Benchmarks were evaluated on the team's synthetic cases.
+\*Historical rehearsal measurements not saved in `generated_outputs/`.
+
+Times are the recorded per-run wall clock. A reported 0.000 s reflects timer resolution. Model calls are completed requests. All requests in the two latest live runs completed. Prompt and completion token counts above match each saved `usage_report.json`. Benchmarks were evaluated on the team's synthetic cases.
 
 ## Originality and attribution
 

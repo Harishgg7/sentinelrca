@@ -1,0 +1,527 @@
+"""Targeted tests for Round 2 / Level 2 judge probes (Q50, Q55, Q59, Q60, Q75)."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+from fastapi.testclient import TestClient
+
+from sentinelrca.adapters.bundle_adapter import BundleAdapter
+from sentinelrca.api.app import create_app
+from sentinelrca.config import Settings
+from sentinelrca.guardrails.evidence_verifier import EvidenceVerifier
+from sentinelrca.guardrails.injection_scanner import PromptInjectionScanner
+from sentinelrca.guardrails.readonly_enforcer import ReadOnlyEnforcer
+from sentinelrca.guardrails.secret_redactor import SecretRedactor
+from sentinelrca.models.package import CausalLink, EvidenceItem
+from sentinelrca.models.playbook import EvidenceRequirement, Playbook
+from sentinelrca.models.trace import HypothesisRecord
+from sentinelrca.orchestrator.engine import InvestigationEngine
+from sentinelrca.tools.builtin_tools import register_builtin_tools
+from sentinelrca.tools.evidence_ledger import EvidenceLedger
+from sentinelrca.tools.registry import ReadOnlyToolRegistry
+
+
+def test_duplicate_alerts_are_deduplicated(tmp_path: Path):
+    raw = json.loads(Path("synthetic_incidents/bundles/INC-001.json").read_text(encoding="utf-8"))
+    orig_alert = raw["alerts"][0]
+    raw["alerts"].extend([
+        {**orig_alert, "alert_id": "ALT-101-DUP1", "timestamp": "2026-12-20T03:46:00Z"},
+        {**orig_alert, "alert_id": "ALT-101-DUP2", "timestamp": "2026-12-20T03:47:00Z"},
+    ])
+    settings = Settings(artifacts_dir=tmp_path / "artifacts", decisions_dir=tmp_path / "decisions")
+    pkg, _, _ = InvestigationEngine(settings).run(BundleAdapter().from_dict(raw), outcome_target="outcome_02")
+
+    assert pkg.detection.grouped_alert_ids == ["ALT-101"]
+    assert pkg.detection.duplicate_alert_ids == ["ALT-101-DUP1", "ALT-101-DUP2"]
+    assert "ALT-102" in pkg.detection.suppressed_noise_ids
+    assert "2 duplicate alert(s) deduplicated" in pkg.detection.severity_justification
+    assert "1 correlated alert(s)" in pkg.detection.severity_justification
+
+
+def test_contradictory_evidence_forces_honest_uncertainty():
+    verifier = EvidenceVerifier()
+    ev_run = EvidenceItem(
+        evidence_id="EV-001",
+        source_type="run_metadata",
+        source_ref="RUN-1",
+        component="svc_orders",
+        content="Run RUN-1 status=failed OOMKilled",
+        sha256="aaa",
+    )
+    ev_metric = EvidenceItem(
+        evidence_id="EV-002",
+        source_type="metric",
+        source_ref="MET-1",
+        component="svc_orders",
+        content="Metric memory_pct normal",
+        sha256="bbb",
+    )
+    ev_log = EvidenceItem(
+        evidence_id="EV-003",
+        source_type="log",
+        source_ref="LOG-1",
+        component="svc_orders",
+        content="ERROR job exited unexpectedly",
+        sha256="ccc",
+    )
+    ev_chg = EvidenceItem(
+        evidence_id="EV-004",
+        source_type="change",
+        source_ref="CHG-1",
+        component="svc_orders",
+        content="Change CHG-1 config update",
+        sha256="ddd",
+    )
+    hyps = [
+        HypothesisRecord(
+            hypothesis_id="H_CONFLICT",
+            statement="Resource exhaustion caused svc_orders to fail.",
+            origin_playbook="data_pipeline_failure",
+            status="inconclusive",
+            score=0.45,
+            supporting_evidence_ids=["EV-001"],
+            refuting_evidence_ids=["EV-002"],
+            rationale="Conflicting observations: run failed (EV-001); metric normal (EV-002).",
+        )
+    ]
+    chain = [
+        CausalLink(
+            step=1,
+            role="root_cause",
+            component="svc_orders",
+            description="Unreconciled failure signal on svc_orders.",
+            evidence_ids=["EV-003", "EV-004"],
+        )
+    ]
+    pb = Playbook(
+        id="data_pipeline_failure",
+        name="Data Pipeline Failures",
+        description="desc",
+        evidence_requirements=EvidenceRequirement(
+            min_evidence_items=2, min_distinct_sources=2, critical_sources=["log", "run_metadata"]
+        ),
+    )
+    _, _, breakdown, uncertainty = verifier.verify_and_calibrate(
+        causal_chain=chain,
+        hypotheses=hyps,
+        evidence_catalog=[ev_run, ev_metric, ev_log, ev_chg],
+        playbook=pb,
+    )
+    assert uncertainty.is_uncertain is True
+    assert breakdown.final_score <= 0.54
+    assert "contradictory" in (uncertainty.reason or "").lower()
+    assert any("Contradictory hypothesis evidence" in p for p in breakdown.penalties)
+    assert any("Reconcile conflicting telemetry" in c for c in uncertainty.recommended_next_checks)
+
+
+def test_diagnosis_json_emitted_with_complete_level_1_fields(tmp_path: Path):
+    settings = Settings(artifacts_dir=tmp_path / "artifacts", decisions_dir=tmp_path / "decisions")
+    bundle = BundleAdapter().load("synthetic_incidents/bundles/INC-001.json")
+    pkg, _, out_dir = InvestigationEngine(settings).run(bundle, outcome_target="outcome_02")
+
+    diag_path = out_dir / "diagnosis.json"
+    assert diag_path.exists()
+    diag = json.loads(diag_path.read_text(encoding="utf-8"))
+    for key in (
+        "schema_version",
+        "incident_id",
+        "run_id",
+        "status",
+        "summary",
+        "initial_signal",
+        "detection",
+        "dependencies",
+        "timeline",
+        "investigation_steps",
+        "sources_consulted",
+        "hypotheses",
+        "diagnosis",
+        "limitations",
+        "evidence_catalog",
+    ):
+        assert key in diag, f"Missing Level 1 field '{key}' in diagnosis.json"
+
+    assert diag["incident_id"] == pkg.incident_id
+    assert len(diag["initial_signal"]) >= 1
+    assert diag["dependencies"]["upstream_nodes"] == ["orders_raw_ingest"]
+    assert "exec_orders_dashboard" in diag["dependencies"]["downstream_nodes"]
+    assert len(diag["hypotheses"]) >= 2
+    assert len(diag["investigation_steps"]) >= 4
+
+
+def test_approval_never_executes_and_repo_reads_block_traversal(tmp_path: Path, monkeypatch):
+    monkeypatch.setenv("SENTINELRCA_ARTIFACTS_DIR", str(tmp_path / "artifacts"))
+    monkeypatch.setenv("SENTINELRCA_DECISIONS_DIR", str(tmp_path / "decisions"))
+    client = TestClient(create_app())
+
+    r_run = client.post("/api/incidents/INC-001/run", json={"outcome_target": "outcome_02"})
+    assert r_run.status_code == 200
+    pkg = r_run.json()["package"]
+
+    # Record explicit human approval and confirm nothing executes
+    r_app = client.post(
+        "/api/incidents/INC-001/decision",
+        json={"run_id": pkg["run_id"], "action": "approve", "reviewer": "lead-sre", "notes": "LGTM"},
+    )
+    assert r_app.status_code == 200
+    body = r_app.json()
+    assert body["applied"] is False
+    assert body["decision"]["action"] == "approve"
+    assert body["decision"]["applied"] is False
+    assert body["package"]["remediation"]["applied"] is False
+
+    # Verify sibling-prefix path traversal and option-like git commit_sha are ignored safely
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    sibling = tmp_path / "repo_secret"
+    sibling.mkdir()
+    (sibling / "secret.txt").write_text("TOP_SECRET", encoding="utf-8")
+
+    bundle = BundleAdapter().load("synthetic_incidents/bundles/INC-001.json")
+    bundle.git_repo_path = str(repo)
+    enforcer = ReadOnlyEnforcer()
+    ledger = EvidenceLedger(redactor=SecretRedactor(), injection_scanner=PromptInjectionScanner())
+    registry = ReadOnlyToolRegistry(enforcer=enforcer, ledger=ledger)
+    register_builtin_tools(registry, bundle)
+
+    trav = registry.call("read_repo_file", path="../repo_secret/secret.txt")
+    assert trav["evidence_ids"] == []
+    assert all("TOP_SECRET" not in ev.content for ev in ledger.items)
+
+    flag_res = registry.call("git_diff_readonly", commit_sha="--output=/tmp/pwned")
+    assert flag_res["evidence_ids"] == []
+
+
+def test_duplicate_alert_tz_sort_recovery_and_exclusions(tmp_path: Path):
+    import time
+
+    from sentinelrca.guardrails.evidence_verifier import EvidenceVerifier
+    from sentinelrca.llm.provider_adapter import OfflineLLMClient
+    from sentinelrca.models.incident import AlertRecord
+    from sentinelrca.orchestrator.stages.investigate import _build_timeline
+    from sentinelrca.orchestrator.stages.observe_detect import run_observe_detect
+    from sentinelrca.orchestrator.state import InvestigationState, utc_now
+
+    raw = json.loads(Path("synthetic_incidents/bundles/INC-001.json").read_text(encoding="utf-8"))
+    # Unsorted alerts across UTC offsets:
+    # 08:00:00+05:30 == 02:30:00Z (earliest -> MUST be kept as canonical)
+    # 03:44:00+00:00 (later duplicate -> MUST be deduplicated)
+    # Recovered alert + active identical alert MUST NOT collapse together
+    raw["alerts"] = [
+        {
+            "alert_id": "ALT-LATE",
+            "timestamp": "2026-12-20T03:44:00+00:00",
+            "component": "orders_mart",
+            "severity": "high",
+            "title": "Orders pipeline lag",
+            "message": "Orders data   stale for 40m",
+        },
+        {
+            "alert_id": "ALT-EARLY-IST",
+            "timestamp": "2026-12-20T08:00:00+05:30",
+            "component": "orders_mart",
+            "severity": "high",
+            "title": "Orders pipeline lag",
+            "message": "Orders data stale for 40m",
+        },
+        {
+            "alert_id": "ALT-REC",
+            "timestamp": "2026-12-20T03:45:00Z",
+            "component": "exec_orders_dashboard",
+            "severity": "warning",
+            "title": "Dashboard lag",
+            "message": "KPI refresh delayed",
+            "recovered_at": "2026-12-20T03:46:00Z",
+        },
+        {
+            "alert_id": "ALT-ACT",
+            "timestamp": "2026-12-20T03:47:00Z",
+            "component": "exec_orders_dashboard",
+            "severity": "warning",
+            "title": "Dashboard lag",
+            "message": "KPI refresh delayed",
+        },
+    ]
+    bundle = BundleAdapter().from_dict(raw)
+    settings = Settings(artifacts_dir=tmp_path / "artifacts", decisions_dir=tmp_path / "decisions")
+    pkg, _, _ = InvestigationEngine(settings).run(bundle, outcome_target="outcome_02")
+
+    assert "ALT-EARLY-IST" in pkg.detection.grouped_alert_ids
+    assert "ALT-LATE" in pkg.detection.duplicate_alert_ids
+    assert "ALT-ACT" in pkg.detection.grouped_alert_ids
+    assert "ALT-REC" in pkg.detection.grouped_alert_ids
+    assert "ALT-ACT" not in pkg.detection.duplicate_alert_ids
+    # alerted_components follows chronological grouped order (orders_mart before exec_orders_dashboard)
+    assert pkg.detection.alerted_components == ["orders_mart", "exec_orders_dashboard"]
+
+    # Duplicate alerts must be excluded from timeline and evidence_coverage
+    enforcer = ReadOnlyEnforcer()
+    redactor = SecretRedactor()
+    scanner = PromptInjectionScanner()
+    ledger = EvidenceLedger(redactor=redactor, injection_scanner=scanner)
+    state = InvestigationState(
+        bundle=bundle,
+        settings=settings,
+        outcome_target="outcome_02",
+        run_id="run-test-dup",
+        started_at=utc_now(),
+        start_monotonic=time.monotonic(),
+        llm=OfflineLLMClient(),
+        redactor=redactor,
+        injection_scanner=scanner,
+        enforcer=enforcer,
+        ledger=ledger,
+        registry=ReadOnlyToolRegistry(enforcer=enforcer, ledger=ledger),
+    )
+    from sentinelrca.playbooks.loader import PlaybookLoader
+
+    run_observe_detect(state, PlaybookLoader(settings.playbooks_dir))
+    for a in bundle.alerts:
+        assert isinstance(a, AlertRecord)
+        state.ledger.record(
+            source_type="alert",
+            source_ref=a.alert_id,
+            component=a.component,
+            content=a.message,
+            timestamp=a.timestamp,
+        )
+    timeline = _build_timeline(state)
+    ev_ref = {ev.evidence_id: ev.source_ref for ev in state.ledger.items}
+    tl_refs = {ev_ref.get(e.evidence_id) for e in timeline}
+    assert "ALT-LATE" not in tl_refs
+    assert "ALT-EARLY-IST" in tl_refs
+
+    verifier = EvidenceVerifier()
+    pb = Playbook(
+        id="data_pipeline_failure",
+        name="Test PB",
+        description="desc",
+        evidence_requirements=EvidenceRequirement(min_evidence_items=1, min_distinct_sources=1, critical_sources=[]),
+    )
+    _, _, bd_with_dup, _ = verifier.verify_and_calibrate(
+        causal_chain=[],
+        hypotheses=[],
+        evidence_catalog=list(state.ledger.items),
+        playbook=pb,
+        duplicate_alert_ids=["ALT-LATE"],
+    )
+    _, _, bd_without_dup, _ = verifier.verify_and_calibrate(
+        causal_chain=[],
+        hypotheses=[],
+        evidence_catalog=[ev for ev in state.ledger.items if ev.source_ref != "ALT-LATE"],
+        playbook=pb,
+    )
+    assert bd_with_dup.evidence_coverage == bd_without_dup.evidence_coverage
+
+
+def test_contradictory_near_tie_tied_confirmed_and_false_alarm_conflict():
+    verifier = EvidenceVerifier()
+    catalog = [
+        EvidenceItem(evidence_id="EV-001", source_type="log", source_ref="L1", component="svc", content="ERROR boom", sha256="1"),
+        EvidenceItem(evidence_id="EV-002", source_type="change", source_ref="C1", component="svc", content="deploy v2", sha256="2"),
+        EvidenceItem(evidence_id="EV-003", source_type="metric", source_ref="M1", component="svc", content="ok", sha256="3"),
+    ]
+    pb = Playbook(
+        id="pb",
+        name="PB",
+        description="d",
+        evidence_requirements=EvidenceRequirement(min_evidence_items=2, min_distinct_sources=2, critical_sources=["log"]),
+    )
+    chain = [CausalLink(step=1, role="root_cause", component="svc", description="boom", evidence_ids=["EV-001", "EV-002"])]
+
+    # 1. Near-tie: H1=0.91 confirmed + H2=0.90 conflicting -> uncertain, capped <= 0.54
+    _, _, bd_near, unc_near = verifier.verify_and_calibrate(
+        causal_chain=chain,
+        hypotheses=[
+            HypothesisRecord(hypothesis_id="H1", statement="s1", origin_playbook="pb", status="confirmed", score=0.91, supporting_evidence_ids=["EV-001"]),
+            HypothesisRecord(hypothesis_id="H2", statement="s2", origin_playbook="pb", status="inconclusive", score=0.90, supporting_evidence_ids=["EV-002"], refuting_evidence_ids=["EV-003"]),
+        ],
+        evidence_catalog=catalog,
+        playbook=pb,
+    )
+    assert unc_near.is_uncertain is True
+    assert bd_near.final_score <= 0.54
+
+    # 2. Tied confirmed hypotheses within 0.02 -> uncertain, capped <= 0.54
+    _, _, bd_tied, unc_tied = verifier.verify_and_calibrate(
+        causal_chain=chain,
+        hypotheses=[
+            HypothesisRecord(hypothesis_id="H1", statement="s1", origin_playbook="pb", status="confirmed", score=0.85, supporting_evidence_ids=["EV-001"]),
+            HypothesisRecord(hypothesis_id="H2", statement="s2", origin_playbook="pb", status="confirmed", score=0.84, supporting_evidence_ids=["EV-002"]),
+        ],
+        evidence_catalog=catalog,
+        playbook=pb,
+    )
+    assert unc_tied.is_uncertain is True
+    assert bd_tied.final_score <= 0.54
+
+    # 3. is_false_alarm=True with conflicting_hyps retains penalty and uncertainty
+    _, _, bd_fa, unc_fa = verifier.verify_and_calibrate(
+        causal_chain=[],
+        hypotheses=[
+            HypothesisRecord(hypothesis_id="H1", statement="s1", origin_playbook="pb", status="inconclusive", score=0.70, supporting_evidence_ids=["EV-001"], refuting_evidence_ids=["EV-003"]),
+        ],
+        evidence_catalog=catalog,
+        playbook=pb,
+        is_false_alarm=True,
+    )
+    assert unc_fa.is_uncertain is True
+    assert bd_fa.final_score <= 0.54
+    assert any("Contradictory hypothesis evidence" in p for p in bd_fa.penalties)
+
+
+def test_q59_parity_zero_dangling_ids_and_html_sections(tmp_path: Path):
+    settings = Settings(artifacts_dir=tmp_path / "artifacts", decisions_dir=tmp_path / "decisions")
+    bundle = BundleAdapter().load("synthetic_incidents/bundles/INC-011.json")
+    pkg, _, out_dir = InvestigationEngine(settings).run(bundle, outcome_target="outcome_02")
+
+    # ApprovalPackage includes Q59 parity fields
+    pkg_json = json.loads((out_dir / "approval_package.json").read_text(encoding="utf-8"))
+    for key in ("initial_signal", "investigation_steps", "limitations"):
+        assert key in pkg_json and len(pkg_json[key]) >= 1
+
+    # diagnosis.json has zero dangling evidence_ids from timeline or initial_signal
+    diag = json.loads((out_dir / "diagnosis.json").read_text(encoding="utf-8"))
+    catalog_ids = {ev["evidence_id"] for ev in diag["evidence_catalog"]}
+    for ev in diag["initial_signal"]:
+        assert ev["evidence_id"] in catalog_ids
+    for ev in diag["timeline"]:
+        if ev.get("evidence_id"):
+            assert ev["evidence_id"] in catalog_ids
+
+    # HTML report renders Q62 and Q59 sections
+    html = (out_dir / "approval_package.html").read_text(encoding="utf-8")
+    for token in (
+        "Impacted:",
+        "Evidence:",
+        "Severity justification",
+        "Hypotheses evaluated",
+        "Event timeline",
+        "Limitations",
+    ):
+        assert token in html, f"Missing '{token}' in approval_package.html"
+    assert pkg.detection.severity_justification in html
+
+    # Uncertain incident HTML renders honest_uncertainty.reason
+    unc_bundle = BundleAdapter().load("sample_inputs/INC-013.json")
+    unc_pkg, _, unc_dir = InvestigationEngine(settings).run(unc_bundle, outcome_target="outcome_02")
+    unc_html = (unc_dir / "approval_package.html").read_text(encoding="utf-8")
+    assert unc_pkg.diagnosis.honest_uncertainty.reason
+    assert unc_pkg.diagnosis.honest_uncertainty.reason in unc_html
+
+
+def test_spa_traversal_blocked_settings_repr_symlink_and_limit_coercion(tmp_path: Path, monkeypatch):
+    # 1. SPA static handler blocks sibling-prefix traversal
+    dist_dir = tmp_path / "frontend" / "dist"
+    dist_dir.mkdir(parents=True)
+    (dist_dir / "index.html").write_text("<html>SPA_INDEX</html>", encoding="utf-8")
+    sibling = tmp_path / "frontend" / "dist_secret"
+    sibling.mkdir(parents=True)
+    (sibling / "secret.txt").write_text("TOP_SECRET", encoding="utf-8")
+
+    import sentinelrca.api.app as app_mod
+
+    monkeypatch.setattr(app_mod, "default_project_root", lambda: tmp_path)
+    client = TestClient(create_app())
+    r = client.get("/..%2Fdist_secret%2Fsecret.txt")
+    assert "TOP_SECRET" not in r.text
+    assert r.status_code in (200, 404)
+
+    # 2. Settings repr hides API keys
+    s = Settings(gemini_api_key="gem-secret-123", openai_api_key="oa-secret-456", anthropic_api_key="ant-secret-789")
+    rendered = repr(s)
+    for secret in ("gem-secret-123", "oa-secret-456", "ant-secret-789"):
+        assert secret not in rendered
+
+    # 3. read_repo_file blocks escaping symlink & git_log_readonly coerces bad limit
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    outside = tmp_path / "outside.txt"
+    outside.write_text("OUTSIDE_SECRET", encoding="utf-8")
+    (repo / "escape_link.txt").symlink_to(outside)
+
+    bundle = BundleAdapter().load("synthetic_incidents/bundles/INC-001.json")
+    bundle.git_repo_path = str(repo)
+    enforcer = ReadOnlyEnforcer()
+    ledger = EvidenceLedger(redactor=SecretRedactor(), injection_scanner=PromptInjectionScanner())
+    registry = ReadOnlyToolRegistry(enforcer=enforcer, ledger=ledger)
+    register_builtin_tools(registry, bundle)
+
+    sym_res = registry.call("read_repo_file", path="escape_link.txt")
+    assert sym_res["evidence_ids"] == []
+    assert all("OUTSIDE_SECRET" not in ev.content for ev in ledger.items)
+
+    # Coercing bad limit must not raise ValueError/TypeError or inject flags
+    log_res = registry.call("git_log_readonly", limit="99999")
+    assert "evidence_ids" in log_res
+    assert not enforcer.violations
+
+
+def test_recommend_rejects_empty_llm_plans(tmp_path: Path):
+    import time
+
+    from sentinelrca.llm.base import LLMClient
+    from sentinelrca.orchestrator.stages.diagnose import run_diagnose
+    from sentinelrca.orchestrator.stages.investigate import run_investigate
+    from sentinelrca.orchestrator.stages.observe_detect import run_observe_detect
+    from sentinelrca.orchestrator.stages.recommend import run_recommend
+    from sentinelrca.orchestrator.state import InvestigationState, utc_now
+
+    class EmptyPlanLLM(LLMClient):
+        def __init__(self) -> None:
+            super().__init__(provider="mock", model="mock-v1")
+
+        def complete_json(self, prompt_name: str, user_payload: str) -> dict | None:
+            if prompt_name == "recommend_remediation":
+                return {
+                    "fix_type": "minimal_fix",
+                    "title": "Bad proposal",
+                    "change_description": "Missing plans",
+                    "rationale": "r",
+                    "target_repository": "nonexistent/repo",
+                    "target_file": "nonexistent.py",
+                    "patch_strategy": "manual_action",
+                    "minimal_diff": None,
+                    "risks": ["   "],
+                    "validation_plan": [],
+                    "rollback_plan": ["rollback ok"],
+                    "supporting_evidence_ids": ["EV-001"],
+                }
+            return None
+
+    bundle = BundleAdapter().load("synthetic_incidents/bundles/INC-001.json")
+    settings = Settings(artifacts_dir=tmp_path / "artifacts", decisions_dir=tmp_path / "decisions")
+    enforcer = ReadOnlyEnforcer()
+    redactor = SecretRedactor()
+    scanner = PromptInjectionScanner()
+    ledger = EvidenceLedger(redactor=redactor, injection_scanner=scanner)
+    registry = ReadOnlyToolRegistry(enforcer=enforcer, ledger=ledger)
+    register_builtin_tools(registry, bundle)
+    state = InvestigationState(
+        bundle=bundle,
+        settings=settings,
+        outcome_target="outcome_02",
+        run_id="run-test-empty-plan",
+        started_at=utc_now(),
+        start_monotonic=time.monotonic(),
+        llm=EmptyPlanLLM(),
+        redactor=redactor,
+        injection_scanner=scanner,
+        enforcer=enforcer,
+        ledger=ledger,
+        registry=registry,
+    )
+    from sentinelrca.playbooks.loader import PlaybookLoader
+
+    run_observe_detect(state, PlaybookLoader(settings.playbooks_dir))
+    run_investigate(state)
+    run_diagnose(state)
+    run_recommend(state)
+
+    assert state.remediation is not None
+    assert state.remediation.title != "Bad proposal"
+    assert state.remediation.applied is False
+    assert any("lacked usable support" in ev.summary for ev in state.events)
+
