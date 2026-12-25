@@ -7,28 +7,13 @@ confidence with honest uncertainty detection.
 
 from __future__ import annotations
 
-from typing import Literal
-
-from pydantic import BaseModel, Field
-
 from sentinelrca.guardrails.evidence_verifier import EvidenceVerifier
 from sentinelrca.guardrails.injection_scanner import fence_untrusted
 from sentinelrca.llm.offline_analyzer import OfflineStructuralAnalyzer
+from sentinelrca.llm.response_models import ModelFinding
 from sentinelrca.models.incident import telemetry_time
 from sentinelrca.models.package import CausalLink, DiagnosisSummary, EvidenceItem
 from sentinelrca.orchestrator.state import InvestigationState
-
-
-class ModelCitation(BaseModel):
-    evidence_id: str
-    line: int = Field(strict=True, ge=1)
-
-
-class ModelFinding(BaseModel):
-    role: Literal["root_cause", "propagation", "symptom"]
-    component: str = Field(min_length=1)
-    description: str = Field(min_length=1)
-    citations: list[ModelCitation] = Field(min_length=1, max_length=8)
 
 
 def _numbered_evidence(items: list[EvidenceItem]) -> tuple[str, dict[str, tuple[EvidenceItem, list[str]]]]:

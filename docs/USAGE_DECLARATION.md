@@ -26,10 +26,11 @@ Team Tafuna Yatsura · SHAASTRA 2027 · Harish GG and Harshini Arun
 | R2-204 · run-a539c42f | Offline | 0.016 s | 0 | 14 | 0 |
 | R2-201 · run-2813f67e | Adaption | 56.750 s | 5 | 12 | 14,135 |
 | R2-201 · run-c1226037 | Adaption | 35.984 s | 3 | 12 | 10,788 |
+| R2-201 · run-86a84994 | Adaption | 91.985 s | 5 | 12 | 15,282 |
 
 The two earlier DEMO rehearsals are historical measurements without saved output snapshots.
 
-Times are recorded wall clock. A reported 0.000 s reflects timer resolution. Model calls count completed requests. Both R2-201 live runs used local fallback for diagnosis and remediation after completion limits. Prompt and completion counts are in each saved usage report. The benchmark and holdout cases use synthetic data.
+Times are recorded wall clock. A reported 0.000 s reflects timer resolution. Model calls count completed requests, including capped responses. The first two R2-201 rehearsals fell back for diagnosis and remediation. In run-86a84994, three model findings passed the evidence checks. One planner request still reached its separate cap. The saved usage reports split input and completion tokens. All cases use synthetic data.
 
 ## Originality and attribution
 

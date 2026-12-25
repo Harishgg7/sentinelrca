@@ -14,4 +14,8 @@ Four new synthetic cases exercised the behaviors in the [holdout inputs](../../s
 - [run-2813f67e](R2-201/run-2813f67e/) used Adaption for three sequential tool selections. Diagnosis and recommendation hit the completion limit and fell back to the local engine.
 - [run-c1226037](R2-201/run-c1226037/) retried the same bundle on the final build. Planning, diagnosis, and recommendation all hit the completion limit. The local engine completed the package.
 
-Both live packages retained the duplicate-alert decision, the correct origin, and the validated 2048Mi restore diff. All proposals remained unapplied. No live model diagnosis was accepted in these two rehearsals. The [usage declaration](../../docs/USAGE_DECLARATION.md) records exact calls, time, and token counts.
+Both earlier live packages retained the duplicate-alert decision, the correct origin, and the validated 2048Mi restore diff through local fallback.
+
+- [run-86a84994](R2-201/run-86a84994/) used schema-constrained replies and a larger completion budget for diagnosis and remediation. Adaption returned three findings, all accepted with numbered evidence citations and verified in the published chain. The root cause cites the earlier memory reduction and captured config (EV-007 and EV-008). The validated proposal restores 2048Mi and remains unapplied. One planner request hit its separate smaller limit, so later tool selection continued locally. Diagnosis and remediation completed with model output.
+
+Adaption counts reasoning tokens toward the completion cap. A live probe of the old cap measured 2,048 reasoning tokens and no visible answer. The [usage declaration](../../docs/USAGE_DECLARATION.md) records calls, time, and token counts.

@@ -1,0 +1,1013 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>SentinelRCA — R2-201</title>
+<style>
+  :root { --bg:#0a0a0b; --surface:#121215; --subtle:#0f0f11; --code:#0d0d10; --text:#ededef; --sec:#c4c4cc; --muted:#84848e; --border:#232327; --border2:#323238; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:"IBM Plex Sans",Inter,system-ui,-apple-system,sans-serif; background:var(--bg); color:var(--text); line-height:1.55; -webkit-font-smoothing:antialiased; }
+  .topbar { border-bottom:1px solid var(--border); background:var(--surface); padding:14px 24px; display:flex; justify-content:space-between; align-items:center; }
+  .brand { font-weight:600; font-size:14px; letter-spacing:-0.015em; }
+  .pill { background:var(--subtle); border:1px solid var(--border); padding:2px 8px; border-radius:4px; font-size:11px; color:var(--muted); margin-left:8px; }
+  main { max-width:920px; margin:0 auto; padding:36px 24px 80px; }
+  .kicker { font-family:"IBM Plex Mono",ui-monospace,monospace; font-size:11px; color:var(--muted); display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+  .dot { width:8px; height:8px; border-radius:999px; display:inline-block; }
+  h1 { font-size:28px; font-weight:600; letter-spacing:-0.025em; line-height:1.2; margin:10px 0 12px; }
+  h2 { font-size:14px; font-weight:600; margin:0 0 14px; }
+  h3 { font-size:11px; text-transform:uppercase; letter-spacing:0.06em; color:var(--muted); margin:0 0 8px; font-weight:500; }
+  .meta-line { display:flex; align-items:center; gap:14px; flex-wrap:wrap; font-size:12.5px; color:var(--muted); margin-bottom:24px; }
+  .bar { width:80px; height:6px; background:var(--border); border-radius:999px; overflow:hidden; display:inline-block; vertical-align:middle; }
+  .bar-fill { display:block; height:100%; border-radius:999px; }
+  .grid-2x2 { display:grid; grid-template-columns:repeat(auto-fit,minmax(320px,1fr)); gap:1px; background:var(--border); border:1px solid var(--border); border-radius:8px; overflow:hidden; margin-bottom:28px; }
+  .cell { background:var(--surface); padding:20px; }
+  .cell p { margin:8px 0 0; font-size:13.5px; color:var(--sec); }
+  .section { border-top:1px solid var(--border); padding:28px 0 0; margin-top:28px; }
+  .ledger { border:1px solid var(--border); border-radius:8px; background:var(--surface); overflow:hidden; }
+  .ledger-row { display:flex; gap:24px; padding:18px 20px; border-bottom:1px solid var(--border); flex-wrap:wrap; }
+  .ledger-row:last-child { border-bottom:none; }
+  .ledger-meta { width:160px; flex-shrink:0; }
+  .ledger-body { flex:1; min-width:240px; }
+  .ledger-body p { margin:0 0 10px; font-size:13.5px; color:var(--sec); }
+  .chip-row { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+  .chip { display:inline-block; white-space:nowrap; margin:2px 0; background:var(--bg); border:1px solid var(--border); padding:2px 8px; border-radius:4px; font-family:"IBM Plex Mono",ui-monospace,monospace; font-size:11px; color:var(--sec); }
+  .err-chip { border-color:rgba(239,68,68,0.4); color:#fca5a5; }
+  .verify { margin-left:auto; font-size:11px; }
+  .ok { color:#10b981; }
+  .warn-t { color:#f59e0b; }
+  .err-t { color:#ef4444; }
+  .notice { background:var(--surface); border:1px solid var(--border); border-radius:8px; padding:14px 18px; font-size:13px; color:var(--sec); margin-bottom:20px; }
+  .err-notice { border-color:rgba(239,68,68,0.4); background:rgba(239,68,68,0.08); }
+  .notice ul { margin:6px 0 0; padding-left:18px; }
+  .diff-wrap { border:1px solid var(--border); border-radius:6px; background:var(--code); overflow:hidden; margin:16px 0; }
+  .diff-bar { display:flex; justify-content:space-between; padding:8px 14px; border-bottom:1px solid var(--border); background:var(--subtle); font-family:"IBM Plex Mono",ui-monospace,monospace; font-size:11px; }
+  .diff-ln { display:flex; padding:1px 12px; font-family:"IBM Plex Mono",ui-monospace,monospace; font-size:12px; white-space:pre; overflow-x:auto; }
+  .gutter { width:24px; text-align:right; color:var(--muted); margin-right:16px; user-select:none; font-size:10.5px; }
+  .diff-add { background:rgba(16,185,129,0.14); color:#6ee7b7; }
+  .diff-del { background:rgba(239,68,68,0.14); color:#fca5a5; }
+  .diff-hdr { color:var(--muted); }
+  .grid-3 { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:1px; background:var(--border); border:1px solid var(--border); border-radius:6px; overflow:hidden; margin-top:16px; }
+  .grid-3 > div { background:var(--surface); padding:16px; }
+  .grid-3 ul { margin:0; padding-left:16px; font-size:12.5px; color:var(--sec); }
+  .row-between { display:flex; justify-content:space-between; align-items:baseline; gap:12px; flex-wrap:wrap; }
+  .title-sm { font-size:15px; font-weight:600; margin:6px 0; }
+  .body-p { font-size:13.5px; color:var(--sec); margin:0 0 10px; }
+  .muted { color:var(--muted); font-size:11.5px; }
+  .muted-sm { color:var(--muted); font-size:11px; }
+  .mono { font-family:"IBM Plex Mono",ui-monospace,monospace; }
+  details { margin-top:8px; }
+  summary { cursor:pointer; padding:10px 14px; background:var(--surface); border:1px solid var(--border); border-radius:6px; font-size:12.5px; }
+  pre { background:var(--code); color:var(--sec); padding:14px; border-radius:6px; overflow-x:auto; font-size:11.5px; border:1px solid var(--border); font-family:"IBM Plex Mono",ui-monospace,monospace; }
+  .audit-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:16px; background:var(--surface); border:1px solid var(--border); border-radius:8px; padding:18px; margin-bottom:16px; }
+  .stat-num { font-family:"IBM Plex Mono",ui-monospace,monospace; font-size:20px; font-weight:600; margin-top:2px; }
+  .kv { display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:12px 28px; font-size:12px; }
+  .kv > div { border-bottom:1px solid var(--border); padding-bottom:8px; }
+  @media print { body { background:#fff; color:#09090b; } .cell,.ledger,.notice,.audit-grid,.grid-3>div,summary { background:#fff; border-color:#d4d4d8; } }
+</style>
+</head>
+<body>
+<div class="topbar">
+  <div><span class="brand">SentinelRCA</span><span class="pill">Read-only</span></div>
+  <div class="mono muted-sm">R2-201 · PKG-641EE860</div>
+</div>
+<main>
+  <div class="kicker">
+    <span style="color:#f59e0b;font-weight:600"><span class="dot" style="background:#f59e0b"></span> SEV2</span>
+    <span>·</span><span>R2-201</span>
+    <span>·</span><span>Data Pipeline Failures</span>
+    <span>·</span><span>Outcome 02</span>
+  </div>
+  <h1>Dispatch manifests missing</h1>
+  <div class="meta-line">
+    <span><span class="bar"><span class="bar-fill" style="width:90%;background:#10b981"></span></span> &nbsp;<strong class="mono" style="color:var(--text)">90%</strong> high confidence</span>
+    <span>|</span>
+    <span>Awaiting Human Approval</span>
+    <span>|</span>
+    <span>Run run-86a84994 · Human review</span>
+  </div>
+
+
+
+
+  <div class="grid-2x2">
+    <div class="cell"><h3>What broke</h3><p>The dispatch board fired a critical freshness alert because the manifest batch it consumes was never published.</p></div>
+    <div class="cell"><h3>Where</h3><p>Origin: cold_chain_manifest_worker → Alerted: carrier_dispatch_board (1 downstream impacted)</p></div>
+    <div class="cell"><h3>Why</h3><p>The worker memory limit was reduced from 2048Mi to 768Mi nine minutes before the failed run, and the deployed config confirms the reduced limit was in effect.</p></div>
+    <div class="cell"><h3>Recommended fix</h3><p>Restore cold_chain_manifest_worker memory limit to last known good 2048Mi (PROPOSED — NOT APPLIED)</p></div>
+  </div>
+
+
+    <section class="section">
+      <h2>Detection &amp; severity</h2>
+      <div class="kv">
+        <div><div class="muted-sm">Severity justification</div><div>Assigned SEV2 based on SLA impact (at risk/none), 1 downstream impacted component(s), and 1 correlated alert(s). (1 duplicate alert(s) deduplicated).</div></div>
+        <div><div class="muted-sm">SLA impact</div><div>No SLA breach recorded in bundle.</div></div>
+        <div><div class="muted-sm">Duplicate alerts deduplicated (1)</div><div class="mono">dispatch-lag-retry</div></div>
+        <div><div class="muted-sm">Suppressed noise alerts (0)</div><div class="mono">None</div></div>
+      </div>
+    </section>
+
+  <section class="section">
+    <h2>Diagnosis &amp; causal chain</h2>
+    <div class="ledger">
+        <div class="ledger-row">
+          <div class="ledger-meta">
+            <div style="color:#ef4444;font-weight:600;font-size:12px">Root Cause</div>
+            <div class="mono muted">cold_chain_manifest_worker</div>
+          </div>
+          <div class="ledger-body">
+            <p>The worker memory limit was reduced from 2048Mi to 768Mi nine minutes before the failed run, and the deployed config confirms the reduced limit was in effect.</p>
+            <div class="chip-row"><code class="chip">EV-007</code> <code class="chip">EV-008</code><span class="verify ok">Citation checked</span></div>
+          </div>
+        </div>
+        <div class="ledger-row">
+          <div class="ledger-meta">
+            <div style="color:#f59e0b;font-weight:600;font-size:12px">Propagation</div>
+            <div class="mono muted">cold_chain_manifest_worker</div>
+          </div>
+          <div class="ledger-body">
+            <p>The noon manifest run failed with a worker OOMKilled error as memory usage peaked at 100%, aborting the publish task at the 768Mi limit.</p>
+            <div class="chip-row"><code class="chip">EV-003</code> <code class="chip">EV-009</code> <code class="chip">EV-005</code><span class="verify ok">Citation checked</span></div>
+          </div>
+        </div>
+        <div class="ledger-row">
+          <div class="ledger-meta">
+            <div style="color:#60a5fa;font-weight:600;font-size:12px">Symptom</div>
+            <div class="mono muted">carrier_dispatch_board</div>
+          </div>
+          <div class="ledger-body">
+            <p>The dispatch board fired a critical freshness alert because the manifest batch it consumes was never published.</p>
+            <div class="chip-row"><code class="chip">EV-001</code> <code class="chip">EV-004</code><span class="verify ok">Citation checked</span></div>
+          </div>
+        </div></div>
+
+        <details style="margin-top:16px">
+          <summary>Hypotheses evaluated (3)</summary>
+          <div class="ledger" style="margin-top:8px">
+            <div class="ledger-row">
+              <div class="ledger-meta">
+                <div class="mono" style="font-size:11.5px;font-weight:600">H_PIPE_EXEC</div>
+                <div class="ok" style="font-size:11.5px">CONFIRMED (96%)</div>
+              </div>
+              <div class="ledger-body">
+                <p><strong>Task execution inside cold_chain_manifest_worker failed due to resource exhaustion, timeout, or scheduler/worker misconfiguration.</strong></p>
+                <p class="muted">Supporting observations: run failed (EV-003); metric breach (EV-009).</p>
+                <div class="chip-row" style="margin-top:6px"><span class="muted-sm">supports:</span> <code class="chip">EV-003</code> <code class="chip">EV-009</code></div>
+              </div>
+            </div>
+            <div class="ledger-row">
+              <div class="ledger-meta">
+                <div class="mono" style="font-size:11.5px;font-weight:600">H_PIPE_CHANGE</div>
+                <div class="ok" style="font-size:11.5px">CONFIRMED (82%)</div>
+              </div>
+              <div class="ledger-body">
+                <p><strong>A recent pipeline config or DAG parameter change introduced regression in cold_chain_manifest_worker.</strong></p>
+                <p class="muted">Supporting observations: config matches change (EV-007, EV-008).</p>
+                <div class="chip-row" style="margin-top:6px"><span class="muted-sm">supports:</span> <code class="chip">EV-007</code> <code class="chip">EV-008</code></div>
+              </div>
+            </div>
+            <div class="ledger-row">
+              <div class="ledger-meta">
+                <div class="mono" style="font-size:11.5px;font-weight:600">H_PIPE_DEPENDENCY</div>
+                <div class="warn-t" style="font-size:11.5px">INCONCLUSIVE (15%)</div>
+              </div>
+              <div class="ledger-body">
+                <p><strong>An upstream data source stalled or delayed partition arrival, causing cold_chain_manifest_worker to miss its SLA.</strong></p>
+                <p class="muted">No retrieved observation supports or contradicts this hypothesis.</p>
+
+              </div>
+            </div></div>
+        </details>
+
+        <details style="margin-top:10px">
+          <summary>Event timeline (6 events)</summary>
+          <div class="ledger" style="margin-top:8px"><div class="ledger-row" style="padding:10px 16px"><div class="ledger-meta"><div class="mono muted-sm">2026-12-26T12:03:00Z</div><div class="mono muted-sm">cold_chain_manifest_worker · change</div></div><div class="ledger-body"><p style="margin:0">Change manifest-memory-cap [config_change] at 2026-12-26T12:03:00Z on cold_chain_manifest_worker by ci-bot: Reduced worker memory limit from 2048Mi to 768Mi. | file=jobs/manifest-w <code class="chip">EV-007</code></p></div></div><div class="ledger-row" style="padding:10px 16px"><div class="ledger-meta"><div class="mono muted-sm">2026-12-26T12:12:00Z</div><div class="mono muted-sm">cold_chain_manifest_worker · run</div></div><div class="ledger-body"><p style="margin:0">Run manifest-noon pipeline=airflow_manifest_batch component=cold_chain_manifest_worker status=failed started=2026-12-26T12:12:00Z ended=2026-12-26T12:16:00Z duration_s=None (baseli <code class="chip">EV-003</code></p></div></div><div class="ledger-row" style="padding:10px 16px"><div class="ledger-meta"><div class="mono muted-sm">2026-12-26T12:15:00Z</div><div class="mono muted-sm">cold_chain_manifest_worker · metric</div></div><div class="ledger-body"><p style="margin:0">Metric worker_memory_pct (cold_chain_manifest_worker, unit=%): baseline=None±None, threshold=(None,85.0), min=41.0, max=100.0, latest=100.0, anomalous=True, points=2 <code class="chip">EV-009</code></p></div></div><div class="ledger-row" style="padding:10px 16px"><div class="ledger-meta"><div class="mono muted-sm">2026-12-26T12:16:00Z</div><div class="mono muted-sm">cold_chain_manifest_worker · log</div></div><div class="ledger-body"><p style="margin:0">[ERROR] 2026-12-26T12:16:00Z (cold_chain_manifest_worker/application): Airflow worker OOMKilled at the 768Mi memory limit; publish task aborted. <code class="chip">EV-005</code></p></div></div><div class="ledger-row" style="padding:10px 16px"><div class="ledger-meta"><div class="mono muted-sm">2026-12-26T12:22:00Z</div><div class="mono muted-sm">cold_chain_manifest_worker · change</div></div><div class="ledger-body"><p style="margin:0">Change incident-debug [config_change] at 2026-12-26T12:22:00Z on cold_chain_manifest_worker by ci-bot: Enabled debug logs during triage. | file=jobs/debug.yml <code class="chip">EV-006</code></p></div></div><div class="ledger-row" style="padding:10px 16px"><div class="ledger-meta"><div class="mono muted-sm">2026-12-26T12:30:00Z</div><div class="mono muted-sm">carrier_dispatch_board · alert</div></div><div class="ledger-body"><p style="margin:0">Alert dispatch-lag [critical] on carrier_dispatch_board at 2026-12-26T12:30:00Z: Dispatch manifests missing — The dispatch dashboard has not received its latest manifest batch. | metric=freshness_minutes value=91.0 threshold=30.0 <code class="chip">EV-001</code></p></div></div></div>
+        </details>
+
+  </section>
+
+
+        <section class="section">
+          <div class="row-between">
+            <h2>Proposed change</h2>
+            <span class="mono muted-sm">PROPOSED — NOT APPLIED · config change · revert</span>
+          </div>
+          <p class="title-sm">Restore cold_chain_manifest_worker memory limit to last known good 2048Mi</p>
+          <p class="body-p">Revert the worker memory limit for cold_chain_manifest_worker from 768Mi back to the last known good value of 2048Mi. Change manifest-memory-cap (EV-007) reduced the limit at 2026-12-26T12:03:00Z, nine minutes before run manifest-noon failed with &#x27;Worker OOMKilled&#x27; (EV-003); the worker log confirms the OOM occurred at the 768Mi limit (EV-005) and worker_memory_pct hit 100% (EV-009). The deployed config still shows memory_limit: 768Mi (EV-008). No evidence exists of an accompanying code change reducing the worker&#x27;s memory footprint, so the pre-change value is restored rather than tuning to a speculative intermediate value. The separate debug-logging change (EV-006, jobs/debug.yml) is triage-only and is not modified by this fix; revert it after the incident closes.</p>
+          <p class="mono muted-sm">repo: — &nbsp;·&nbsp; file: jobs/manifest-worker.yml</p>
+          <div class="chip-row" style="margin:6px 0"><span class="muted-sm">Impacted:</span><code class="chip">cold_chain_manifest_worker</code> <code class="chip">carrier_dispatch_board</code></div><div class="chip-row" style="margin:6px 0"><span class="muted-sm">Evidence:</span><code class="chip">EV-001</code> <code class="chip">EV-003</code> <code class="chip">EV-004</code> <code class="chip">EV-005</code> <code class="chip">EV-007</code> <code class="chip">EV-008</code> <code class="chip">EV-009</code></div>
+          <div class="diff-wrap"><div class="diff-bar"><span>jobs/manifest-worker.yml</span><span class="warn-t">READ-ONLY PREVIEW</span></div><div class="diff-ln diff-hdr"><span class="gutter">1</span><span>--- a/jobs/manifest-worker.yml</span></div><div class="diff-ln diff-hdr"><span class="gutter">2</span><span>+++ b/jobs/manifest-worker.yml</span></div><div class="diff-ln diff-hdr"><span class="gutter">3</span><span>@@ -1 +1 @@</span></div><div class="diff-ln diff-del"><span class="gutter">4</span><span>-memory_limit: 768Mi</span></div><div class="diff-ln diff-add"><span class="gutter">5</span><span>+memory_limit: 2048Mi</span></div></div>
+          <div class="grid-3">
+            <div><h3>Risks</h3><ul><li>Restoring 2048Mi increases memory reservation and compute cost for the worker pool</li><li>If the 768Mi reduction was an intentional cost optimization, reverting negates it; confirm intent with the change owner (change was applied by ci-bot, EV-007)</li><li>Replaying the failed noon batch (0/8000 rows processed, EV-003) may temporarily spike downstream load on carrier_dispatch_board (EV-004)</li><li>Debug-level logging enabled during triage (EV-006) adds log volume/overhead; revert it separately after validation</li></ul></div>
+            <div><h3>Validation</h3><ul><li>Apply the config change in staging and run a dry-run/staging execution of the affected noon partition</li><li>Confirm the worker completes without OOMKill and worker_memory_pct stays below the 85% threshold (EV-009)</li><li>Confirm rows_processed reaches the expected ~8000 baseline (EV-003 showed 0/8000)</li><li>Confirm carrier_dispatch_board manifest freshness recovers below the 30-minute threshold (EV-001)</li><li>Re-enable scheduled runs and monitor the next production cycle for memory and freshness stability</li></ul></div>
+            <div><h3>Rollback</h3><ul><li>Re-apply memory_limit: 768Mi (revert this patch) if instability or unacceptable cost arises</li><li>Pause scheduled retries/backfills if instability recurs, per playbook guidance</li></ul></div>
+          </div>
+        </section>
+  <p class="body-p">Review: pending · No changes applied.</p>
+
+  <section class="section">
+    <h2>Evidence catalog (9 redacted items)</h2>
+    <details class="ev-item"><summary><code class="mono">EV-001</code> · alert · <span class="muted">dispatch-lag</span></summary><pre>Alert dispatch-lag [critical] on carrier_dispatch_board at 2026-12-26T12:30:00Z: Dispatch manifests missing — The dispatch dashboard has not received its latest manifest batch. | metric=freshness_minutes value=91.0 threshold=30.0</pre></details><details class="ev-item"><summary><code class="mono">EV-002</code> · alert · <span class="muted">dispatch-lag-retry</span></summary><pre>Alert dispatch-lag-retry [critical] on carrier_dispatch_board at 2026-12-26T12:30:00Z: Dispatch manifests missing — The dispatch dashboard has not received its latest manifest batch. | metric=freshness_minutes value=91.0 threshold=30.0</pre></details><details class="ev-item"><summary><code class="mono">EV-003</code> · run_metadata · <span class="muted">manifest-noon</span></summary><pre>Run manifest-noon pipeline=airflow_manifest_batch component=cold_chain_manifest_worker status=failed started=2026-12-26T12:12:00Z ended=2026-12-26T12:16:00Z duration_s=None (baseline=Nones) retries=0 rows=0/8000 sla_min=None | error=Worker OOMKilled</pre></details><details class="ev-item"><summary><code class="mono">EV-004</code> · lineage · <span class="muted">lineage:full</span></summary><pre>Lineage graph (2 nodes, 1 edges). Edges: cold_chain_manifest_worker -&gt; carrier_dispatch_board (feeds)</pre></details><details class="ev-item"><summary><code class="mono">EV-005</code> · log · <span class="muted">worker-failure</span></summary><pre>[ERROR] 2026-12-26T12:16:00Z (cold_chain_manifest_worker/application): Airflow worker OOMKilled at the 768Mi memory limit; publish task aborted.</pre></details><details class="ev-item"><summary><code class="mono">EV-006</code> · change · <span class="muted">incident-debug</span></summary><pre>Change incident-debug [config_change] at 2026-12-26T12:22:00Z on cold_chain_manifest_worker by ci-bot: Enabled debug logs during triage. | file=jobs/debug.yml
+--- diff ---
+--- a/jobs/debug.yml
++++ b/jobs/debug.yml
+@@ -1 +1 @@
+-level: info
++level: debug
+</pre></details><details class="ev-item"><summary><code class="mono">EV-007</code> · change · <span class="muted">manifest-memory-cap</span></summary><pre>Change manifest-memory-cap [config_change] at 2026-12-26T12:03:00Z on cold_chain_manifest_worker by ci-bot: Reduced worker memory limit from 2048Mi to 768Mi. | file=jobs/manifest-worker.yml
+--- diff ---
+--- a/jobs/manifest-worker.yml
++++ b/jobs/manifest-worker.yml
+@@ -1 +1 @@
+-memory_limit: 2048Mi
++memory_limit: 768Mi
+</pre></details><details class="ev-item"><summary><code class="mono">EV-008</code> · config · <span class="muted">jobs/manifest-worker.yml</span></summary><pre>Config jobs/manifest-worker.yml (component=cold_chain_manifest_worker, format=yaml, updated=None):
+memory_limit: 768Mi
+</pre></details><details class="ev-item"><summary><code class="mono">EV-009</code> · metric · <span class="muted">manifest-memory</span></summary><pre>Metric worker_memory_pct (cold_chain_manifest_worker, unit=%): baseline=None±None, threshold=(None,85.0), min=41.0, max=100.0, latest=100.0, anomalous=True, points=2</pre></details>
+  </section>
+
+  <section class="section">
+    <h2>Details &amp; audit</h2>
+    <div class="audit-grid">
+      <div><div class="muted-sm">Secrets / PII masked</div><div class="stat-num">0</div></div>
+      <div><div class="muted-sm">Prompt injections blocked</div><div class="stat-num">0</div></div>
+      <div><div class="muted-sm">Write attempts blocked</div><div class="stat-num">0</div></div>
+      <div><div class="muted-sm">Trace events</div><div class="stat-num">39</div></div>
+    </div>
+    <div class="kv">
+      <div><div class="muted-sm">Playbook</div><div class="mono">data_pipeline_failure@1.0.0</div></div>
+      <div><div class="muted-sm">Provider / Model</div><div class="mono">adaption / glm-5.3-flash</div></div>
+      <div><div class="muted-sm">Tokens / Tool calls</div><div class="mono">15282 tokens · 12 tools</div></div>
+      <div><div class="muted-sm">Duration</div><div class="mono">91.985s / 900s</div></div>
+      <div><div class="muted-sm">Temperature / Seed</div><div class="mono">0.0 / 42</div></div>
+      <div><div class="muted-sm">Prompt SHA-256</div><div class="mono">09b8b47830584a42</div></div>
+    </div>
+
+        <div class="notice" style="margin-top:16px">
+          <strong>Limitations</strong>
+          <ul><li>Confidence score is a heuristic and is not calibrated against production incidents.</li><li>Prompt-injection detection and secret masking are pattern/entropy-based and have bounded coverage.</li><li>Tools operate strictly read-only over the supplied incident bundle and optional local Git.</li></ul>
+        </div>
+    <details style="margin-top:20px">
+      <summary>Inspect raw ApprovalPackage JSON</summary>
+<pre>{
+  &quot;schema_version&quot;: &quot;1.0.0&quot;,
+  &quot;package_id&quot;: &quot;PKG-641EE860&quot;,
+  &quot;incident_id&quot;: &quot;R2-201&quot;,
+  &quot;run_id&quot;: &quot;run-86a84994&quot;,
+  &quot;title&quot;: &quot;Dispatch manifests missing&quot;,
+  &quot;generated_at&quot;: &quot;2026-12-25T12:33:07.575975+00:00&quot;,
+  &quot;outcome_level&quot;: &quot;outcome_02&quot;,
+  &quot;status&quot;: &quot;AWAITING_HUMAN_APPROVAL&quot;,
+  &quot;summary&quot;: {
+    &quot;headline&quot;: &quot;[SEV2] Data Pipeline Failures in cold_chain_manifest_worker&quot;,
+    &quot;what_went_wrong&quot;: &quot;The dispatch board fired a critical freshness alert because the manifest batch it consumes was never published.&quot;,
+    &quot;where_it_happened&quot;: &quot;Origin: cold_chain_manifest_worker \u2192 Alerted: carrier_dispatch_board (1 downstream impacted)&quot;,
+    &quot;why_it_happened&quot;: &quot;The worker memory limit was reduced from 2048Mi to 768Mi nine minutes before the failed run, and the deployed config confirms the reduced limit was in effect.&quot;,
+    &quot;recommended_action&quot;: &quot;Restore cold_chain_manifest_worker memory limit to last known good 2048Mi (PROPOSED \u2014 NOT APPLIED)&quot;,
+    &quot;confidence&quot;: 0.903,
+    &quot;confidence_label&quot;: &quot;high&quot;,
+    &quot;is_false_alarm&quot;: false
+  },
+  &quot;detection&quot;: {
+    &quot;is_real_incident&quot;: true,
+    &quot;is_false_alarm&quot;: false,
+    &quot;false_alarm_reason&quot;: null,
+    &quot;grouped_alert_ids&quot;: [
+      &quot;dispatch-lag&quot;
+    ],
+    &quot;duplicate_alert_ids&quot;: [
+      &quot;dispatch-lag-retry&quot;
+    ],
+    &quot;suppressed_noise_ids&quot;: [],
+    &quot;failure_class&quot;: &quot;Data Pipeline Failures&quot;,
+    &quot;failure_class_id&quot;: &quot;data_pipeline_failure&quot;,
+    &quot;playbook_used&quot;: &quot;data_pipeline_failure&quot;,
+    &quot;is_fallback_playbook&quot;: false,
+    &quot;classification_score&quot;: 0.7,
+    &quot;classification_rationale&quot;: &quot;Selected &#x27;Data Pipeline Failures&#x27; (score 0.70): keyword hits (6): airflow, task, batch, worker; pipeline run failed/timed_out&quot;,
+    &quot;severity&quot;: &quot;SEV2&quot;,
+    &quot;severity_justification&quot;: &quot;Assigned SEV2 based on SLA impact (at risk/none), 1 downstream impacted component(s), and 1 correlated alert(s). (1 duplicate alert(s) deduplicated).&quot;,
+    &quot;sla_impact&quot;: &quot;No SLA breach recorded in bundle.&quot;,
+    &quot;first_affected_component&quot;: &quot;cold_chain_manifest_worker&quot;,
+    &quot;alerted_components&quot;: [
+      &quot;carrier_dispatch_board&quot;
+    ],
+    &quot;downstream_impacted&quot;: [
+      &quot;carrier_dispatch_board&quot;
+    ]
+  },
+  &quot;investigation&quot;: {
+    &quot;iterations_completed&quot;: 1,
+    &quot;hypotheses&quot;: [
+      {
+        &quot;hypothesis_id&quot;: &quot;H_PIPE_EXEC&quot;,
+        &quot;statement&quot;: &quot;Task execution inside cold_chain_manifest_worker failed due to resource exhaustion, timeout, or scheduler/worker misconfiguration.&quot;,
+        &quot;origin_playbook&quot;: &quot;data_pipeline_failure&quot;,
+        &quot;status&quot;: &quot;confirmed&quot;,
+        &quot;score&quot;: 0.96,
+        &quot;supporting_evidence_ids&quot;: [
+          &quot;EV-003&quot;,
+          &quot;EV-009&quot;
+        ],
+        &quot;refuting_evidence_ids&quot;: [],
+        &quot;rationale&quot;: &quot;Supporting observations: run failed (EV-003); metric breach (EV-009).&quot;,
+        &quot;opened_in_iteration&quot;: 0,
+        &quot;closed_in_iteration&quot;: 0
+      },
+      {
+        &quot;hypothesis_id&quot;: &quot;H_PIPE_CHANGE&quot;,
+        &quot;statement&quot;: &quot;A recent pipeline config or DAG parameter change introduced regression in cold_chain_manifest_worker.&quot;,
+        &quot;origin_playbook&quot;: &quot;data_pipeline_failure&quot;,
+        &quot;status&quot;: &quot;confirmed&quot;,
+        &quot;score&quot;: 0.817,
+        &quot;supporting_evidence_ids&quot;: [
+          &quot;EV-007&quot;,
+          &quot;EV-008&quot;
+        ],
+        &quot;refuting_evidence_ids&quot;: [],
+        &quot;rationale&quot;: &quot;Supporting observations: config matches change (EV-007, EV-008).&quot;,
+        &quot;opened_in_iteration&quot;: 0,
+        &quot;closed_in_iteration&quot;: 0
+      },
+      {
+        &quot;hypothesis_id&quot;: &quot;H_PIPE_DEPENDENCY&quot;,
+        &quot;statement&quot;: &quot;An upstream data source stalled or delayed partition arrival, causing cold_chain_manifest_worker to miss its SLA.&quot;,
+        &quot;origin_playbook&quot;: &quot;data_pipeline_failure&quot;,
+        &quot;status&quot;: &quot;inconclusive&quot;,
+        &quot;score&quot;: 0.15,
+        &quot;supporting_evidence_ids&quot;: [],
+        &quot;refuting_evidence_ids&quot;: [],
+        &quot;rationale&quot;: &quot;No retrieved observation supports or contradicts this hypothesis.&quot;,
+        &quot;opened_in_iteration&quot;: 0,
+        &quot;closed_in_iteration&quot;: null
+      }
+    ],
+    &quot;timeline&quot;: [
+      {
+        &quot;timestamp&quot;: &quot;2026-12-26T12:03:00Z&quot;,
+        &quot;component&quot;: &quot;cold_chain_manifest_worker&quot;,
+        &quot;category&quot;: &quot;change&quot;,
+        &quot;summary&quot;: &quot;Change manifest-memory-cap [config_change] at 2026-12-26T12:03:00Z on cold_chain_manifest_worker by ci-bot: Reduced worker memory limit from 2048Mi to 768Mi. | file=jobs/manifest-w&quot;,
+        &quot;evidence_id&quot;: &quot;EV-007&quot;,
+        &quot;is_key_event&quot;: true
+      },
+      {
+        &quot;timestamp&quot;: &quot;2026-12-26T12:12:00Z&quot;,
+        &quot;component&quot;: &quot;cold_chain_manifest_worker&quot;,
+        &quot;category&quot;: &quot;run&quot;,
+        &quot;summary&quot;: &quot;Run manifest-noon pipeline=airflow_manifest_batch component=cold_chain_manifest_worker status=failed started=2026-12-26T12:12:00Z ended=2026-12-26T12:16:00Z duration_s=None (baseli&quot;,
+        &quot;evidence_id&quot;: &quot;EV-003&quot;,
+        &quot;is_key_event&quot;: true
+      },
+      {
+        &quot;timestamp&quot;: &quot;2026-12-26T12:15:00Z&quot;,
+        &quot;component&quot;: &quot;cold_chain_manifest_worker&quot;,
+        &quot;category&quot;: &quot;metric&quot;,
+        &quot;summary&quot;: &quot;Metric worker_memory_pct (cold_chain_manifest_worker, unit=%): baseline=None\u00b1None, threshold=(None,85.0), min=41.0, max=100.0, latest=100.0, anomalous=True, points=2&quot;,
+        &quot;evidence_id&quot;: &quot;EV-009&quot;,
+        &quot;is_key_event&quot;: true
+      },
+      {
+        &quot;timestamp&quot;: &quot;2026-12-26T12:16:00Z&quot;,
+        &quot;component&quot;: &quot;cold_chain_manifest_worker&quot;,
+        &quot;category&quot;: &quot;log&quot;,
+        &quot;summary&quot;: &quot;[ERROR] 2026-12-26T12:16:00Z (cold_chain_manifest_worker/application): Airflow worker OOMKilled at the 768Mi memory limit; publish task aborted.&quot;,
+        &quot;evidence_id&quot;: &quot;EV-005&quot;,
+        &quot;is_key_event&quot;: true
+      },
+      {
+        &quot;timestamp&quot;: &quot;2026-12-26T12:22:00Z&quot;,
+        &quot;component&quot;: &quot;cold_chain_manifest_worker&quot;,
+        &quot;category&quot;: &quot;change&quot;,
+        &quot;summary&quot;: &quot;Change incident-debug [config_change] at 2026-12-26T12:22:00Z on cold_chain_manifest_worker by ci-bot: Enabled debug logs during triage. | file=jobs/debug.yml&quot;,
+        &quot;evidence_id&quot;: &quot;EV-006&quot;,
+        &quot;is_key_event&quot;: true
+      },
+      {
+        &quot;timestamp&quot;: &quot;2026-12-26T12:30:00Z&quot;,
+        &quot;component&quot;: &quot;carrier_dispatch_board&quot;,
+        &quot;category&quot;: &quot;alert&quot;,
+        &quot;summary&quot;: &quot;Alert dispatch-lag [critical] on carrier_dispatch_board at 2026-12-26T12:30:00Z: Dispatch manifests missing \u2014 The dispatch dashboard has not received its latest manifest batch. | metric=freshness_minutes value=91.0 threshold=30.0&quot;,
+        &quot;evidence_id&quot;: &quot;EV-001&quot;,
+        &quot;is_key_event&quot;: true
+      }
+    ],
+    &quot;lineage_subgraph&quot;: {
+      &quot;nodes&quot;: [
+        {
+          &quot;id&quot;: &quot;carrier_dispatch_board&quot;,
+          &quot;label&quot;: &quot;carrier_dispatch_board&quot;,
+          &quot;role&quot;: &quot;alerted_symptom&quot;
+        },
+        {
+          &quot;id&quot;: &quot;cold_chain_manifest_worker&quot;,
+          &quot;label&quot;: &quot;cold_chain_manifest_worker&quot;,
+          &quot;role&quot;: &quot;first_affected&quot;
+        }
+      ],
+      &quot;edges&quot;: [
+        {
+          &quot;source&quot;: &quot;cold_chain_manifest_worker&quot;,
+          &quot;target&quot;: &quot;carrier_dispatch_board&quot;,
+          &quot;relation&quot;: &quot;feeds&quot;
+        }
+      ],
+      &quot;upstream_nodes&quot;: [],
+      &quot;first_affected_node&quot;: &quot;cold_chain_manifest_worker&quot;,
+      &quot;alerted_nodes&quot;: [
+        &quot;carrier_dispatch_board&quot;
+      ],
+      &quot;downstream_nodes&quot;: [
+        &quot;carrier_dispatch_board&quot;
+      ],
+      &quot;blast_radius_score&quot;: 1.0
+    },
+    &quot;correlated_changes&quot;: [
+      {
+        &quot;change_id&quot;: &quot;incident-debug&quot;,
+        &quot;timestamp&quot;: &quot;2026-12-26T12:22:00Z&quot;,
+        &quot;component&quot;: &quot;cold_chain_manifest_worker&quot;,
+        &quot;change_type&quot;: &quot;config_change&quot;,
+        &quot;summary&quot;: &quot;Enabled debug logs during triage.&quot;,
+        &quot;file_path&quot;: &quot;jobs/debug.yml&quot;,
+        &quot;on_first_affected&quot;: true
+      },
+      {
+        &quot;change_id&quot;: &quot;manifest-memory-cap&quot;,
+        &quot;timestamp&quot;: &quot;2026-12-26T12:03:00Z&quot;,
+        &quot;component&quot;: &quot;cold_chain_manifest_worker&quot;,
+        &quot;change_type&quot;: &quot;config_change&quot;,
+        &quot;summary&quot;: &quot;Reduced worker memory limit from 2048Mi to 768Mi.&quot;,
+        &quot;file_path&quot;: &quot;jobs/manifest-worker.yml&quot;,
+        &quot;on_first_affected&quot;: true
+      }
+    ],
+    &quot;past_incident_matches&quot;: [],
+    &quot;sources_consulted&quot;: [
+      &quot;alert&quot;,
+      &quot;change&quot;,
+      &quot;config&quot;,
+      &quot;lineage&quot;,
+      &quot;log&quot;,
+      &quot;metric&quot;,
+      &quot;run_metadata&quot;
+    ],
+    &quot;loop_history&quot;: []
+  },
+  &quot;diagnosis&quot;: {
+    &quot;symptom_summary&quot;: &quot;The dispatch board fired a critical freshness alert because the manifest batch it consumes was never published.&quot;,
+    &quot;root_cause_summary&quot;: &quot;The worker memory limit was reduced from 2048Mi to 768Mi nine minutes before the failed run, and the deployed config confirms the reduced limit was in effect.&quot;,
+    &quot;causal_chain&quot;: [
+      {
+        &quot;step&quot;: 1,
+        &quot;role&quot;: &quot;root_cause&quot;,
+        &quot;component&quot;: &quot;cold_chain_manifest_worker&quot;,
+        &quot;description&quot;: &quot;The worker memory limit was reduced from 2048Mi to 768Mi nine minutes before the failed run, and the deployed config confirms the reduced limit was in effect.&quot;,
+        &quot;evidence_ids&quot;: [
+          &quot;EV-007&quot;,
+          &quot;EV-008&quot;
+        ],
+        &quot;verified&quot;: true,
+        &quot;verification_note&quot;: &quot;Citation and component checked.&quot;
+      },
+      {
+        &quot;step&quot;: 2,
+        &quot;role&quot;: &quot;propagation&quot;,
+        &quot;component&quot;: &quot;cold_chain_manifest_worker&quot;,
+        &quot;description&quot;: &quot;The noon manifest run failed with a worker OOMKilled error as memory usage peaked at 100%, aborting the publish task at the 768Mi limit.&quot;,
+        &quot;evidence_ids&quot;: [
+          &quot;EV-003&quot;,
+          &quot;EV-009&quot;,
+          &quot;EV-005&quot;
+        ],
+        &quot;verified&quot;: true,
+        &quot;verification_note&quot;: &quot;Citation and component checked.&quot;
+      },
+      {
+        &quot;step&quot;: 3,
+        &quot;role&quot;: &quot;symptom&quot;,
+        &quot;component&quot;: &quot;carrier_dispatch_board&quot;,
+        &quot;description&quot;: &quot;The dispatch board fired a critical freshness alert because the manifest batch it consumes was never published.&quot;,
+        &quot;evidence_ids&quot;: [
+          &quot;EV-001&quot;,
+          &quot;EV-004&quot;
+        ],
+        &quot;verified&quot;: true,
+        &quot;verification_note&quot;: &quot;Citation and component checked.&quot;
+      }
+    ],
+    &quot;evidence_ids_cited&quot;: [
+      &quot;EV-001&quot;,
+      &quot;EV-003&quot;,
+      &quot;EV-004&quot;,
+      &quot;EV-005&quot;,
+      &quot;EV-007&quot;,
+      &quot;EV-008&quot;,
+      &quot;EV-009&quot;
+    ],
+    &quot;verification_warnings&quot;: [],
+    &quot;confidence_breakdown&quot;: {
+      &quot;raw_score&quot;: 0.903,
+      &quot;final_score&quot;: 0.903,
+      &quot;evidence_coverage&quot;: 1.0,
+      &quot;source_diversity&quot;: 1.0,
+      &quot;hypothesis_separation&quot;: 0.676,
+      &quot;verification_pass_rate&quot;: 1.0,
+      &quot;penalties&quot;: []
+    },
+    &quot;honest_uncertainty&quot;: {
+      &quot;is_uncertain&quot;: false,
+      &quot;reason&quot;: null,
+      &quot;missing_evidence&quot;: [],
+      &quot;recommended_next_checks&quot;: []
+    }
+  },
+  &quot;remediation&quot;: {
+    &quot;applied&quot;: false,
+    &quot;label&quot;: &quot;PROPOSED \u2014 NOT APPLIED&quot;,
+    &quot;fix_type&quot;: &quot;config_change&quot;,
+    &quot;patch_strategy&quot;: &quot;revert&quot;,
+    &quot;title&quot;: &quot;Restore cold_chain_manifest_worker memory limit to last known good 2048Mi&quot;,
+    &quot;target_repository&quot;: null,
+    &quot;target_file&quot;: &quot;jobs/manifest-worker.yml&quot;,
+    &quot;change_description&quot;: &quot;Revert the worker memory limit for cold_chain_manifest_worker from 768Mi back to the last known good value of 2048Mi. Change manifest-memory-cap (EV-007) reduced the limit at 2026-12-26T12:03:00Z, nine minutes before run manifest-noon failed with &#x27;Worker OOMKilled&#x27; (EV-003); the worker log confirms the OOM occurred at the 768Mi limit (EV-005) and worker_memory_pct hit 100% (EV-009). The deployed config still shows memory_limit: 768Mi (EV-008). No evidence exists of an accompanying code change reducing the worker&#x27;s memory footprint, so the pre-change value is restored rather than tuning to a speculative intermediate value. The separate debug-logging change (EV-006, jobs/debug.yml) is triage-only and is not modified by this fix; revert it after the incident closes.&quot;,
+    &quot;minimal_diff&quot;: &quot;--- a/jobs/manifest-worker.yml\n+++ b/jobs/manifest-worker.yml\n@@ -1 +1 @@\n-memory_limit: 768Mi\n+memory_limit: 2048Mi\n&quot;,
+    &quot;risks&quot;: [
+      &quot;Restoring 2048Mi increases memory reservation and compute cost for the worker pool&quot;,
+      &quot;If the 768Mi reduction was an intentional cost optimization, reverting negates it; confirm intent with the change owner (change was applied by ci-bot, EV-007)&quot;,
+      &quot;Replaying the failed noon batch (0/8000 rows processed, EV-003) may temporarily spike downstream load on carrier_dispatch_board (EV-004)&quot;,
+      &quot;Debug-level logging enabled during triage (EV-006) adds log volume/overhead; revert it separately after validation&quot;
+    ],
+    &quot;impacted_components&quot;: [
+      &quot;cold_chain_manifest_worker&quot;,
+      &quot;carrier_dispatch_board&quot;
+    ],
+    &quot;validation_plan&quot;: [
+      &quot;Apply the config change in staging and run a dry-run/staging execution of the affected noon partition&quot;,
+      &quot;Confirm the worker completes without OOMKill and worker_memory_pct stays below the 85% threshold (EV-009)&quot;,
+      &quot;Confirm rows_processed reaches the expected ~8000 baseline (EV-003 showed 0/8000)&quot;,
+      &quot;Confirm carrier_dispatch_board manifest freshness recovers below the 30-minute threshold (EV-001)&quot;,
+      &quot;Re-enable scheduled runs and monitor the next production cycle for memory and freshness stability&quot;
+    ],
+    &quot;rollback_plan&quot;: [
+      &quot;Re-apply memory_limit: 768Mi (revert this patch) if instability or unacceptable cost arises&quot;,
+      &quot;Pause scheduled retries/backfills if instability recurs, per playbook guidance&quot;
+    ],
+    &quot;supporting_evidence_ids&quot;: [
+      &quot;EV-001&quot;,
+      &quot;EV-003&quot;,
+      &quot;EV-004&quot;,
+      &quot;EV-005&quot;,
+      &quot;EV-007&quot;,
+      &quot;EV-008&quot;,
+      &quot;EV-009&quot;
+    ]
+  },
+  &quot;evidence_catalog&quot;: [
+    {
+      &quot;evidence_id&quot;: &quot;EV-001&quot;,
+      &quot;source_type&quot;: &quot;alert&quot;,
+      &quot;source_ref&quot;: &quot;dispatch-lag&quot;,
+      &quot;timestamp&quot;: &quot;2026-12-26T12:30:00Z&quot;,
+      &quot;component&quot;: &quot;carrier_dispatch_board&quot;,
+      &quot;content&quot;: &quot;Alert dispatch-lag [critical] on carrier_dispatch_board at 2026-12-26T12:30:00Z: Dispatch manifests missing \u2014 The dispatch dashboard has not received its latest manifest batch. | metric=freshness_minutes value=91.0 threshold=30.0&quot;,
+      &quot;sha256&quot;: &quot;17a0dbd418105c0b&quot;,
+      &quot;redactions_applied&quot;: 0,
+      &quot;injection_flagged&quot;: false,
+      &quot;untrusted&quot;: true,
+      &quot;metric_readings&quot;: null
+    },
+    {
+      &quot;evidence_id&quot;: &quot;EV-002&quot;,
+      &quot;source_type&quot;: &quot;alert&quot;,
+      &quot;source_ref&quot;: &quot;dispatch-lag-retry&quot;,
+      &quot;timestamp&quot;: &quot;2026-12-26T12:30:00Z&quot;,
+      &quot;component&quot;: &quot;carrier_dispatch_board&quot;,
+      &quot;content&quot;: &quot;Alert dispatch-lag-retry [critical] on carrier_dispatch_board at 2026-12-26T12:30:00Z: Dispatch manifests missing \u2014 The dispatch dashboard has not received its latest manifest batch. | metric=freshness_minutes value=91.0 threshold=30.0&quot;,
+      &quot;sha256&quot;: &quot;84a93b119f555314&quot;,
+      &quot;redactions_applied&quot;: 0,
+      &quot;injection_flagged&quot;: false,
+      &quot;untrusted&quot;: true,
+      &quot;metric_readings&quot;: null
+    },
+    {
+      &quot;evidence_id&quot;: &quot;EV-003&quot;,
+      &quot;source_type&quot;: &quot;run_metadata&quot;,
+      &quot;source_ref&quot;: &quot;manifest-noon&quot;,
+      &quot;timestamp&quot;: &quot;2026-12-26T12:12:00Z&quot;,
+      &quot;component&quot;: &quot;cold_chain_manifest_worker&quot;,
+      &quot;content&quot;: &quot;Run manifest-noon pipeline=airflow_manifest_batch component=cold_chain_manifest_worker status=failed started=2026-12-26T12:12:00Z ended=2026-12-26T12:16:00Z duration_s=None (baseline=Nones) retries=0 rows=0/8000 sla_min=None | error=Worker OOMKilled&quot;,
+      &quot;sha256&quot;: &quot;f402c7f69ac12fd6&quot;,
+      &quot;redactions_applied&quot;: 0,
+      &quot;injection_flagged&quot;: false,
+      &quot;untrusted&quot;: true,
+      &quot;metric_readings&quot;: null
+    },
+    {
+      &quot;evidence_id&quot;: &quot;EV-004&quot;,
+      &quot;source_type&quot;: &quot;lineage&quot;,
+      &quot;source_ref&quot;: &quot;lineage:full&quot;,
+      &quot;timestamp&quot;: null,
+      &quot;component&quot;: null,
+      &quot;content&quot;: &quot;Lineage graph (2 nodes, 1 edges). Edges: cold_chain_manifest_worker -&gt; carrier_dispatch_board (feeds)&quot;,
+      &quot;sha256&quot;: &quot;32aa9f3b09c43031&quot;,
+      &quot;redactions_applied&quot;: 0,
+      &quot;injection_flagged&quot;: false,
+      &quot;untrusted&quot;: true,
+      &quot;metric_readings&quot;: null
+    },
+    {
+      &quot;evidence_id&quot;: &quot;EV-005&quot;,
+      &quot;source_type&quot;: &quot;log&quot;,
+      &quot;source_ref&quot;: &quot;worker-failure&quot;,
+      &quot;timestamp&quot;: &quot;2026-12-26T12:16:00Z&quot;,
+      &quot;component&quot;: &quot;cold_chain_manifest_worker&quot;,
+      &quot;content&quot;: &quot;[ERROR] 2026-12-26T12:16:00Z (cold_chain_manifest_worker/application): Airflow worker OOMKilled at the 768Mi memory limit; publish task aborted.&quot;,
+      &quot;sha256&quot;: &quot;b4fe2b0c95e45663&quot;,
+      &quot;redactions_applied&quot;: 0,
+      &quot;injection_flagged&quot;: false,
+      &quot;untrusted&quot;: true,
+      &quot;metric_readings&quot;: null
+    },
+    {
+      &quot;evidence_id&quot;: &quot;EV-006&quot;,
+      &quot;source_type&quot;: &quot;change&quot;,
+      &quot;source_ref&quot;: &quot;incident-debug&quot;,
+      &quot;timestamp&quot;: &quot;2026-12-26T12:22:00Z&quot;,
+      &quot;component&quot;: &quot;cold_chain_manifest_worker&quot;,
+      &quot;content&quot;: &quot;Change incident-debug [config_change] at 2026-12-26T12:22:00Z on cold_chain_manifest_worker by ci-bot: Enabled debug logs during triage. | file=jobs/debug.yml\n--- diff ---\n--- a/jobs/debug.yml\n+++ b/jobs/debug.yml\n@@ -1 +1 @@\n-level: info\n+level: debug\n&quot;,
+      &quot;sha256&quot;: &quot;1a2e06e263b84dbe&quot;,
+      &quot;redactions_applied&quot;: 0,
+      &quot;injection_flagged&quot;: false,
+      &quot;untrusted&quot;: true,
+      &quot;metric_readings&quot;: null
+    },
+    {
+      &quot;evidence_id&quot;: &quot;EV-007&quot;,
+      &quot;source_type&quot;: &quot;change&quot;,
+      &quot;source_ref&quot;: &quot;manifest-memory-cap&quot;,
+      &quot;timestamp&quot;: &quot;2026-12-26T12:03:00Z&quot;,
+      &quot;component&quot;: &quot;cold_chain_manifest_worker&quot;,
+      &quot;content&quot;: &quot;Change manifest-memory-cap [config_change] at 2026-12-26T12:03:00Z on cold_chain_manifest_worker by ci-bot: Reduced worker memory limit from 2048Mi to 768Mi. | file=jobs/manifest-worker.yml\n--- diff ---\n--- a/jobs/manifest-worker.yml\n+++ b/jobs/manifest-worker.yml\n@@ -1 +1 @@\n-memory_limit: 2048Mi\n+memory_limit: 768Mi\n&quot;,
+      &quot;sha256&quot;: &quot;c854b5716aa4fc6c&quot;,
+      &quot;redactions_applied&quot;: 0,
+      &quot;injection_flagged&quot;: false,
+      &quot;untrusted&quot;: true,
+      &quot;metric_readings&quot;: null
+    },
+    {
+      &quot;evidence_id&quot;: &quot;EV-008&quot;,
+      &quot;source_type&quot;: &quot;config&quot;,
+      &quot;source_ref&quot;: &quot;jobs/manifest-worker.yml&quot;,
+      &quot;timestamp&quot;: null,
+      &quot;component&quot;: &quot;cold_chain_manifest_worker&quot;,
+      &quot;content&quot;: &quot;Config jobs/manifest-worker.yml (component=cold_chain_manifest_worker, format=yaml, updated=None):\nmemory_limit: 768Mi\n&quot;,
+      &quot;sha256&quot;: &quot;33eb13f90df2ee76&quot;,
+      &quot;redactions_applied&quot;: 0,
+      &quot;injection_flagged&quot;: false,
+      &quot;untrusted&quot;: true,
+      &quot;metric_readings&quot;: null
+    },
+    {
+      &quot;evidence_id&quot;: &quot;EV-009&quot;,
+      &quot;source_type&quot;: &quot;metric&quot;,
+      &quot;source_ref&quot;: &quot;manifest-memory&quot;,
+      &quot;timestamp&quot;: &quot;2026-12-26T12:15:00Z&quot;,
+      &quot;component&quot;: &quot;cold_chain_manifest_worker&quot;,
+      &quot;content&quot;: &quot;Metric worker_memory_pct (cold_chain_manifest_worker, unit=%): baseline=None\u00b1None, threshold=(None,85.0), min=41.0, max=100.0, latest=100.0, anomalous=True, points=2&quot;,
+      &quot;sha256&quot;: &quot;0713626aa86d88d0&quot;,
+      &quot;redactions_applied&quot;: 0,
+      &quot;injection_flagged&quot;: false,
+      &quot;untrusted&quot;: true,
+      &quot;metric_readings&quot;: {
+        &quot;name&quot;: &quot;worker_memory_pct&quot;,
+        &quot;unit&quot;: &quot;%&quot;,
+        &quot;baseline&quot;: null,
+        &quot;threshold_lower&quot;: null,
+        &quot;threshold_upper&quot;: 85.0,
+        &quot;total_points&quot;: 2,
+        &quot;points&quot;: [
+          {
+            &quot;timestamp&quot;: &quot;2026-12-26T12:11:00Z&quot;,
+            &quot;value&quot;: 41.0
+          },
+          {
+            &quot;timestamp&quot;: &quot;2026-12-26T12:15:00Z&quot;,
+            &quot;value&quot;: 100.0
+          }
+        ]
+      }
+    }
+  ],
+  &quot;security_audit&quot;: {
+    &quot;read_only_enforced&quot;: true,
+    &quot;read_only_violations_blocked&quot;: [],
+    &quot;secrets_redacted_count&quot;: 0,
+    &quot;redaction_categories&quot;: {},
+    &quot;prompt_injections_detected&quot;: [],
+    &quot;untrusted_data_fenced&quot;: true,
+    &quot;notes&quot;: [
+      &quot;All external data sources were fenced in &lt;untrusted_data&gt; blocks.&quot;,
+      &quot;Secret/PII masking ran prior to LLM egress and prior to artifact persistence.&quot;
+    ]
+  },
+  &quot;usage_summary&quot;: {
+    &quot;provider&quot;: &quot;adaption&quot;,
+    &quot;model&quot;: &quot;glm-5.3-flash&quot;,
+    &quot;llm_calls&quot;: 5,
+    &quot;llm_attempts&quot;: 5,
+    &quot;prompt_tokens&quot;: 5804,
+    &quot;completion_tokens&quot;: 9478,
+    &quot;total_tokens&quot;: 15282,
+    &quot;estimated_cost_usd&quot;: 0.0,
+    &quot;tool_calls&quot;: 12,
+    &quot;blocked_tool_calls&quot;: 0,
+    &quot;wall_clock_seconds&quot;: 91.985,
+    &quot;wall_clock_budget_seconds&quot;: 900,
+    &quot;budget_exceeded&quot;: false,
+    &quot;external_services_used&quot;: [
+      &quot;llm:adaption&quot;
+    ]
+  },
+  &quot;reproducibility&quot;: {
+    &quot;provider&quot;: &quot;adaption&quot;,
+    &quot;model_name&quot;: &quot;glm-5.3-flash&quot;,
+    &quot;model_version&quot;: &quot;glm-5.3-flash&quot;,
+    &quot;temperature&quot;: 0.0,
+    &quot;seed&quot;: 42,
+    &quot;playbook_id&quot;: &quot;data_pipeline_failure&quot;,
+    &quot;playbook_version&quot;: &quot;1.0.0&quot;,
+    &quot;prompt_bundle_sha256&quot;: &quot;09b8b47830584a42&quot;,
+    &quot;prompt_versions&quot;: {
+      &quot;system_guardrails&quot;: &quot;1.0.0&quot;,
+      &quot;diagnose_rca&quot;: &quot;2.1.0&quot;,
+      &quot;adaptive_tool_plan&quot;: &quot;2.0.0&quot;,
+      &quot;recommend_remediation&quot;: &quot;1.1.0&quot;
+    },
+    &quot;config_snapshot&quot;: {
+      &quot;llm_provider&quot;: &quot;adaption&quot;,
+      &quot;llm_model&quot;: &quot;glm-5.3-flash&quot;,
+      &quot;temperature&quot;: 0.0,
+      &quot;seed&quot;: 42,
+      &quot;wall_clock_budget_seconds&quot;: 900,
+      &quot;max_tool_calls&quot;: 40,
+      &quot;max_llm_calls&quot;: 20,
+      &quot;max_tokens&quot;: 120000,
+      &quot;max_loops&quot;: 2,
+      &quot;loop_confidence_threshold&quot;: 0.62,
+      &quot;external_credentials_configured&quot;: {
+        &quot;gemini&quot;: false,
+        &quot;openai&quot;: false,
+        &quot;anthropic&quot;: false,
+        &quot;adaption&quot;: true,
+        &quot;ollama_base_url&quot;: null
+      }
+    }
+  },
+  &quot;human_gate&quot;: {
+    &quot;mandatory&quot;: true,
+    &quot;allowed_actions&quot;: [
+      &quot;approve&quot;,
+      &quot;reject&quot;,
+      &quot;request_more_investigation&quot;
+    ],
+    &quot;gate_notice&quot;: &quot;Hard boundary: SentinelRCA stops here. No code, config, infrastructure, or permission change has been applied.&quot;,
+    &quot;latest_decision&quot;: null,
+    &quot;decision_history&quot;: []
+  },
+  &quot;previous_run_diff&quot;: {
+    &quot;previous_run_id&quot;: &quot;run-c16600ba&quot;,
+    &quot;previous_confidence&quot;: 0.787,
+    &quot;confidence_delta&quot;: 0.116,
+    &quot;new_evidence_count&quot;: 0,
+    &quot;previous_loops&quot;: 0,
+    &quot;current_loops&quot;: 0,
+    &quot;status_changed&quot;: false,
+    &quot;previous_status&quot;: &quot;AWAITING_HUMAN_APPROVAL&quot;,
+    &quot;human_feedback_applied&quot;: null
+  },
+  &quot;initial_signal&quot;: [
+    {
+      &quot;evidence_id&quot;: &quot;EV-001&quot;,
+      &quot;source_type&quot;: &quot;alert&quot;,
+      &quot;source_ref&quot;: &quot;dispatch-lag&quot;,
+      &quot;timestamp&quot;: &quot;2026-12-26T12:30:00Z&quot;,
+      &quot;component&quot;: &quot;carrier_dispatch_board&quot;,
+      &quot;content&quot;: &quot;Alert dispatch-lag [critical] on carrier_dispatch_board at 2026-12-26T12:30:00Z: Dispatch manifests missing \u2014 The dispatch dashboard has not received its latest manifest batch. | metric=freshness_minutes value=91.0 threshold=30.0&quot;,
+      &quot;sha256&quot;: &quot;17a0dbd418105c0b&quot;,
+      &quot;redactions_applied&quot;: 0,
+      &quot;injection_flagged&quot;: false,
+      &quot;untrusted&quot;: true,
+      &quot;metric_readings&quot;: null
+    }
+  ],
+  &quot;investigation_steps&quot;: [
+    {
+      &quot;event_id&quot;: &quot;TR-001&quot;,
+      &quot;stage&quot;: &quot;observe_detect&quot;,
+      &quot;event_type&quot;: &quot;stage_enter&quot;,
+      &quot;summary&quot;: &quot;Starting Stage 1: Observe &amp; Detect&quot;,
+      &quot;timestamp&quot;: &quot;2026-12-25T12:31:35.594881+00:00&quot;
+    },
+    {
+      &quot;event_id&quot;: &quot;TR-002&quot;,
+      &quot;stage&quot;: &quot;investigate&quot;,
+      &quot;event_type&quot;: &quot;tool_call&quot;,
+      &quot;summary&quot;: &quot;Called read-only tool &#x27;list_alerts&#x27; \u2192 2 evidence item(s)&quot;,
+      &quot;timestamp&quot;: &quot;2026-12-25T12:31:35.595861+00:00&quot;
+    },
+    {
+      &quot;event_id&quot;: &quot;TR-003&quot;,
+      &quot;stage&quot;: &quot;investigate&quot;,
+      &quot;event_type&quot;: &quot;tool_call&quot;,
+      &quot;summary&quot;: &quot;Called read-only tool &#x27;get_run_metadata&#x27; \u2192 1 evidence item(s)&quot;,
+      &quot;timestamp&quot;: &quot;2026-12-25T12:31:35.596863+00:00&quot;
+    },
+    {
+      &quot;event_id&quot;: &quot;TR-004&quot;,
+      &quot;stage&quot;: &quot;investigate&quot;,
+      &quot;event_type&quot;: &quot;tool_call&quot;,
+      &quot;summary&quot;: &quot;Called read-only tool &#x27;get_lineage_graph&#x27; \u2192 1 evidence item(s)&quot;,
+      &quot;timestamp&quot;: &quot;2026-12-25T12:31:35.596863+00:00&quot;
+    },
+    {
+      &quot;event_id&quot;: &quot;TR-005&quot;,
+      &quot;stage&quot;: &quot;investigate&quot;,
+      &quot;event_type&quot;: &quot;tool_call&quot;,
+      &quot;summary&quot;: &quot;Called read-only tool &#x27;query_logs&#x27; \u2192 1 evidence item(s)&quot;,
+      &quot;timestamp&quot;: &quot;2026-12-25T12:31:35.597864+00:00&quot;
+    },
+    {
+      &quot;event_id&quot;: &quot;TR-006&quot;,
+      &quot;stage&quot;: &quot;investigate&quot;,
+      &quot;event_type&quot;: &quot;tool_call&quot;,
+      &quot;summary&quot;: &quot;Called read-only tool &#x27;get_change_history&#x27; \u2192 2 evidence item(s)&quot;,
+      &quot;timestamp&quot;: &quot;2026-12-25T12:31:35.598866+00:00&quot;
+    },
+    {
+      &quot;event_id&quot;: &quot;TR-007&quot;,
+      &quot;stage&quot;: &quot;investigate&quot;,
+      &quot;event_type&quot;: &quot;tool_call&quot;,
+      &quot;summary&quot;: &quot;Called read-only tool &#x27;sample_source_data&#x27; \u2192 0 evidence item(s)&quot;,
+      &quot;timestamp&quot;: &quot;2026-12-25T12:31:35.599860+00:00&quot;
+    },
+    {
+      &quot;event_id&quot;: &quot;TR-009&quot;,
+      &quot;stage&quot;: &quot;investigate&quot;,
+      &quot;event_type&quot;: &quot;stage_enter&quot;,
+      &quot;summary&quot;: &quot;Starting Stage 2: Investigate (iteration #0, playbook=data_pipeline_failure)&quot;,
+      &quot;timestamp&quot;: &quot;2026-12-25T12:31:35.600849+00:00&quot;
+    },
+    {
+      &quot;event_id&quot;: &quot;TR-010&quot;,
+      &quot;stage&quot;: &quot;investigate&quot;,
+      &quot;event_type&quot;: &quot;tool_selected&quot;,
+      &quot;summary&quot;: &quot;Selected git_log_readonly. Model selected this read-only check from the available choices.&quot;,
+      &quot;timestamp&quot;: &quot;2026-12-25T12:32:05.527242+00:00&quot;
+    },
+    {
+      &quot;event_id&quot;: &quot;TR-011&quot;,
+      &quot;stage&quot;: &quot;investigate&quot;,
+      &quot;event_type&quot;: &quot;tool_call&quot;,
+      &quot;summary&quot;: &quot;Called read-only tool &#x27;git_log_readonly&#x27; \u2192 0 evidence item(s)&quot;,
+      &quot;timestamp&quot;: &quot;2026-12-25T12:32:05.527242+00:00&quot;
+    },
+    {
+      &quot;event_id&quot;: &quot;TR-012&quot;,
+      &quot;stage&quot;: &quot;investigate&quot;,
+      &quot;event_type&quot;: &quot;tool_selected&quot;,
+      &quot;summary&quot;: &quot;Selected query_logs. Model selected this read-only check from the available choices.&quot;,
+      &quot;timestamp&quot;: &quot;2026-12-25T12:32:12.803133+00:00&quot;
+    },
+    {
+      &quot;event_id&quot;: &quot;TR-013&quot;,
+      &quot;stage&quot;: &quot;investigate&quot;,
+      &quot;event_type&quot;: &quot;tool_call&quot;,
+      &quot;summary&quot;: &quot;Called read-only tool &#x27;query_logs&#x27; \u2192 1 evidence item(s)&quot;,
+      &quot;timestamp&quot;: &quot;2026-12-25T12:32:12.804145+00:00&quot;
+    },
+    {
+      &quot;event_id&quot;: &quot;TR-015&quot;,
+      &quot;stage&quot;: &quot;investigate&quot;,
+      &quot;event_type&quot;: &quot;tool_selected&quot;,
+      &quot;summary&quot;: &quot;Selected read_config. Prioritized missing telemetry and the observations already retrieved.&quot;,
+      &quot;timestamp&quot;: &quot;2026-12-25T12:32:29.346568+00:00&quot;
+    },
+    {
+      &quot;event_id&quot;: &quot;TR-016&quot;,
+      &quot;stage&quot;: &quot;investigate&quot;,
+      &quot;event_type&quot;: &quot;tool_call&quot;,
+      &quot;summary&quot;: &quot;Called read-only tool &#x27;read_config&#x27; \u2192 1 evidence item(s)&quot;,
+      &quot;timestamp&quot;: &quot;2026-12-25T12:32:29.347603+00:00&quot;
+    },
+    {
+      &quot;event_id&quot;: &quot;TR-017&quot;,
+      &quot;stage&quot;: &quot;investigate&quot;,
+      &quot;event_type&quot;: &quot;tool_selected&quot;,
+      &quot;summary&quot;: &quot;Selected get_metrics. Prioritized missing telemetry and the observations already retrieved.&quot;,
+      &quot;timestamp&quot;: &quot;2026-12-25T12:32:29.349914+00:00&quot;
+    },
+    {
+      &quot;event_id&quot;: &quot;TR-018&quot;,
+      &quot;stage&quot;: &quot;investigate&quot;,
+      &quot;event_type&quot;: &quot;tool_call&quot;,
+      &quot;summary&quot;: &quot;Called read-only tool &#x27;get_metrics&#x27; \u2192 1 evidence item(s)&quot;,
+      &quot;timestamp&quot;: &quot;2026-12-25T12:32:29.351564+00:00&quot;
+    },
+    {
+      &quot;event_id&quot;: &quot;TR-019&quot;,
+      &quot;stage&quot;: &quot;investigate&quot;,
+      &quot;event_type&quot;: &quot;tool_selected&quot;,
+      &quot;summary&quot;: &quot;Selected git_diff_readonly. Prioritized missing telemetry and the observations already retrieved.&quot;,
+      &quot;timestamp&quot;: &quot;2026-12-25T12:32:29.352643+00:00&quot;
+    },
+    {
+      &quot;event_id&quot;: &quot;TR-020&quot;,
+      &quot;stage&quot;: &quot;investigate&quot;,
+      &quot;event_type&quot;: &quot;tool_call&quot;,
+      &quot;summary&quot;: &quot;Called read-only tool &#x27;git_diff_readonly&#x27; \u2192 0 evidence item(s)&quot;,
+      &quot;timestamp&quot;: &quot;2026-12-25T12:32:29.353639+00:00&quot;
+    },
+    {
+      &quot;event_id&quot;: &quot;TR-021&quot;,
+      &quot;stage&quot;: &quot;investigate&quot;,
+      &quot;event_type&quot;: &quot;tool_selected&quot;,
+      &quot;summary&quot;: &quot;Selected search_past_incidents. Prioritized missing telemetry and the observations already retrieved.&quot;,
+      &quot;timestamp&quot;: &quot;2026-12-25T12:32:29.353639+00:00&quot;
+    },
+    {
+      &quot;event_id&quot;: &quot;TR-022&quot;,
+      &quot;stage&quot;: &quot;investigate&quot;,
+      &quot;event_type&quot;: &quot;tool_call&quot;,
+      &quot;summary&quot;: &quot;Called read-only tool &#x27;search_past_incidents&#x27; \u2192 0 evidence item(s)&quot;,
+      &quot;timestamp&quot;: &quot;2026-12-25T12:32:29.354639+00:00&quot;
+    },
+    {
+      &quot;event_id&quot;: &quot;TR-026&quot;,
+      &quot;stage&quot;: &quot;investigate&quot;,
+      &quot;event_type&quot;: &quot;hypothesis_updated&quot;,
+      &quot;summary&quot;: &quot;Hypothesis H_PIPE_EXEC \u2192 CONFIRMED (score=0.96)&quot;,
+      &quot;timestamp&quot;: &quot;2026-12-25T12:32:29.357571+00:00&quot;
+    },
+    {
+      &quot;event_id&quot;: &quot;TR-027&quot;,
+      &quot;stage&quot;: &quot;investigate&quot;,
+      &quot;event_type&quot;: &quot;hypothesis_updated&quot;,
+      &quot;summary&quot;: &quot;Hypothesis H_PIPE_CHANGE \u2192 CONFIRMED (score=0.82)&quot;,
+      &quot;timestamp&quot;: &quot;2026-12-25T12:32:29.357571+00:00&quot;
+    },
+    {
+      &quot;event_id&quot;: &quot;TR-028&quot;,
+      &quot;stage&quot;: &quot;investigate&quot;,
+      &quot;event_type&quot;: &quot;hypothesis_updated&quot;,
+      &quot;summary&quot;: &quot;Hypothesis H_PIPE_DEPENDENCY \u2192 INCONCLUSIVE (score=0.15)&quot;,
+      &quot;timestamp&quot;: &quot;2026-12-25T12:32:29.358568+00:00&quot;
+    },
+    {
+      &quot;event_id&quot;: &quot;TR-030&quot;,
+      &quot;stage&quot;: &quot;diagnose&quot;,
+      &quot;event_type&quot;: &quot;stage_enter&quot;,
+      &quot;summary&quot;: &quot;Starting Stage 3: Diagnose (iteration #0)&quot;,
+      &quot;timestamp&quot;: &quot;2026-12-25T12:32:29.359642+00:00&quot;
+    },
+    {
+      &quot;event_id&quot;: &quot;TR-032&quot;,
+      &quot;stage&quot;: &quot;diagnose&quot;,
+      &quot;event_type&quot;: &quot;verification_check&quot;,
+      &quot;summary&quot;: &quot;Accepted 3 model finding(s) with numbered evidence citations.&quot;,
+      &quot;timestamp&quot;: &quot;2026-12-25T12:32:40.724212+00:00&quot;
+    },
+    {
+      &quot;event_id&quot;: &quot;TR-033&quot;,
+      &quot;stage&quot;: &quot;diagnose&quot;,
+      &quot;event_type&quot;: &quot;verification_check&quot;,
+      &quot;summary&quot;: &quot;EvidenceVerifier: 3/3 causal link(s) verified, confidence=0.90, uncertain=False&quot;,
+      &quot;timestamp&quot;: &quot;2026-12-25T12:32:40.725269+00:00&quot;
+    },
+    {
+      &quot;event_id&quot;: &quot;TR-035&quot;,
+      &quot;stage&quot;: &quot;recommend&quot;,
+      &quot;event_type&quot;: &quot;stage_enter&quot;,
+      &quot;summary&quot;: &quot;Starting Stage 4: Recommend Remediation&quot;,
+      &quot;timestamp&quot;: &quot;2026-12-25T12:32:40.725269+00:00&quot;
+    },
+    {
+      &quot;event_id&quot;: &quot;TR-038&quot;,
+      &quot;stage&quot;: &quot;package&quot;,
+      &quot;event_type&quot;: &quot;stage_enter&quot;,
+      &quot;summary&quot;: &quot;Starting Stage 5: Prepare Approval Package&quot;,
+      &quot;timestamp&quot;: &quot;2026-12-25T12:33:07.573901+00:00&quot;
+    }
+  ],
+  &quot;limitations&quot;: [
+    &quot;Confidence score is a heuristic and is not calibrated against production incidents.&quot;,
+    &quot;Prompt-injection detection and secret masking are pattern/entropy-based and have bounded coverage.&quot;,
+    &quot;Tools operate strictly read-only over the supplied incident bundle and optional local Git.&quot;
+  ]
+}</pre>
+    </details>
+  </section>
+</main>
+</body>
+</html>

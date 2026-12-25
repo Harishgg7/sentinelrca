@@ -20,7 +20,7 @@ Non-negotiable rules:
 6. Return valid JSON matching the requested schema.""",
     ),
     "diagnose_rca": (
-        "2.0.0",
+        "2.1.0",
         """Analyze only the redacted, fenced records. Return JSON with one key, causal_chain.
 Each item must have role, component, description, and citations. Example item:
 {"role":"symptom","component":"example","description":"The freshness monitor fired.",
@@ -34,7 +34,9 @@ where available. A change after a failure cannot explain that failure.
 Use one symptom item. Only add a root_cause item when the evidence supports it.
 If missing_critical_sources is nonempty or telemetry_gaps are listed, omit root_cause
 and describe the observed symptom without inferring an underlying fault.
-Prefer a short chain over adding any transition without evidence.""",
+Use at most four links. Use one short sentence and only the necessary citations
+per link. Return the JSON immediately once the earliest supported cause and the
+symptom are identified.""",
     ),
     "adaptive_tool_plan": (
         "2.0.0",

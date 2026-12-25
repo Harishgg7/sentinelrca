@@ -11,6 +11,13 @@ import httpx
 from sentinelrca.config import Settings
 from sentinelrca.llm.base import LLMClient
 from sentinelrca.llm.prompts import get_prompt
+from sentinelrca.llm.response_models import adaption_response_schema
+
+_ADAPTION_COMPLETION_LIMITS = {
+    "adaptive_tool_plan": 2048,
+    "diagnose_rca": 8192,
+    "recommend_remediation": 8192,
+}
 
 
 def _extract_json_block(text: str) -> dict[str, Any] | None:
@@ -69,7 +76,7 @@ class HttpJSONLLMClient(LLMClient):
             if self.provider == "ollama":
                 return self._call_ollama(system, user_payload)
             if self.provider == "adaption":
-                return self._call_adaption(system, user_payload)
+                return self._call_adaption(prompt_name, system, user_payload)
         except Exception:
             self.usage.fallback_reason = "Provider request or response failed"
             return None
@@ -116,7 +123,7 @@ class HttpJSONLLMClient(LLMClient):
             url="https://api.openai.com/v1/chat/completions",
         )
 
-    def _call_adaption(self, system: str, user_payload: str) -> dict[str, Any] | None:
+    def _call_adaption(self, prompt_name: str, system: str, user_payload: str) -> dict[str, Any] | None:
         key = self.settings.adaption_api_key
         if not key or not key.strip():
             self.usage.fallback_reason = "Adaption API key unavailable"
@@ -126,7 +133,16 @@ class HttpJSONLLMClient(LLMClient):
         if remaining <= 0:
             self.usage.fallback_reason = "Model token budget reached"
             return None
-        options: dict[str, Any] = {"store": False, "max_completion_tokens": min(2048, remaining)}
+        options: dict[str, Any] = {
+            "store": False,
+            # Adaption counts reasoning tokens against the output limit. Keep
+            # tool selection short and allow additional headroom for synthesis.
+            "max_completion_tokens": min(_ADAPTION_COMPLETION_LIMITS[prompt_name], remaining),
+            "response_format": {
+                "type": "json_schema",
+                "json_schema": {"name": prompt_name, "schema": adaption_response_schema(prompt_name), "strict": True},
+            },
+        }
         if model == "glm-5.3-flash":
             options["reasoning_effort"] = "none"
         return self._chat_completion(
