@@ -1,5 +1,7 @@
 # Sample Output Schema
 
+The [Round 2 results](round2/RESULTS.md) link to the newer holdout runs, including their expanded diagnosis exports.
+
 Each directory is organized by incident ID and run ID. The diagnosis export is a projection of the same run's approval package.
 
 | File | Contents |

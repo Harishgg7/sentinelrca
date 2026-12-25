@@ -1,0 +1,46 @@
+{
+  "bundle_id": "R2-202",
+  "metadata": {
+    "title": "Freezer readings delayed",
+    "triggered_at": "2026-12-26T12:30:00Z",
+    "environment": "synthetic-holdout",
+    "platform": "data-platform"
+  },
+  "alerts": [
+    {
+      "alert_id": "late-freezer-readings",
+      "timestamp": "2026-12-26T12:30:00Z",
+      "component": "freezer_readings_ui",
+      "title": "Freezer readings delayed",
+      "message": "No new readings appeared in the dashboard for 74 minutes.",
+      "metric_name": "reading_age_minutes",
+      "metric_value": 74,
+      "threshold": 20
+    }
+  ],
+  "lineage_edges": [
+    {
+      "source": "rack_sensor_ingest",
+      "target": "freezer_readings_ui"
+    }
+  ],
+  "metrics": [
+    {
+      "metric_id": "reading-age",
+      "component": "freezer_readings_ui",
+      "name": "reading_age_minutes",
+      "unit": "minutes",
+      "threshold_upper": 20,
+      "points": [
+        {
+          "timestamp": "2026-12-26T12:28:00Z",
+          "value": 72
+        },
+        {
+          "timestamp": "2026-12-26T12:30:00Z",
+          "value": 74
+        }
+      ]
+    }
+  ]
+}

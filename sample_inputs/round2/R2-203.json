@@ -1,0 +1,68 @@
+{
+  "bundle_id": "R2-203",
+  "metadata": {
+    "title": "Dispatch board briefly slow",
+    "triggered_at": "2026-12-26T12:30:00Z",
+    "environment": "synthetic-holdout",
+    "platform": "data-platform"
+  },
+  "alerts": [
+    {
+      "alert_id": "fast-recovery",
+      "timestamp": "2026-12-26T12:30:00Z",
+      "component": "dispatch_board_cache",
+      "title": "Latency warning",
+      "message": "p95 latency reached 2.7 seconds.",
+      "metric_name": "p95_latency_sec",
+      "metric_value": 2.7,
+      "threshold": 2.0,
+      "recovered_at": "2026-12-26T12:30:37Z"
+    }
+  ],
+  "pipeline_runs": [
+    {
+      "run_id": "board-refresh",
+      "pipeline": "scheduled_board_refresh",
+      "component": "dispatch_board_cache",
+      "status": "succeeded",
+      "started_at": "2026-12-26T12:29:10Z",
+      "ended_at": "2026-12-26T12:29:19Z",
+      "duration_seconds": 9,
+      "baseline_duration_seconds": 10
+    }
+  ],
+  "metrics": [
+    {
+      "metric_id": "dispatch-cache-latency",
+      "component": "dispatch_board_cache",
+      "name": "p95_latency_sec",
+      "unit": "s",
+      "baseline_mean": 0.4,
+      "baseline_std": 0.1,
+      "threshold_upper": 2.0,
+      "points": [
+        {
+          "timestamp": "2026-12-26T12:29:10Z",
+          "value": 0.42
+        },
+        {
+          "timestamp": "2026-12-26T12:30:10Z",
+          "value": 2.7
+        },
+        {
+          "timestamp": "2026-12-26T12:31:05Z",
+          "value": 0.39
+        }
+      ]
+    }
+  ],
+  "slas": [
+    {
+      "sla_id": "SLA-dispatch",
+      "component": "dispatch_board_cache",
+      "business_service": "dispatch",
+      "freshness_target_minutes": 10,
+      "breach_minutes": 0
+    }
+  ]
+}

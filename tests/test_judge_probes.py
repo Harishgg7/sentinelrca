@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import pytest
 from fastapi.testclient import TestClient
 
 from sentinelrca.adapters.bundle_adapter import BundleAdapter
@@ -412,7 +413,7 @@ def test_q59_parity_zero_dangling_ids_and_html_sections(tmp_path: Path):
     assert unc_pkg.diagnosis.honest_uncertainty.reason in unc_html
 
 
-def test_spa_traversal_blocked_settings_repr_symlink_and_limit_coercion(tmp_path: Path, monkeypatch):
+def test_spa_traversal_blocked_and_settings_repr_redacted(tmp_path: Path, monkeypatch):
     # 1. SPA static handler blocks sibling-prefix traversal
     dist_dir = tmp_path / "frontend" / "dist"
     dist_dir.mkdir(parents=True)
@@ -435,12 +436,11 @@ def test_spa_traversal_blocked_settings_repr_symlink_and_limit_coercion(tmp_path
     for secret in ("gem-secret-123", "oa-secret-456", "ant-secret-789"):
         assert secret not in rendered
 
-    # 3. read_repo_file blocks escaping symlink & git_log_readonly coerces bad limit
+
+@pytest.mark.parametrize("check_symlink", [False, True], ids=["git-limit", "symlink"])
+def test_repo_read_guardrails(tmp_path: Path, check_symlink: bool):
     repo = tmp_path / "repo"
     repo.mkdir()
-    outside = tmp_path / "outside.txt"
-    outside.write_text("OUTSIDE_SECRET", encoding="utf-8")
-    (repo / "escape_link.txt").symlink_to(outside)
 
     bundle = BundleAdapter().load("synthetic_incidents/bundles/INC-001.json")
     bundle.git_repo_path = str(repo)
@@ -449,14 +449,22 @@ def test_spa_traversal_blocked_settings_repr_symlink_and_limit_coercion(tmp_path
     registry = ReadOnlyToolRegistry(enforcer=enforcer, ledger=ledger)
     register_builtin_tools(registry, bundle)
 
-    sym_res = registry.call("read_repo_file", path="escape_link.txt")
-    assert sym_res["evidence_ids"] == []
-    assert all("OUTSIDE_SECRET" not in ev.content for ev in ledger.items)
-
-    # Coercing bad limit must not raise ValueError/TypeError or inject flags
-    log_res = registry.call("git_log_readonly", limit="99999")
-    assert "evidence_ids" in log_res
-    assert not enforcer.violations
+    if check_symlink:
+        outside = tmp_path / "outside.txt"
+        outside.write_text("OUTSIDE_SECRET", encoding="utf-8")
+        try:
+            (repo / "escape_link.txt").symlink_to(outside)
+        except OSError as exc:
+            if getattr(exc, "winerror", None) != 1314:
+                raise
+            pytest.skip("Windows does not grant symbolic-link creation privilege")
+        sym_res = registry.call("read_repo_file", path="escape_link.txt")
+        assert sym_res["evidence_ids"] == []
+        assert all("OUTSIDE_SECRET" not in ev.content for ev in ledger.items)
+    else:
+        log_res = registry.call("git_log_readonly", limit="99999")
+        assert "evidence_ids" in log_res
+        assert not enforcer.violations
 
 
 def test_recommend_rejects_empty_llm_plans(tmp_path: Path):

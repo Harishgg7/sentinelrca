@@ -10,6 +10,8 @@
 
 ## Submission Artifacts
 
+The [Round 2 holdout inputs](sample_inputs/round2/) and [saved rehearsal results](generated_outputs/round2/RESULTS.md) cover deduplication, missing evidence, recovery, and contradictory telemetry.
+
 | Artifact | Contents |
 | --- | --- |
 | [Technical design document](docs/TECHNICAL_DESIGN_DOCUMENT.pdf) | Workflow, tooling, playbooks, guardrails and limitations |

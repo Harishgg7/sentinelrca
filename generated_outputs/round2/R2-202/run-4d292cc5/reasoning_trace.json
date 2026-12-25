@@ -1,0 +1,789 @@
+{
+  "incident_id": "R2-202",
+  "run_id": "run-4d292cc5",
+  "outcome_level": "outcome_02",
+  "started_at": "2026-12-25T10:57:39.716925+00:00",
+  "completed_at": "2026-12-25T10:57:39.723930+00:00",
+  "events": [
+    {
+      "event_id": "TR-001",
+      "timestamp": "2026-12-25T10:57:39.716925+00:00",
+      "stage": "observe_detect",
+      "iteration": 0,
+      "event_type": "stage_enter",
+      "summary": "Starting Stage 1: Observe & Detect",
+      "details": {}
+    },
+    {
+      "event_id": "TR-002",
+      "timestamp": "2026-12-25T10:57:39.716925+00:00",
+      "stage": "investigate",
+      "iteration": 0,
+      "event_type": "tool_call",
+      "summary": "Called read-only tool 'list_alerts' \u2192 1 evidence item(s)",
+      "details": {
+        "tool_name": "list_alerts",
+        "arguments": {},
+        "evidence_ids": [
+          "EV-001"
+        ],
+        "result_count": 1
+      }
+    },
+    {
+      "event_id": "TR-003",
+      "timestamp": "2026-12-25T10:57:39.717926+00:00",
+      "stage": "investigate",
+      "iteration": 0,
+      "event_type": "tool_call",
+      "summary": "Called read-only tool 'get_run_metadata' \u2192 0 evidence item(s)",
+      "details": {
+        "tool_name": "get_run_metadata",
+        "arguments": {},
+        "evidence_ids": [],
+        "result_count": 0
+      }
+    },
+    {
+      "event_id": "TR-004",
+      "timestamp": "2026-12-25T10:57:39.717926+00:00",
+      "stage": "investigate",
+      "iteration": 0,
+      "event_type": "tool_call",
+      "summary": "Called read-only tool 'get_lineage_graph' \u2192 1 evidence item(s)",
+      "details": {
+        "tool_name": "get_lineage_graph",
+        "arguments": {},
+        "evidence_ids": [
+          "EV-002"
+        ],
+        "result_count": 1
+      }
+    },
+    {
+      "event_id": "TR-005",
+      "timestamp": "2026-12-25T10:57:39.717926+00:00",
+      "stage": "investigate",
+      "iteration": 0,
+      "event_type": "tool_call",
+      "summary": "Called read-only tool 'query_logs' \u2192 0 evidence item(s)",
+      "details": {
+        "tool_name": "query_logs",
+        "arguments": {
+          "min_level": "WARN",
+          "limit": "15"
+        },
+        "evidence_ids": [],
+        "result_count": 0
+      }
+    },
+    {
+      "event_id": "TR-006",
+      "timestamp": "2026-12-25T10:57:39.717926+00:00",
+      "stage": "investigate",
+      "iteration": 0,
+      "event_type": "tool_call",
+      "summary": "Called read-only tool 'get_change_history' \u2192 0 evidence item(s)",
+      "details": {
+        "tool_name": "get_change_history",
+        "arguments": {},
+        "evidence_ids": [],
+        "result_count": 0
+      }
+    },
+    {
+      "event_id": "TR-007",
+      "timestamp": "2026-12-25T10:57:39.717926+00:00",
+      "stage": "investigate",
+      "iteration": 0,
+      "event_type": "tool_call",
+      "summary": "Called read-only tool 'sample_source_data' \u2192 0 evidence item(s)",
+      "details": {
+        "tool_name": "sample_source_data",
+        "arguments": {},
+        "evidence_ids": [],
+        "result_count": 0
+      }
+    },
+    {
+      "event_id": "TR-008",
+      "timestamp": "2026-12-25T10:57:39.717926+00:00",
+      "stage": "observe_detect",
+      "iteration": 0,
+      "event_type": "stage_exit",
+      "summary": "Classified as 'Unclassified / Generic Fallback Investigation' (SEV3); first affected='freezer_readings_ui' (alerted=['freezer_readings_ui'])",
+      "details": {
+        "playbook": "generic_fallback",
+        "is_fallback": true,
+        "is_false_alarm": false,
+        "severity": "SEV3",
+        "grouped_alerts": 1,
+        "duplicate_alerts": 0,
+        "suppressed_noise": 0
+      }
+    },
+    {
+      "event_id": "TR-009",
+      "timestamp": "2026-12-25T10:57:39.717926+00:00",
+      "stage": "investigate",
+      "iteration": 0,
+      "event_type": "stage_enter",
+      "summary": "Starting Stage 2: Investigate (iteration #0, playbook=generic_fallback)",
+      "details": {
+        "targeted_missing": [],
+        "human_feedback": null
+      }
+    },
+    {
+      "event_id": "TR-010",
+      "timestamp": "2026-12-25T10:57:39.717926+00:00",
+      "stage": "investigate",
+      "iteration": 0,
+      "event_type": "tool_selected",
+      "summary": "Selected query_logs. Prioritized missing telemetry and the observations already retrieved.",
+      "details": {
+        "selected_tool": "query_logs",
+        "previous_result": null
+      }
+    },
+    {
+      "event_id": "TR-011",
+      "timestamp": "2026-12-25T10:57:39.717926+00:00",
+      "stage": "investigate",
+      "iteration": 0,
+      "event_type": "tool_call",
+      "summary": "Called read-only tool 'query_logs' \u2192 0 evidence item(s)",
+      "details": {
+        "tool_name": "query_logs",
+        "arguments": {
+          "component": "freezer_readings_ui",
+          "limit": "25"
+        },
+        "evidence_ids": [],
+        "result_count": 0
+      }
+    },
+    {
+      "event_id": "TR-012",
+      "timestamp": "2026-12-25T10:57:39.718925+00:00",
+      "stage": "investigate",
+      "iteration": 0,
+      "event_type": "tool_selected",
+      "summary": "Selected query_logs. Prioritized missing telemetry and the observations already retrieved.",
+      "details": {
+        "selected_tool": "query_logs",
+        "previous_result": {
+          "tool": "query_logs",
+          "status": "ok",
+          "count": 0,
+          "evidence_ids": [],
+          "new_evidence_ids": []
+        }
+      }
+    },
+    {
+      "event_id": "TR-013",
+      "timestamp": "2026-12-25T10:57:39.718925+00:00",
+      "stage": "investigate",
+      "iteration": 0,
+      "event_type": "tool_call",
+      "summary": "Called read-only tool 'query_logs' \u2192 0 evidence item(s)",
+      "details": {
+        "tool_name": "query_logs",
+        "arguments": {
+          "limit": "25"
+        },
+        "evidence_ids": [],
+        "result_count": 0
+      }
+    },
+    {
+      "event_id": "TR-014",
+      "timestamp": "2026-12-25T10:57:39.718925+00:00",
+      "stage": "investigate",
+      "iteration": 0,
+      "event_type": "tool_selected",
+      "summary": "Selected get_metrics. Prioritized missing telemetry and the observations already retrieved.",
+      "details": {
+        "selected_tool": "get_metrics",
+        "previous_result": {
+          "tool": "query_logs",
+          "status": "ok",
+          "count": 0,
+          "evidence_ids": [],
+          "new_evidence_ids": []
+        }
+      }
+    },
+    {
+      "event_id": "TR-015",
+      "timestamp": "2026-12-25T10:57:39.718925+00:00",
+      "stage": "investigate",
+      "iteration": 0,
+      "event_type": "tool_call",
+      "summary": "Called read-only tool 'get_metrics' \u2192 1 evidence item(s)",
+      "details": {
+        "tool_name": "get_metrics",
+        "arguments": {},
+        "evidence_ids": [
+          "EV-003"
+        ],
+        "result_count": 1
+      }
+    },
+    {
+      "event_id": "TR-016",
+      "timestamp": "2026-12-25T10:57:39.718925+00:00",
+      "stage": "investigate",
+      "iteration": 0,
+      "event_type": "tool_selected",
+      "summary": "Selected git_log_readonly. Prioritized missing telemetry and the observations already retrieved.",
+      "details": {
+        "selected_tool": "git_log_readonly",
+        "previous_result": {
+          "tool": "get_metrics",
+          "status": "ok",
+          "count": 1,
+          "evidence_ids": [
+            "EV-003"
+          ],
+          "new_evidence_ids": [
+            "EV-003"
+          ]
+        }
+      }
+    },
+    {
+      "event_id": "TR-017",
+      "timestamp": "2026-12-25T10:57:39.718925+00:00",
+      "stage": "investigate",
+      "iteration": 0,
+      "event_type": "tool_call",
+      "summary": "Called read-only tool 'git_log_readonly' \u2192 0 evidence item(s)",
+      "details": {
+        "tool_name": "git_log_readonly",
+        "arguments": {},
+        "evidence_ids": [],
+        "result_count": 0
+      }
+    },
+    {
+      "event_id": "TR-018",
+      "timestamp": "2026-12-25T10:57:39.719926+00:00",
+      "stage": "investigate",
+      "iteration": 0,
+      "event_type": "tool_selected",
+      "summary": "Selected read_config. Prioritized missing telemetry and the observations already retrieved.",
+      "details": {
+        "selected_tool": "read_config",
+        "previous_result": {
+          "tool": "git_log_readonly",
+          "status": "ok",
+          "count": 0,
+          "evidence_ids": [],
+          "new_evidence_ids": []
+        }
+      }
+    },
+    {
+      "event_id": "TR-019",
+      "timestamp": "2026-12-25T10:57:39.719926+00:00",
+      "stage": "investigate",
+      "iteration": 0,
+      "event_type": "tool_call",
+      "summary": "Called read-only tool 'read_config' \u2192 0 evidence item(s)",
+      "details": {
+        "tool_name": "read_config",
+        "arguments": {},
+        "evidence_ids": [],
+        "result_count": 0
+      }
+    },
+    {
+      "event_id": "TR-020",
+      "timestamp": "2026-12-25T10:57:39.719926+00:00",
+      "stage": "investigate",
+      "iteration": 0,
+      "event_type": "tool_selected",
+      "summary": "Selected search_past_incidents. Prioritized missing telemetry and the observations already retrieved.",
+      "details": {
+        "selected_tool": "search_past_incidents",
+        "previous_result": {
+          "tool": "read_config",
+          "status": "ok",
+          "count": 0,
+          "evidence_ids": [],
+          "new_evidence_ids": []
+        }
+      }
+    },
+    {
+      "event_id": "TR-021",
+      "timestamp": "2026-12-25T10:57:39.719926+00:00",
+      "stage": "investigate",
+      "iteration": 0,
+      "event_type": "tool_call",
+      "summary": "Called read-only tool 'search_past_incidents' \u2192 0 evidence item(s)",
+      "details": {
+        "tool_name": "search_past_incidents",
+        "arguments": {
+          "query": "Unclassified / Generic Fallback Investigation"
+        },
+        "evidence_ids": [],
+        "result_count": 0
+      }
+    },
+    {
+      "event_id": "TR-022",
+      "timestamp": "2026-12-25T10:57:39.719926+00:00",
+      "stage": "investigate",
+      "iteration": 0,
+      "event_type": "hypothesis_opened",
+      "summary": "Opened hypothesis H_GEN_CHANGE: A recent code, configuration, or infrastructure change in freezer_readings_ui coincides with the onset of the anomaly.",
+      "details": {
+        "hypothesis_id": "H_GEN_CHANGE",
+        "primary_sources": [
+          "change",
+          "git_log",
+          "git_diff",
+          "config"
+        ]
+      }
+    },
+    {
+      "event_id": "TR-023",
+      "timestamp": "2026-12-25T10:57:39.719926+00:00",
+      "stage": "investigate",
+      "iteration": 0,
+      "event_type": "hypothesis_opened",
+      "summary": "Opened hypothesis H_GEN_UPSTREAM: An upstream dependency degraded or stopped producing expected outputs prior to the alert on freezer_readings_ui.",
+      "details": {
+        "hypothesis_id": "H_GEN_UPSTREAM",
+        "primary_sources": [
+          "lineage",
+          "run_metadata",
+          "log",
+          "metric"
+        ]
+      }
+    },
+    {
+      "event_id": "TR-024",
+      "timestamp": "2026-12-25T10:57:39.719926+00:00",
+      "stage": "investigate",
+      "iteration": 0,
+      "event_type": "hypothesis_opened",
+      "summary": "Opened hypothesis H_GEN_RESOURCE: Transient or sustained capacity/service degradation impacted freezer_readings_ui.",
+      "details": {
+        "hypothesis_id": "H_GEN_RESOURCE",
+        "primary_sources": [
+          "metric",
+          "log",
+          "run_metadata"
+        ]
+      }
+    },
+    {
+      "event_id": "TR-025",
+      "timestamp": "2026-12-25T10:57:39.719926+00:00",
+      "stage": "investigate",
+      "iteration": 0,
+      "event_type": "hypothesis_updated",
+      "summary": "Hypothesis H_GEN_CHANGE \u2192 INCONCLUSIVE (score=0.15)",
+      "details": {
+        "hypothesis_id": "H_GEN_CHANGE",
+        "status": "inconclusive",
+        "score": 0.15,
+        "evidence_ids": [],
+        "refuting_evidence_ids": []
+      }
+    },
+    {
+      "event_id": "TR-026",
+      "timestamp": "2026-12-25T10:57:39.719926+00:00",
+      "stage": "investigate",
+      "iteration": 0,
+      "event_type": "hypothesis_updated",
+      "summary": "Hypothesis H_GEN_UPSTREAM \u2192 INCONCLUSIVE (score=0.15)",
+      "details": {
+        "hypothesis_id": "H_GEN_UPSTREAM",
+        "status": "inconclusive",
+        "score": 0.15,
+        "evidence_ids": [],
+        "refuting_evidence_ids": []
+      }
+    },
+    {
+      "event_id": "TR-027",
+      "timestamp": "2026-12-25T10:57:39.719926+00:00",
+      "stage": "investigate",
+      "iteration": 0,
+      "event_type": "hypothesis_updated",
+      "summary": "Hypothesis H_GEN_RESOURCE \u2192 CONFIRMED (score=0.73)",
+      "details": {
+        "hypothesis_id": "H_GEN_RESOURCE",
+        "status": "confirmed",
+        "score": 0.733,
+        "evidence_ids": [
+          "EV-003"
+        ],
+        "refuting_evidence_ids": []
+      }
+    },
+    {
+      "event_id": "TR-028",
+      "timestamp": "2026-12-25T10:57:39.720925+00:00",
+      "stage": "investigate",
+      "iteration": 0,
+      "event_type": "stage_exit",
+      "summary": "Collected 3 evidence item(s) across 3 source types; 2 timeline event(s).",
+      "details": {
+        "evidence_count": 3,
+        "sources": [
+          "alert",
+          "lineage",
+          "metric"
+        ],
+        "confirmed_hypotheses": [
+          "H_GEN_RESOURCE"
+        ]
+      }
+    },
+    {
+      "event_id": "TR-029",
+      "timestamp": "2026-12-25T10:57:39.720925+00:00",
+      "stage": "diagnose",
+      "iteration": 0,
+      "event_type": "stage_enter",
+      "summary": "Starting Stage 3: Diagnose (iteration #0)",
+      "details": {}
+    },
+    {
+      "event_id": "TR-030",
+      "timestamp": "2026-12-25T10:57:39.720925+00:00",
+      "stage": "diagnose",
+      "iteration": 0,
+      "event_type": "verification_check",
+      "summary": "EvidenceVerifier: 2/2 causal link(s) verified, confidence=0.21, uncertain=True",
+      "details": {
+        "verification_warnings": [],
+        "confidence": 0.21,
+        "missing_evidence": [
+          "No 'log' evidence available for the incident window.",
+          "No 'change' evidence available for the incident window.",
+          "Missing critical telemetry source 'log' in incident bundle.",
+          "Missing critical telemetry source 'change' in incident bundle."
+        ]
+      }
+    },
+    {
+      "event_id": "TR-031",
+      "timestamp": "2026-12-25T10:57:39.720925+00:00",
+      "stage": "diagnose",
+      "iteration": 0,
+      "event_type": "stage_exit",
+      "summary": "Diagnosis complete (confidence=0.21)",
+      "details": {}
+    },
+    {
+      "event_id": "TR-032",
+      "timestamp": "2026-12-25T10:57:39.720925+00:00",
+      "stage": "diagnose",
+      "iteration": 1,
+      "event_type": "loop_recorded",
+      "summary": "Loop #1: diagnose \u2192 investigate (thin_evidence)",
+      "details": {
+        "loop_id": "LOOP-01-2594",
+        "iteration": 1,
+        "from_stage": "diagnose",
+        "to_stage": "investigate",
+        "trigger": "thin_evidence",
+        "reason": "Confidence 0.21 below threshold 0.62 or missing critical evidence (4 item(s)). Re-running broader investigation.",
+        "targeted_missing_evidence": [
+          "No 'log' evidence available for the incident window.",
+          "No 'change' evidence available for the incident window.",
+          "Missing critical telemetry source 'log' in incident bundle.",
+          "Missing critical telemetry source 'change' in incident bundle."
+        ],
+        "timestamp": "2026-12-25T10:57:39.720925+00:00"
+      }
+    },
+    {
+      "event_id": "TR-033",
+      "timestamp": "2026-12-25T10:57:39.720925+00:00",
+      "stage": "investigate",
+      "iteration": 1,
+      "event_type": "stage_enter",
+      "summary": "Starting Stage 2: Investigate (iteration #1, playbook=generic_fallback)",
+      "details": {
+        "targeted_missing": [
+          "No 'log' evidence available for the incident window.",
+          "No 'change' evidence available for the incident window.",
+          "Missing critical telemetry source 'log' in incident bundle.",
+          "Missing critical telemetry source 'change' in incident bundle."
+        ],
+        "human_feedback": null
+      }
+    },
+    {
+      "event_id": "TR-034",
+      "timestamp": "2026-12-25T10:57:39.721925+00:00",
+      "stage": "investigate",
+      "iteration": 1,
+      "event_type": "tool_selected",
+      "summary": "Selected git_diff_readonly. Prioritized missing telemetry and the observations already retrieved.",
+      "details": {
+        "selected_tool": "git_diff_readonly",
+        "previous_result": null
+      }
+    },
+    {
+      "event_id": "TR-035",
+      "timestamp": "2026-12-25T10:57:39.721925+00:00",
+      "stage": "investigate",
+      "iteration": 1,
+      "event_type": "tool_call",
+      "summary": "Called read-only tool 'git_diff_readonly' \u2192 0 evidence item(s)",
+      "details": {
+        "tool_name": "git_diff_readonly",
+        "arguments": {},
+        "evidence_ids": [],
+        "result_count": 0
+      }
+    },
+    {
+      "event_id": "TR-036",
+      "timestamp": "2026-12-25T10:57:39.721925+00:00",
+      "stage": "investigate",
+      "iteration": 1,
+      "event_type": "tool_selected",
+      "summary": "Selected read_repo_file. Prioritized missing telemetry and the observations already retrieved.",
+      "details": {
+        "selected_tool": "read_repo_file",
+        "previous_result": {
+          "tool": "git_diff_readonly",
+          "status": "ok",
+          "count": 0,
+          "evidence_ids": [],
+          "new_evidence_ids": []
+        }
+      }
+    },
+    {
+      "event_id": "TR-037",
+      "timestamp": "2026-12-25T10:57:39.721925+00:00",
+      "stage": "investigate",
+      "iteration": 1,
+      "event_type": "tool_call",
+      "summary": "Called read-only tool 'read_repo_file' \u2192 0 evidence item(s)",
+      "details": {
+        "tool_name": "read_repo_file",
+        "arguments": {},
+        "evidence_ids": [],
+        "result_count": 0
+      }
+    },
+    {
+      "event_id": "TR-038",
+      "timestamp": "2026-12-25T10:57:39.721925+00:00",
+      "stage": "investigate",
+      "iteration": 1,
+      "event_type": "hypothesis_updated",
+      "summary": "Hypothesis H_GEN_CHANGE \u2192 INCONCLUSIVE (score=0.15)",
+      "details": {
+        "hypothesis_id": "H_GEN_CHANGE",
+        "status": "inconclusive",
+        "score": 0.15,
+        "evidence_ids": [],
+        "refuting_evidence_ids": []
+      }
+    },
+    {
+      "event_id": "TR-039",
+      "timestamp": "2026-12-25T10:57:39.721925+00:00",
+      "stage": "investigate",
+      "iteration": 1,
+      "event_type": "hypothesis_updated",
+      "summary": "Hypothesis H_GEN_UPSTREAM \u2192 INCONCLUSIVE (score=0.15)",
+      "details": {
+        "hypothesis_id": "H_GEN_UPSTREAM",
+        "status": "inconclusive",
+        "score": 0.15,
+        "evidence_ids": [],
+        "refuting_evidence_ids": []
+      }
+    },
+    {
+      "event_id": "TR-040",
+      "timestamp": "2026-12-25T10:57:39.721925+00:00",
+      "stage": "investigate",
+      "iteration": 1,
+      "event_type": "hypothesis_updated",
+      "summary": "Hypothesis H_GEN_RESOURCE \u2192 CONFIRMED (score=0.73)",
+      "details": {
+        "hypothesis_id": "H_GEN_RESOURCE",
+        "status": "confirmed",
+        "score": 0.733,
+        "evidence_ids": [
+          "EV-003"
+        ],
+        "refuting_evidence_ids": []
+      }
+    },
+    {
+      "event_id": "TR-041",
+      "timestamp": "2026-12-25T10:57:39.721925+00:00",
+      "stage": "investigate",
+      "iteration": 1,
+      "event_type": "stage_exit",
+      "summary": "Collected 3 evidence item(s) across 3 source types; 2 timeline event(s).",
+      "details": {
+        "evidence_count": 3,
+        "sources": [
+          "alert",
+          "lineage",
+          "metric"
+        ],
+        "confirmed_hypotheses": [
+          "H_GEN_RESOURCE"
+        ]
+      }
+    },
+    {
+      "event_id": "TR-042",
+      "timestamp": "2026-12-25T10:57:39.721925+00:00",
+      "stage": "diagnose",
+      "iteration": 1,
+      "event_type": "stage_enter",
+      "summary": "Starting Stage 3: Diagnose (iteration #1)",
+      "details": {}
+    },
+    {
+      "event_id": "TR-043",
+      "timestamp": "2026-12-25T10:57:39.722931+00:00",
+      "stage": "diagnose",
+      "iteration": 1,
+      "event_type": "verification_check",
+      "summary": "EvidenceVerifier: 2/2 causal link(s) verified, confidence=0.21, uncertain=True",
+      "details": {
+        "verification_warnings": [],
+        "confidence": 0.21,
+        "missing_evidence": [
+          "No 'log' evidence available for the incident window.",
+          "No 'change' evidence available for the incident window.",
+          "Missing critical telemetry source 'log' in incident bundle.",
+          "Missing critical telemetry source 'change' in incident bundle."
+        ]
+      }
+    },
+    {
+      "event_id": "TR-044",
+      "timestamp": "2026-12-25T10:57:39.722931+00:00",
+      "stage": "diagnose",
+      "iteration": 1,
+      "event_type": "stage_exit",
+      "summary": "Diagnosis complete (confidence=0.21)",
+      "details": {}
+    },
+    {
+      "event_id": "TR-045",
+      "timestamp": "2026-12-25T10:57:39.722931+00:00",
+      "stage": "recommend",
+      "iteration": 1,
+      "event_type": "stage_enter",
+      "summary": "Starting Stage 4: Recommend Remediation",
+      "details": {}
+    },
+    {
+      "event_id": "TR-046",
+      "timestamp": "2026-12-25T10:57:39.722931+00:00",
+      "stage": "recommend",
+      "iteration": 1,
+      "event_type": "stage_exit",
+      "summary": "Prepared remediation proposal (escalate): Gather missing telemetry before proposing a patch [NOT APPLIED]",
+      "details": {
+        "fix_type": "escalate",
+        "applied": false,
+        "target_file": null
+      }
+    },
+    {
+      "event_id": "TR-047",
+      "timestamp": "2026-12-25T10:57:39.722931+00:00",
+      "stage": "package",
+      "iteration": 1,
+      "event_type": "stage_enter",
+      "summary": "Starting Stage 5: Prepare Approval Package",
+      "details": {}
+    },
+    {
+      "event_id": "TR-048",
+      "timestamp": "2026-12-25T10:57:39.730923+00:00",
+      "stage": "package",
+      "iteration": 1,
+      "event_type": "human_gate",
+      "summary": "Approval package PKG-55C0ACA4 ready. Hard stop at human approval gate (applied=False).",
+      "details": {
+        "status": "AWAITING_HUMAN_APPROVAL",
+        "package_id": "PKG-55C0ACA4"
+      }
+    }
+  ],
+  "hypotheses": [
+    {
+      "hypothesis_id": "H_GEN_CHANGE",
+      "statement": "A recent code, configuration, or infrastructure change in freezer_readings_ui coincides with the onset of the anomaly.",
+      "origin_playbook": "generic_fallback",
+      "status": "inconclusive",
+      "score": 0.15,
+      "supporting_evidence_ids": [],
+      "refuting_evidence_ids": [],
+      "rationale": "No retrieved observation supports or contradicts this hypothesis.",
+      "opened_in_iteration": 0,
+      "closed_in_iteration": null
+    },
+    {
+      "hypothesis_id": "H_GEN_UPSTREAM",
+      "statement": "An upstream dependency degraded or stopped producing expected outputs prior to the alert on freezer_readings_ui.",
+      "origin_playbook": "generic_fallback",
+      "status": "inconclusive",
+      "score": 0.15,
+      "supporting_evidence_ids": [],
+      "refuting_evidence_ids": [],
+      "rationale": "No retrieved observation supports or contradicts this hypothesis.",
+      "opened_in_iteration": 0,
+      "closed_in_iteration": null
+    },
+    {
+      "hypothesis_id": "H_GEN_RESOURCE",
+      "statement": "Transient or sustained capacity/service degradation impacted freezer_readings_ui.",
+      "origin_playbook": "generic_fallback",
+      "status": "confirmed",
+      "score": 0.733,
+      "supporting_evidence_ids": [
+        "EV-003"
+      ],
+      "refuting_evidence_ids": [],
+      "rationale": "Supporting observations: metric breach (EV-003).",
+      "opened_in_iteration": 0,
+      "closed_in_iteration": 1
+    }
+  ],
+  "loops": [
+    {
+      "loop_id": "LOOP-01-2594",
+      "iteration": 1,
+      "from_stage": "diagnose",
+      "to_stage": "investigate",
+      "trigger": "thin_evidence",
+      "reason": "Confidence 0.21 below threshold 0.62 or missing critical evidence (4 item(s)). Re-running broader investigation.",
+      "targeted_missing_evidence": [
+        "No 'log' evidence available for the incident window.",
+        "No 'change' evidence available for the incident window.",
+        "Missing critical telemetry source 'log' in incident bundle.",
+        "Missing critical telemetry source 'change' in incident bundle."
+      ],
+      "timestamp": "2026-12-25T10:57:39.720925+00:00"
+    }
+  ]
+}

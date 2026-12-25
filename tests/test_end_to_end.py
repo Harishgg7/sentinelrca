@@ -12,6 +12,38 @@ from sentinelrca.eval.harness import evaluate_bundles
 from sentinelrca.orchestrator.engine import InvestigationEngine
 
 
+def test_evaluation_reports_export_leaks_without_copying_value(tmp_path, monkeypatch):
+    bundles = tmp_path / "bundles"
+    bundles.mkdir()
+    source = Path("synthetic_incidents/bundles/INC-001.json")
+    (bundles / source.name).write_bytes(source.read_bytes())
+    marker = "evaluation-fixture-marker"
+    labels = tmp_path / "labels.json"
+    labels.write_text(json.dumps({"INC-001": {"forbidden_substrings": [marker]}}), encoding="utf-8")
+    run = InvestigationEngine.run
+
+    def run_with_leak(self, *args, **kwargs):
+        package, trace, path = run(self, *args, **kwargs)
+        trace_file = path / "reasoning_trace.json"
+        contents = json.loads(trace_file.read_text(encoding="utf-8"))
+        contents["events"][0]["summary"] = marker
+        trace_file.write_text(json.dumps(contents), encoding="utf-8")
+        diagnosis_file = path / "diagnosis.json"
+        diagnosis = json.loads(diagnosis_file.read_text(encoding="utf-8"))
+        diagnosis["summary"]["what_went_wrong"] = marker
+        diagnosis_file.write_text(json.dumps(diagnosis), encoding="utf-8")
+        return package, trace, path
+
+    monkeypatch.setattr(InvestigationEngine, "run", run_with_leak)
+    settings = Settings(llm_provider="offline", artifacts_dir=tmp_path / "artifacts")
+    report = evaluate_bundles(bundles_dir=bundles, labels_path=labels, settings=settings)
+    row = report["results"][0]
+    assert report["summary"]["security_passed"] == 0
+    assert row["artifacts_with_forbidden_values"] == ["diagnosis.json", "reasoning_trace.json"]
+    assert marker not in json.dumps(report)
+    assert 0 < row["verified_causal_links"] <= row["total_causal_links"]
+
+
 def test_eval_all_13_bundles_outcome_02(tmp_path: Path):
     settings = Settings(artifacts_dir=tmp_path / "artifacts", decisions_dir=tmp_path / "decisions")
     report = evaluate_bundles(

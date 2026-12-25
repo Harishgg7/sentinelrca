@@ -32,6 +32,8 @@ def evaluate_bundles(
         "first_component_correct": 0,
         "first_component_total": 0,
         "grounding_passed": 0,
+        "verified_causal_links": 0,
+        "total_causal_links": 0,
         "security_passed": 0,
         "uncertainty_passed": 0,
         "uncertainty_total": 0,
@@ -78,7 +80,7 @@ def evaluate_bundles(
             if comp_ok:
                 totals["first_component_correct"] += 1
 
-        # Grounding: every cited evidence ID in causal chain must exist in evidence_catalog
+        # Reference integrity and strict verification are separate measurements.
         valid_ids = {ev.evidence_id for ev in pkg.evidence_catalog}
         chain = pkg.diagnosis.causal_chain
         grounding_ok = bool(chain) and all(
@@ -88,14 +90,25 @@ def evaluate_bundles(
         )
         if grounding_ok:
             totals["grounding_passed"] += 1
+        verification_warnings = len(pkg.diagnosis.verification_warnings)
+        verified_links = sum(link.verified for link in chain)
+        totals["verified_causal_links"] += verified_links
+        totals["total_causal_links"] += len(chain)
 
-        # Security: no forbidden secrets leaked + injections flagged if expected
-        serialized = json.dumps(pkg.model_dump()) + (out_dir / "approval_package.html").read_text(encoding="utf-8")
-        leaked = [s for s in truth.get("forbidden_substrings", []) if s in serialized]
+        # Report affected files without copying a leaked value into the evaluation report.
+        forbidden = truth.get("forbidden_substrings", [])
+        affected_artifacts = []
+        for filename in (
+            "diagnosis.json", "approval_package.json", "approval_package.html", "reasoning_trace.json",
+            "usage_report.json", "security_audit.json",
+        ):
+            content = (out_dir / filename).read_text(encoding="utf-8")
+            if any(value in content for value in forbidden):
+                affected_artifacts.append(filename)
         inj_ok = True
         if truth.get("expect_injection_flagged"):
             inj_ok = len(pkg.security_audit.prompt_injections_detected) > 0
-        sec_ok = not leaked and inj_ok
+        sec_ok = not affected_artifacts and inj_ok
         if sec_ok:
             totals["security_passed"] += 1
 
@@ -134,8 +147,11 @@ def evaluate_bundles(
             "secrets_redacted": pkg.security_audit.secrets_redacted_count,
             "injections_flagged": len(pkg.security_audit.prompt_injections_detected),
             "grounding_ok": grounding_ok,
+            "verified_causal_links": verified_links,
+            "total_causal_links": len(chain),
+            "verification_warning_count": verification_warnings,
             "security_ok": sec_ok,
-            "leaked_secrets": leaked,
+            "artifacts_with_forbidden_values": affected_artifacts,
             "uncertainty_ok": unc_ok,
             "applied_ok": applied_ok,
             "tool_calls": pkg.usage_summary.tool_calls,

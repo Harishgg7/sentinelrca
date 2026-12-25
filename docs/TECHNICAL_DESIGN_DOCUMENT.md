@@ -59,8 +59,8 @@ The loader discovers the file automatically. Existing tools and checks can be re
 The heuristic combines coverage (25%), diversity (20%), hypothesis separation (30%) and citation pass rate (25%). Missing critical sources, telemetry gaps, verification warnings and conflicting hypotheses reduce the score. Playbooks cap confidence, and uncertain diagnoses (thin or contradictory evidence) are capped at 0.54. False alarms use a separate score based on healthy signals.
 
 - The shipped adapters read captured JSON telemetry and optional local Git. Live production connectors are outside this build.
-- Synthetic evaluation measures the included scenarios. Confidence is uncalibrated on production incidents. Incomplete telemetry can leave the root cause unconfirmed, as in DEMO-102.
+- Synthetic evaluation measures the included scenarios. Confidence is uncalibrated on production incidents. Incomplete or contradictory telemetry leaves the root cause unconfirmed. The published causal chain then shows cited symptoms, while the investigation preserves competing hypotheses and contradicting records. The agent withholds the patch.
 - Redaction, injection detection and citation validation have bounded coverage. Reviewers judge whether the cited evidence supports the proposal.
 - Adaption runs depend on provider availability and may vary. Backend hardware is unreported.
 
-The repository includes five sample bundles, matching saved runs, and a usage declaration with measured telemetry.
+The repository preserves the original submission runs and adds four newly authored synthetic holdouts. They exercise a duplicate alert and a late change, missing telemetry, an auto-recovered alert, and contradictory observations. The usage declaration records the offline and Adaption rehearsals.

@@ -175,13 +175,19 @@ def run_diagnose(state: InvestigationState) -> list[str]:
     if uncertainty.is_uncertain:
         root_cause_summary = f"Root cause remains unconfirmed. Investigate {state.detection.first_affected_component} first."
 
-    cited_ids = sorted({eid for link in verified_chain for eid in link.evidence_ids})
+    # References can pass verification while the overall causal claim remains
+    # unresolved. Keep candidate explanations in Findings as hypotheses.
+    published_chain = [
+        link for link in verified_chain
+        if link.evidence_ids and (not uncertainty.is_uncertain or link.role == "symptom")
+    ]
+    cited_ids = sorted({eid for link in published_chain for eid in link.evidence_ids})
     state.diagnosis = DiagnosisSummary(
         symptom_summary=symptom_summary or "",
         root_cause_summary=root_cause_summary or "",
         causal_chain=[
             link.model_copy(update={"step": step})
-            for step, link in enumerate((item for item in verified_chain if item.evidence_ids), 1)
+            for step, link in enumerate(published_chain, 1)
         ],
         evidence_ids_cited=cited_ids,
         verification_warnings=warnings,

@@ -1,0 +1,56 @@
+{
+  "bundle_id": "R2-204",
+  "metadata": {
+    "title": "Latest pallet counts missing",
+    "triggered_at": "2026-12-26T12:30:00Z",
+    "environment": "synthetic-holdout",
+    "platform": "airflow"
+  },
+  "alerts": [
+    {
+      "alert_id": "pallet-freshness",
+      "timestamp": "2026-12-26T12:30:00Z",
+      "component": "pallet_sensor_batch",
+      "title": "Pallet freshness alert",
+      "message": "Latest Airflow batch output is missing from the pallet report."
+    }
+  ],
+  "pipeline_runs": [
+    {
+      "run_id": "pallet-batch-noon",
+      "pipeline": "pallet_sensor_batch",
+      "component": "pallet_sensor_batch",
+      "status": "succeeded",
+      "started_at": "2026-12-26T12:15:00Z",
+      "ended_at": "2026-12-26T12:17:00Z",
+      "duration_seconds": 120,
+      "baseline_duration_seconds": 150,
+      "rows_processed": 4000,
+      "expected_rows": 4000
+    }
+  ],
+  "logs": [
+    {
+      "log_id": "pallet-reporter",
+      "timestamp": "2026-12-26T12:20:00Z",
+      "component": "pallet_sensor_batch",
+      "level": "ERROR",
+      "message": "The Airflow publisher did not observe a commit acknowledgement for the pallet batch."
+    }
+  ],
+  "metrics": [
+    {
+      "metric_id": "pallet-memory-pressure",
+      "component": "pallet_sensor_batch",
+      "name": "worker_memory_pct",
+      "unit": "%",
+      "threshold_upper": 85,
+      "points": [
+        {
+          "timestamp": "2026-12-26T12:16:00Z",
+          "value": 98
+        }
+      ]
+    }
+  ]
+}

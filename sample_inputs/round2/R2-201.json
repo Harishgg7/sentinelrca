@@ -1,0 +1,107 @@
+{
+  "bundle_id": "R2-201",
+  "metadata": {
+    "title": "Dispatch manifests missing",
+    "triggered_at": "2026-12-26T12:30:00Z",
+    "environment": "synthetic-holdout",
+    "platform": "data-platform"
+  },
+  "alerts": [
+    {
+      "alert_id": "dispatch-lag",
+      "timestamp": "2026-12-26T12:30:00Z",
+      "component": "carrier_dispatch_board",
+      "severity": "critical",
+      "title": "Dispatch manifests missing",
+      "message": "The dispatch dashboard has not received its latest manifest batch.",
+      "metric_name": "freshness_minutes",
+      "metric_value": 91,
+      "threshold": 30
+    },
+    {
+      "alert_id": "dispatch-lag-retry",
+      "timestamp": "2026-12-26T12:30:00Z",
+      "component": "carrier_dispatch_board",
+      "severity": "critical",
+      "title": "Dispatch manifests missing",
+      "message": "The dispatch dashboard has not received its latest manifest batch.",
+      "metric_name": "freshness_minutes",
+      "metric_value": 91,
+      "threshold": 30
+    }
+  ],
+  "lineage_edges": [
+    {
+      "source": "cold_chain_manifest_worker",
+      "target": "carrier_dispatch_board"
+    }
+  ],
+  "pipeline_runs": [
+    {
+      "run_id": "manifest-noon",
+      "pipeline": "airflow_manifest_batch",
+      "component": "cold_chain_manifest_worker",
+      "status": "failed",
+      "started_at": "2026-12-26T12:12:00Z",
+      "ended_at": "2026-12-26T12:16:00Z",
+      "rows_processed": 0,
+      "expected_rows": 8000,
+      "error_summary": "Worker OOMKilled"
+    }
+  ],
+  "logs": [
+    {
+      "log_id": "worker-failure",
+      "timestamp": "2026-12-26T12:16:00Z",
+      "component": "cold_chain_manifest_worker",
+      "level": "ERROR",
+      "message": "Airflow worker OOMKilled at the 768Mi memory limit; publish task aborted."
+    }
+  ],
+  "metrics": [
+    {
+      "metric_id": "manifest-memory",
+      "component": "cold_chain_manifest_worker",
+      "name": "worker_memory_pct",
+      "unit": "%",
+      "threshold_upper": 85,
+      "points": [
+        {
+          "timestamp": "2026-12-26T12:11:00Z",
+          "value": 41
+        },
+        {
+          "timestamp": "2026-12-26T12:15:00Z",
+          "value": 100
+        }
+      ]
+    }
+  ],
+  "configs": [
+    {
+      "path": "jobs/manifest-worker.yml",
+      "component": "cold_chain_manifest_worker",
+      "content": "memory_limit: 768Mi\n"
+    }
+  ],
+  "changes": [
+    {
+      "change_id": "incident-debug",
+      "timestamp": "2026-12-26T12:22:00Z",
+      "component": "cold_chain_manifest_worker",
+      "change_type": "config_change",
+      "summary": "Enabled debug logs during triage.",
+      "file_path": "jobs/debug.yml",
+      "diff": "--- a/jobs/debug.yml\n+++ b/jobs/debug.yml\n@@ -1 +1 @@\n-level: info\n+level: debug\n"
+    },
+    {
+      "change_id": "manifest-memory-cap",
+      "timestamp": "2026-12-26T12:03:00Z",
+      "component": "cold_chain_manifest_worker",
+      "change_type": "config_change",
+      "summary": "Reduced worker memory limit from 2048Mi to 768Mi.",
+      "file_path": "jobs/manifest-worker.yml",
+      "diff": "--- a/jobs/manifest-worker.yml\n+++ b/jobs/manifest-worker.yml\n@@ -1 +1 @@\n-memory_limit: 2048Mi\n+memory_limit: 768Mi\n"
+    }
+  ]
+}

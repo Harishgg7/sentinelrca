@@ -1,0 +1,12 @@
+{
+  "read_only_enforced": true,
+  "read_only_violations_blocked": [],
+  "secrets_redacted_count": 0,
+  "redaction_categories": {},
+  "prompt_injections_detected": [],
+  "untrusted_data_fenced": true,
+  "notes": [
+    "All external data sources were fenced in <untrusted_data> blocks.",
+    "Secret/PII masking ran prior to LLM egress and prior to artifact persistence."
+  ]
+}
