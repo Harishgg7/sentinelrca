@@ -89,9 +89,10 @@ _SECRET_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
         re.compile(
             r"(?i)(\b(?:password|passphrase|pass[_-]?phrase|passwd|pwd|secret|token|api[_-]?key|access[_-]?token|auth[_-]?token|"
             r"client[_-]?secret|service[_-]?account[_-]?key|aws_secret_access_key)[\"']?"
-            r"(?:\s*[:=]\s*|"
+            r"(?:[ \t]*[:=][ \t]*|"
+            r"(?:[ \t]+(?!(?:is|was|set)\b)[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*){1,5}[ \t]*:[ \t]*|"
             r"(?:[ \t]+(?!(?:is|was|set)\b)[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*){0,5}"
-            r"[ \t]+(?:(?:is|was)\s+set\s+to|is|was|set\s+to)(?:\s*[:=]\s*|[ \t]+)))"
+            r"[ \t]+(?:(?:is|was)\s+set\s+to|is|was|set\s+to)(?:[ \t]*[:=][ \t]*|[ \t]+)))"
             r"(?:\"([^\"]{4,})\"|'([^']{4,})'|([^\s\"',;}{)]{4,}))"
         ),
     ),
@@ -191,6 +192,8 @@ _NON_SECRET_PROSE_WORDS: frozenset[str] = frozenset({
     "replaced",
     "required",
     "reset",
+    "retry",
+    "retrying",
     "revoked",
     "rotate",
     "rotated",
@@ -284,7 +287,10 @@ class SecretRedactor:
                         val, quote = sq_val, "'"
                     else:
                         val, quote = bare_val or "", ""
-                    is_prose_sep = bool(re.search(r"(?i)\b(?:is|was|set\s+to)\b", prefix))
+                    is_prose_sep = bool(
+                        re.search(r"(?i)\b(?:is|was|set\s+to)\b", prefix)
+                        or (":" in prefix and len(prefix.split()) > 1)
+                    )
                     normalized_bare = val.rstrip(".,:;!?").lower()
                     if (
                         _is_known_placeholder(val)

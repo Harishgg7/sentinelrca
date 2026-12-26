@@ -196,6 +196,17 @@ export const UsageReproCard: React.FC<Props> = ({ pkg, trace, onInspectEvidence 
           ))}
         </dl>
       </div>
+
+      {pkg.limitations && pkg.limitations.length > 0 && (
+        <div className="rounded-lg border border-[var(--border)] bg-[var(--surface)] p-5">
+          <div className="text-[13px] font-semibold">Known Limitations</div>
+          <ul className="mt-2.5 list-disc space-y-1.5 pl-5 text-[12.5px] leading-relaxed text-[var(--text-secondary)]">
+            {pkg.limitations.map((lim, idx) => (
+              <li key={idx}>{lim}</li>
+            ))}
+          </ul>
+        </div>
+      )}
     </div>
   );
 };

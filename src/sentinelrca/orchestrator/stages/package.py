@@ -40,9 +40,10 @@ _INVESTIGATION_STEP_TYPES = {
 _LIMITATIONS = [
     "Confidence score is a heuristic and is not calibrated against production incidents.",
     (
-        "Pattern-based prompt-injection detection and secret masking will never catch every wording; "
-        "defense-in-depth relies on <untrusted_data> fencing, read-only tool enforcement, and the "
-        "mandatory human gate so neither flagged nor unflagged logs can trigger any action."
+        "Pattern-based redaction and prompt-injection detection will always miss some phrasings and will "
+        "never catch every wording (e.g., novel prose formats or unlabeled secret values); defense-in-depth "
+        "relies on <untrusted_data> fencing, read-only tool enforcement, and the mandatory human gate so "
+        "neither flagged nor unflagged logs can trigger any action."
     ),
     "Tools operate strictly read-only over the supplied incident bundle and optional local Git.",
 ]

@@ -61,7 +61,7 @@ The heuristic combines coverage (25%), diversity (20%), hypothesis separation (3
 
 - The shipped adapters read captured JSON telemetry and optional local Git. Live production connectors are outside this build.
 - Synthetic evaluation measures the included scenarios. Confidence is uncalibrated on production incidents. Incomplete or contradictory telemetry leaves the root cause unconfirmed. The published causal chain then shows cited symptoms, while the investigation preserves competing hypotheses and contradicting records. The agent withholds the patch.
-- Pattern-based redaction and injection scanning will never catch every wording; `<untrusted_data>` fencing, read-only tool enforcement, citation checks, and the mandatory human gate ensure neither flagged nor unflagged logs can trigger any action. Reviewers judge whether the cited evidence supports the proposal.
+- Pattern-based redaction and injection scanning will always miss some phrasings and will never catch every wording; `<untrusted_data>` fencing, read-only tool enforcement, citation checks, and the mandatory human gate ensure neither flagged nor unflagged logs can trigger any action. Reviewers judge whether the cited evidence supports the proposal.
 - Adaption runs depend on provider availability and may vary. Backend hardware is unreported.
 
 The repository preserves the original submission runs and adds four newly authored synthetic holdouts. They exercise a duplicate alert and a late change, missing telemetry, an auto-recovered alert, and contradictory observations. The usage declaration records the offline and Adaption rehearsals.
