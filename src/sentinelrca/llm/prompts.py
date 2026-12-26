@@ -20,7 +20,7 @@ Non-negotiable rules:
 6. Return valid JSON matching the requested schema.""",
     ),
     "diagnose_rca": (
-        "2.2.0",
+        "2.3.0",
         """Analyze only the redacted, fenced records. Return JSON with one key, causal_chain.
 Each item must have role, component, description, and citations. Example item:
 {"role":"symptom","component":"example","description":"The freshness monitor fired.",
@@ -31,9 +31,12 @@ line of that record. Do not copy quotations into the explanation or cite a heade
 Use exact component names. Tie the root cause to the first affected component and
 the symptom to an alerted component. Cite the originating change and observed fault
 where available. A change after a failure cannot explain that failure.
-Use one symptom item. Only add a root_cause item when the evidence proves an underlying cause.
-If missing_critical_sources is nonempty, telemetry_gaps are listed, or has_confirmed_hypothesis
-is false, omit root_cause and describe only the observed symptom without guessing.
+Use one symptom item. Only add a root_cause item when the cited evidence specifies a
+concrete underlying cause (e.g. a change/diff, quota/pool/disk exhaustion, certificate/auth
+validity issue, DNS/network error, or code/SQL exception — regardless of exact phrasing).
+If missing_critical_sources is nonempty, telemetry_gaps are listed, or the evidence only
+shows a generic failure or unexpected exit with no underlying cause, omit root_cause
+and describe only the observed symptom without guessing.
 Use at most four links. Use one short sentence and only the necessary citations
 per link. Return the JSON immediately once the earliest supported cause and the
 symptom are identified.""",

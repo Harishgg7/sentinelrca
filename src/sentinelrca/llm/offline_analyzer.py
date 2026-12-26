@@ -12,6 +12,11 @@ import re
 from collections import deque
 from difflib import unified_diff
 
+from sentinelrca.guardrails.evidence_verifier import (
+    diff_has_config_evidence,  # noqa: F401
+    extract_lowered_limits,
+    matching_lowered_limits,
+)
 from sentinelrca.llm.patch_validation import read_target_snapshot
 from sentinelrca.models.incident import ChangeRecord, GitCommitRecord, IncidentBundle, telemetry_time
 from sentinelrca.models.package import (
@@ -410,22 +415,87 @@ def _tailor_remediation_plan(
         ]
         return title, desc, validation, rollback
 
-    if minimal_diff and fix_type == "config_change":
-        setting = re.search(r"^\+\s*([\w.-]+)\s*[:=]\s*(.+)$", minimal_diff, re.MULTILINE)
-        if setting:
-            title = f"Restore {setting[1]} to {setting[2].strip()}"
-            desc = f"Restore the previous setting in {target_file}. Validate one affected partition in staging before proposing rollout."
-            condition = (
-                "zero OOM exits and no skipped downstream runs"
-                if "memory" in setting[1].lower()
-                else "zero 429 throttling spikes and no skipped downstream runs"
-                if playbook.id == "api_ratelimit_dependency"
-                else "zero failures and no skipped downstream runs"
+    limit_match = None
+    if bundle.changes or bundle.logs or bundle.pipeline_runs:
+        err_text = "\n".join(
+            [log.message for log in bundle.logs if log.component == first_component]
+            + [r.error_summary or "" for r in bundle.pipeline_runs if r.component == first_component]
+        )
+        for ch in bundle.changes:
+            if ch.change_id == change_ref and ch.diff:
+                hits = matching_lowered_limits(ch.diff, err_text) or extract_lowered_limits(ch.diff)
+                if hits:
+                    limit_match = hits[0]
+                    break
+        if limit_match is None:
+            for cm in bundle.git_commits:
+                if change_ref and cm.commit_sha.startswith(change_ref) and cm.diff:
+                    hits = matching_lowered_limits(cm.diff, err_text) or extract_lowered_limits(cm.diff)
+                    if hits:
+                        limit_match = hits[0]
+                        break
+
+    if (minimal_diff and fix_type == "config_change") or (limit_match and fix_type in {"config_change", "infra_change"}):
+        setting = re.search(r"^\+\s*([\w.-]+)\s*[:=]\s*(.+)$", minimal_diff or "", re.MULTILINE)
+        param_name = (
+            limit_match[0] if limit_match
+            else setting[1] if setting
+            else None
+        )
+        restored_val = (
+            limit_match[2] if limit_match
+            else setting[2].strip() if setting
+            else None
+        )
+        prev_bad_val = limit_match[3] if limit_match else None
+        limit_cat = limit_match[1] if limit_match else (
+            "memory" if param_name and "mem" in param_name.lower() else None
+        )
+        if param_name and restored_val:
+            title = f"Restore {param_name} to {restored_val}"
+            desc = (
+                f"Restore {param_name}"
+                + (f" from {prev_bad_val}" if prev_bad_val else "")
+                + f" to {restored_val}"
+                + (f" in {target_file}" if target_file else f" on {first_component}")
+                + ". Validate under staging load before proposing production rollout."
             )
-            validation = [f"Replay one failed partition in staging. Require a successful run with {condition}.", *sla_steps]
+            if limit_cat == "pools":
+                validation = [
+                    f"Run staging load tests on {first_component} and confirm zero connection or pool exhaustion errors.",
+                    f"Verify {param_name} saturation remains below warning thresholds across two baseline intervals.",
+                    *sla_steps,
+                ]
+            elif limit_cat == "file_handles":
+                validation = [
+                    f"Verify open file descriptor headroom on {first_component} with zero EMFILE / too-many-open-files errors in staging.",
+                    f"Monitor {param_name} usage across peak staging throughput.",
+                    *sla_steps,
+                ]
+            elif limit_cat == "quotas":
+                validation = [
+                    f"Confirm workload utilization in {first_component} clears backlog with zero quota or limit-exceeded errors.",
+                    f"Verify quota and cost guardrails on {artifact} across two baseline intervals.",
+                    *sla_steps,
+                ]
+            else:
+                condition = (
+                    "zero OOM exits and no skipped downstream runs"
+                    if limit_cat == "memory" or "memory" in param_name.lower()
+                    else "zero 429 throttling spikes and no skipped downstream runs"
+                    if playbook.id == "api_ratelimit_dependency"
+                    else "zero failures and no skipped downstream runs"
+                )
+                validation = [
+                    f"Replay one failed partition or workload in staging. Require completion with {condition}.",
+                    f"Monitor {param_name} utilization and error rates on {first_component} across the next two baseline intervals.",
+                    *sla_steps,
+                ]
             rollback = [
-                f"If the staging replay fails, stop the rollout. If the proposal was later deployed by an engineer, restore the saved pre-deployment version of {target_file} and pause retries before investigating.",
-                f"Confirm {first_component} metrics stabilize at pre-incident baseline after rollback.",
+                f"Save the current pre-deployment configuration snapshot of {artifact} before applying changes.",
+                f"If saturation, downstream contention, or instability appears after rollout, revert {param_name} to the saved snapshot"
+                + (f" ({prev_bad_val})" if prev_bad_val else "")
+                + f" and pause retries on {first_component}.",
             ]
             return title, desc, validation, rollback
 
@@ -987,6 +1057,13 @@ class OfflineStructuralAnalyzer:
             chain[0].description = concise_change.split(" | ", 1)[0].rstrip(".") + "."
             chain[0].evidence_ids = list(dict.fromkeys(change_evs[:1] + config_evs))
             step_num += 1
+        primary_local_evs = [
+            ev.evidence_id
+            for ev in ledger.items
+            if ev.component == primary_alerted
+            and ev.source_type in {"run_metadata", "log", "metric"}
+            and not ev.injection_flagged
+        ][:1]
         if len(path) > 2:
             for parent, mid in zip(path, path[1:-1], strict=False):
                 local_evidence = [
@@ -1019,15 +1096,17 @@ class OfflineStructuralAnalyzer:
                     role="propagation",
                     component=primary_alerted,
                     description=f"Upstream issue in {first_component} impacted {primary_alerted} directly.",
-                    evidence_ids=lineage_evs + run_evs[:1],
+                    evidence_ids=lineage_evs + primary_local_evs,
                 )
             )
             step_num += 1
 
-        symptom_evs = alert_evs or [
-            ev.evidence_id for ev in ledger.items if ev.component == primary_alerted
-            and ev.source_type in {"log", "metric", "run_metadata"} and not ev.injection_flagged
-        ][:2]
+        symptom_evs = alert_evs or primary_local_evs or [
+            ev.evidence_id
+            for ev in ledger.items
+            if not ev.injection_flagged
+            and re.search(rf"(?<![\w.-]){re.escape(primary_alerted)}(?![\w.-])", ev.content, re.I)
+        ][:1]
         chain.append(
             CausalLink(
                 step=step_num,

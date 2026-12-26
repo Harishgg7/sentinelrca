@@ -159,7 +159,9 @@ class PlaybookLoader:
                 corpus,
             )
         )
-        has_gcp_signal = bool(re.search(r"\b(?:bigquery|pubsub|pub/sub|dataflow|gcs|cloud run|slot|quota|resourceexhausted)\b", corpus))
+        has_gcp_cloud = bool(re.search(r"\b(?:bigquery|bq|pubsub|pub/sub|dataflow|gcs|cloud run|cloud sql|cloud storage|dataproc|gcp)\b", corpus))
+        has_gcp_terms = bool(re.search(r"\b(?:slot|quota|resourceexhausted)\b", corpus))
+        has_gcp_signal = has_gcp_cloud or (has_gcp_terms and not has_config_change)
         has_sql_err = bool(re.search(r"\b(?:division by zero|divide by zero|safe_divide|nullif|sql|dbt|join|cartesian|fanout|cast)\b", corpus))
         has_traceback = bool(re.search(r"\b(?:traceback|keyerror|attributeerror|typeerror|nullpointerexception|indexerror|unhandled exception)\b", corpus))
 

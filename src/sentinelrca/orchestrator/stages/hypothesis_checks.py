@@ -8,6 +8,7 @@ from collections import defaultdict
 from datetime import datetime
 from pathlib import PurePosixPath
 
+from sentinelrca.llm.offline_analyzer import matching_lowered_limits
 from sentinelrca.models.incident import PipelineRunRecord, telemetry_time
 from sentinelrca.models.playbook import EvidenceCheck
 from sentinelrca.orchestrator.state import InvestigationState
@@ -155,9 +156,11 @@ def hypothesis_checks(
         if re.search(
             r"\b(?:disk\s+(?:is\s+)?full|no\s+space\s+left(?:\s+on\s+device)?|enospc|"
             r"filesystem\s+full|out\s+of\s+disk(?:\s+space)?|inode(?:s)?\s+(?:exhausted|full)|"
-            r"oomkilled|out\s+of\s+memory|cannot\s+allocate\s+memory|memoryerror|"
-            r"quota\s+exceeded|resourceexhausted|disk\s+quota\s+exceeded|"
-            r"connection\s+pool\s+exhausted|too\s+many\s+open\s+files|emfile)\b",
+            r"oomkilled|out\s+of\s+memory|cannot\s+allocate\s+memory|memoryerror|outofmemoryerror|"
+            r"quota\s+exceeded|resourceexhausted|resource_exhausted|disk\s+quota\s+exceeded|"
+            r"(?:connection|worker|thread)\s+pool\s+(?:exhausted|full|timeout|starved)|"
+            r"too\s+many\s+(?:clients|connections|open\s+files)|emfile|enfile|"
+            r"file\s+(?:descriptor|handle)s?\s+(?:limit|exhausted|exceeded))\b",
             item.content,
             re.I,
         )
@@ -214,8 +217,43 @@ def hypothesis_checks(
                         if re.match(r"^\+\s*[\w.-]+\s*[:=]\s*\S", line)}
             if settings.intersection(line.strip() for line in config.content.splitlines()[1:]):
                 facts["config_matches_change"].extend([item.evidence_id, config.evidence_id])
+        if change.diff and change.change_type in {"config_change", "infra_change", "code_deploy"}:
+            matched_err_evs = [
+                src_ev.evidence_id
+                for src_ev in (resource_sources or downstream_errors)
+                if matching_lowered_limits(change.diff, src_ev.content)
+            ]
+            if matched_err_evs:
+                facts["config_matches_change"].extend([item.evidence_id, *matched_err_evs])
     if facts["change_before_fault"]:
         facts["change_after_fault"].clear()
+
+    if not facts["config_matches_change"] and resource_sources:
+        for commit in bundle.git_commits:
+            when = telemetry_time(commit.timestamp)
+            item = evidence.get(("git_diff", f"diff:{commit.commit_sha}", None))
+            if not item or not commit.diff or when is None or not in_window(when) or (onset and when >= onset):
+                continue
+            matched_err_evs = [
+                src_ev.evidence_id
+                for src_ev in resource_sources
+                if matching_lowered_limits(commit.diff, src_ev.content)
+            ]
+            if matched_err_evs:
+                facts["config_matches_change"].extend([item.evidence_id, *matched_err_evs])
+                break
+        if not facts["config_matches_change"] and bundle.git_repo_path:
+            for item in state.ledger.items:
+                if item.injection_flagged or item.source_type != "git_diff":
+                    continue
+                matched_err_evs = [
+                    src_ev.evidence_id
+                    for src_ev in resource_sources
+                    if matching_lowered_limits(item.content, src_ev.content)
+                ]
+                if matched_err_evs:
+                    facts["config_matches_change"].extend([item.evidence_id, *matched_err_evs])
+                    break
 
     if not facts["code_change_at_fault"] and errors:
         for commit in bundle.git_commits:

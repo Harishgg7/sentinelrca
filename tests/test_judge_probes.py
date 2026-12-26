@@ -1323,6 +1323,214 @@ def test_removing_key_log_causes_confidence_drop_and_escalation_plus_live_overru
     assert vague_pkg.remediation is not None and vague_pkg.remediation.fix_type == "escalate"
 
 
+@pytest.mark.parametrize(
+    ("category", "file_path", "param", "old_val", "new_val", "error_msg", "with_downstream"),
+    [
+        ("pools", "config/db.yaml", "pool_size", "40", "2", "FATAL: connection pool exhausted after 5000ms wait", True),
+        ("memory", "k8s/deploy.yaml", "memory_limit", "4Gi", "512Mi", "Container killed: OOMKilled", False),
+        ("file_handles", "etc/limits.conf", "ulimit_nofile", "65536", "128", "OSError: [Errno 24] Too many open files (EMFILE)", False),
+        ("quotas", "config/limits.yaml", "request_quota", "500", "25", "Quota exceeded (RESOURCE_EXHAUSTED)", False),
+    ],
+)
+def test_lowered_limit_diff_supports_exhaustion_without_config_snapshot(
+    category: str,
+    file_path: str,
+    param: str,
+    old_val: str,
+    new_val: str,
+    error_msg: str,
+    with_downstream: bool,
+    tmp_path: Path,
+):
+    first_comp = "db_pool_service" if with_downstream else "worker_svc"
+    alert_comp = "checkout_api" if with_downstream else "worker_svc"
+    edges = [{"source": first_comp, "target": alert_comp, "relation": "feeds"}] if with_downstream else []
+    runs = (
+        [{
+            "run_id": "RUN-POOL-1",
+            "pipeline": first_comp,
+            "component": first_comp,
+            "status": "failed",
+            "started_at": "2026-12-23T10:08:00Z",
+            "ended_at": "2026-12-23T10:10:00Z",
+            "error_summary": error_msg,
+        }]
+        if with_downstream
+        else []
+    )
+    diff = (
+        f"--- a/{file_path}\n"
+        f"+++ b/{file_path}\n"
+        "@@ -1,1 +1,1 @@\n"
+        f"-{param}: {old_val}\n"
+        f"+{param}: {new_val}\n"
+    )
+    bundle = BundleAdapter().from_dict({
+        "bundle_id": f"LIMIT-{category.upper()}",
+        "metadata": {"title": f"Resource failure on {alert_comp}", "triggered_at": "2026-12-23T10:15:00Z"},
+        "alerts": [{
+            "alert_id": "ALT-L1",
+            "timestamp": "2026-12-23T10:15:00Z",
+            "component": alert_comp,
+            "severity": "critical",
+            "title": "Service degraded",
+            "message": f"Requests failing on {alert_comp}.",
+        }],
+        "lineage_edges": edges,
+        "pipeline_runs": runs,
+        "logs": [{
+            "log_id": "LOG-L1",
+            "timestamp": "2026-12-23T10:10:00Z",
+            "component": first_comp,
+            "level": "ERROR",
+            "message": error_msg,
+        }],
+        "changes": [{
+            "change_id": "CHG-L1",
+            "timestamp": "2026-12-23T10:00:00Z",
+            "component": first_comp,
+            "change_type": "config_change",
+            "summary": "Adjusted resource limit",
+            "file_path": file_path,
+            "diff": diff,
+        }],
+    })
+    settings = Settings(llm_provider="offline", artifacts_dir=tmp_path / "artifacts", decisions_dir=tmp_path / "decisions")
+    pkg, tr, _ = InvestigationEngine(settings).run(bundle, outcome_target="outcome_02")
+
+    assert pkg.detection.failure_class_id == "infra_config_change"
+    assert pkg.diagnosis.honest_uncertainty.is_uncertain is False
+    assert pkg.diagnosis.confidence_breakdown.final_score >= 0.70
+    assert pkg.diagnosis.verification_warnings == []
+    assert any(h.hypothesis_id == "H_CFG_PARAM" and h.status == "confirmed" for h in tr.hypotheses)
+    assert pkg.remediation is not None
+    assert pkg.remediation.applied is False
+    assert pkg.remediation.fix_type == "config_change"
+    assert pkg.remediation.title == f"Restore {param} to {old_val}"
+    assert pkg.remediation.minimal_diff is not None
+    assert f"-{param}: {new_val}" in pkg.remediation.minimal_diff
+    assert f"+{param}: {old_val}" in pkg.remediation.minimal_diff
+    assert len(pkg.remediation.validation_plan) >= 2
+    assert len(pkg.remediation.rollback_plan) >= 2
+
+
+def test_raised_limit_diff_does_not_confirm_exhaustion_and_live_cert_wording_passes(tmp_path: Path, monkeypatch):
+    from sentinelrca.llm.provider_adapter import HttpJSONLLMClient
+
+    # Raising pool_size (2 -> 40) must NOT corroborate connection pool exhaustion.
+    raised_bundle = BundleAdapter().from_dict({
+        "bundle_id": "RAISED-LIMIT-NEG",
+        "metadata": {"title": "DB pool error after increase", "triggered_at": "2026-12-23T10:15:00Z"},
+        "alerts": [{
+            "alert_id": "ALT-R1",
+            "timestamp": "2026-12-23T10:15:00Z",
+            "component": "checkout_api",
+            "severity": "critical",
+            "title": "DB pool errors",
+            "message": "Connection pool exhausted.",
+        }],
+        "logs": [{
+            "log_id": "LOG-R1",
+            "timestamp": "2026-12-23T10:10:00Z",
+            "component": "checkout_api",
+            "level": "ERROR",
+            "message": "FATAL: connection pool exhausted",
+        }],
+        "changes": [{
+            "change_id": "CHG-R1",
+            "timestamp": "2026-12-23T10:00:00Z",
+            "component": "checkout_api",
+            "change_type": "config_change",
+            "summary": "Increased pool limit",
+            "file_path": "config/db.yaml",
+            "diff": "--- a/config/db.yaml\n+++ b/config/db.yaml\n@@ -1,1 +1,1 @@\n-pool_size: 2\n+pool_size: 40\n",
+        }],
+    })
+    off_settings = Settings(llm_provider="offline", artifacts_dir=tmp_path / "off_a", decisions_dir=tmp_path / "off_d")
+    raised_pkg, _, _ = InvestigationEngine(off_settings).run(raised_bundle, outcome_target="outcome_02")
+    assert raised_pkg.diagnosis.honest_uncertainty.is_uncertain is True
+    assert raised_pkg.remediation is not None and raised_pkg.remediation.fix_type == "escalate"
+
+    # Unseen certificate wording ("server cert past its validity date"):
+    # offline escalates safely without brittle regexes, while live model mode diagnoses cleanly.
+    cert_bundle = BundleAdapter().from_dict({
+        "bundle_id": "CERT-VALIDITY-PHRASE",
+        "metadata": {"title": "TLS handshakes failing", "triggered_at": "2026-12-23T11:15:00Z"},
+        "alerts": [{
+            "alert_id": "ALT-C1",
+            "timestamp": "2026-12-23T11:15:00Z",
+            "component": "auth_edge",
+            "severity": "critical",
+            "title": "TLS errors",
+            "message": "Handshakes rejected on auth_edge.",
+        }],
+        "logs": [{
+            "log_id": "LOG-C1",
+            "timestamp": "2026-12-23T11:10:00Z",
+            "component": "auth_edge",
+            "level": "ERROR",
+            "message": "TLS handshake rejected: server cert past its validity date",
+        }],
+    })
+    cert_off_pkg, _, _ = InvestigationEngine(off_settings).run(cert_bundle, outcome_target="outcome_02")
+    assert cert_off_pkg.diagnosis.honest_uncertainty.is_uncertain is True
+
+    def live_cert_model(self, prompt_name, payload):
+        if prompt_name == "diagnose_rca":
+            return {
+                "causal_chain": [
+                    {
+                        "role": "root_cause",
+                        "component": "auth_edge",
+                        "description": "The server TLS certificate on auth_edge is past its validity date.",
+                        "citations": [{"evidence_id": "EV-002", "line": 1}],
+                    },
+                    {
+                        "role": "symptom",
+                        "component": "auth_edge",
+                        "description": "Inbound TLS handshakes are being rejected.",
+                        "citations": [{"evidence_id": "EV-002", "line": 1}],
+                    },
+                ]
+            }
+        if prompt_name == "recommend_remediation":
+            return {
+                "fix_type": "config_change",
+                "patch_strategy": "manual_action",
+                "title": "Renew and rotate the expired TLS certificate for auth_edge",
+                "target_repository": None,
+                "target_file": None,
+                "change_description": "Issue and install a valid TLS certificate for auth_edge.",
+                "justification": "Replaces the certificate that is past its validity date.",
+                "alternative_rejected": "Rejected reverting unrelated service settings.",
+                "expected_downtime": "None with graceful reload.",
+                "minimal_diff": None,
+                "impact_assessment": {
+                    "scope": "Scoped to auth_edge TLS termination.",
+                    "sla_impact": "Restores client TLS connectivity.",
+                    "operational_effect": "Reloads certificate secret cleanly.",
+                    "inaction_consequence": "Clients remain blocked on handshake.",
+                },
+                "risks": [
+                    {"description": "Missing intermediate CA chain can fail validation.", "likelihood": "low", "mitigation": "Verify full chain before reload."}
+                ],
+                "validation_plan": ["Check certificate expiry and run TLS handshake probe."],
+                "rollback_plan": ["Back up previous certificate bundle prior to rotation."],
+                "supporting_evidence_ids": ["EV-002"],
+            }
+        return None
+
+    monkeypatch.setattr(HttpJSONLLMClient, "complete_json", live_cert_model)
+    live_settings = Settings(llm_provider="adaption", artifacts_dir=tmp_path / "live_a", decisions_dir=tmp_path / "live_d")
+    cert_live_pkg, _, _ = InvestigationEngine(live_settings).run(cert_bundle, outcome_target="outcome_02")
+    assert cert_live_pkg.diagnosis.honest_uncertainty.is_uncertain is False
+    assert cert_live_pkg.diagnosis.confidence_breakdown.final_score >= 0.65
+    assert cert_live_pkg.remediation is not None
+    assert cert_live_pkg.remediation.applied is False
+    assert "renew" in cert_live_pkg.remediation.title.lower()
+
+
+
 
 
 

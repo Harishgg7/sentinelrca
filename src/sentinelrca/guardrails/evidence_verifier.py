@@ -52,6 +52,160 @@ def _identifies_component(
     return False
 
 
+_EXHAUSTION_ERR_RE: dict[str, re.Pattern[str]] = {
+    "pools": re.compile(
+        r"\b(?:connection\s+pool\s+(?:exhausted|full|timeout|starved)|pool\s+exhausted|"
+        r"no\s+(?:free\s+|available\s+)?connections?(?:\s+in\s+pool)?|"
+        r"too\s+many\s+(?:clients|connections)|max_connections|connection\s+limit\s+(?:reached|exceeded)|"
+        r"(?:worker|thread)\s+pool\s+exhausted|queuepool\s+limit)\b",
+        re.I,
+    ),
+    "memory": re.compile(
+        r"\b(?:oomkilled|oom[\s_-]?kill(?:ed)?|out\s+of\s+memory|cannot\s+allocate\s+memory|"
+        r"memoryerror|heap\s+space|memory\s+limit\s+exceeded|exceeded\s+memory|outofmemoryerror)\b",
+        re.I,
+    ),
+    "file_handles": re.compile(
+        r"\b(?:too\s+many\s+open\s+files|emfile|enfile|"
+        r"file\s+(?:descriptor|handle)s?\s+(?:limit|exhausted|exceeded)|"
+        r"nofile\s+(?:limit|exceeded)|out\s+of\s+file\s+(?:descriptors|handles))\b",
+        re.I,
+    ),
+    "quotas": re.compile(
+        r"\b(?:quota\s+exceeded|resourceexhausted|resource_exhausted|"
+        r"(?:rate|concurrency|slot)[\s_-]?limit\s+(?:reached|exceeded)|"
+        r"slot\s+quota|throttl(?:ed|ing)|limit\s+exceeded)\b",
+        re.I,
+    ),
+}
+_UNIT_MULTIPLIERS: dict[str, float] = {
+    "": 1.0,
+    "b": 1.0,
+    "byte": 1.0,
+    "bytes": 1.0,
+    "k": 1024.0,
+    "kb": 1000.0,
+    "ki": 1024.0,
+    "kib": 1024.0,
+    "m": 1024.0 ** 2,
+    "mb": 1000.0 ** 2,
+    "mi": 1024.0 ** 2,
+    "mib": 1024.0 ** 2,
+    "g": 1024.0 ** 3,
+    "gb": 1000.0 ** 3,
+    "gi": 1024.0 ** 3,
+    "gib": 1024.0 ** 3,
+    "t": 1024.0 ** 4,
+    "tb": 1000.0 ** 4,
+    "ti": 1024.0 ** 4,
+    "tib": 1024.0 ** 4,
+}
+
+
+def _parse_numeric_quantity(raw: str) -> float | None:
+    cleaned = raw.strip().strip("\"',;").strip()
+    m = re.match(r"^([0-9]+(?:\.[0-9]+)?)\s*([a-zA-Z]*)$", cleaned)
+    if not m:
+        return None
+    mult = _UNIT_MULTIPLIERS.get(m.group(2).lower())
+    if mult is None:
+        return None
+    return float(m.group(1)) * mult
+
+
+def _classify_limit_parameter(param: str) -> str | None:
+    low = param.lower()
+    if any(tok in low for tok in ("pool", "conn", "thread", "worker", "semaphore")) and any(
+        tok in low for tok in ("pool", "size", "limit", "max", "cap", "count", "conns", "workers", "threads", "concurrency")
+    ):
+        return "pools"
+    if any(tok in low for tok in ("mem", "heap", "rss", "xmx", "ram")):
+        return "memory"
+    if any(tok in low for tok in ("nofile", "open_file", "file_handle", "file_descriptor", "max_files", "fd_limit", "ulimit")):
+        return "file_handles"
+    if any(tok in low for tok in ("quota", "slot", "rate_limit", "concurrency", "burst", "limit", "cap", "budget", "throughput")):
+        return "quotas"
+    return None
+
+
+def extract_lowered_limits(diff_text: str) -> list[tuple[str, str, str, str]]:
+    """Return `(param, category, old_val, new_val)` for lowered resource limits in a diff."""
+    if not diff_text.strip():
+        return []
+    removed: dict[str, tuple[str, float]] = {}
+    added: dict[str, tuple[str, float]] = {}
+    assign_re = re.compile(r'^([+-])\s*["\']?([A-Za-z_][\w.-]*)["\']?\s*[:=]\s*([^#\n]+?)(?:\s*#.*)?$')
+    for line in diff_text.splitlines():
+        if line.startswith(("+++ ", "--- ")):
+            continue
+        m = assign_re.match(line)
+        if not m:
+            continue
+        sign, key, raw_val = m.group(1), m.group(2), m.group(3).strip().rstrip(",")
+        val = _parse_numeric_quantity(raw_val)
+        if val is None:
+            continue
+        target_map = removed if sign == "-" else added
+        target_map[key] = (raw_val.strip("\"'"), val)
+
+    out: list[tuple[str, str, str, str]] = []
+    for key, (old_disp, old_num) in removed.items():
+        if key not in added:
+            continue
+        new_disp, new_num = added[key]
+        cat = _classify_limit_parameter(key)
+        if cat and old_num > 0 and new_num < old_num:
+            out.append((key, cat, old_disp, new_disp))
+    return out
+
+
+def matching_lowered_limits(diff_text: str, error_text: str) -> list[tuple[str, str, str, str]]:
+    """Filter lowered limit changes to those matching an observed exhaustion error category."""
+    if not error_text.strip():
+        return []
+    return [
+        entry
+        for entry in extract_lowered_limits(diff_text)
+        if _EXHAUSTION_ERR_RE[entry[1]].search(error_text)
+    ]
+
+
+def diff_has_config_evidence(text: str, source_type: str = "change") -> bool:
+    """Return True when a change or git_diff item carries an actual config parameter diff."""
+    if source_type not in {"change", "git_diff"}:
+        return False
+    has_diff_markers = ("@@" in text or "--- diff ---" in text or "diff --git " in text)
+    if not has_diff_markers:
+        return False
+    assigns = any(
+        re.match(r'^[+-]\s*["\']?[A-Za-z_][\w.-]*["\']?\s*[:=]\s*\S', line)
+        and not line.startswith(("+++ ", "--- "))
+        for line in text.splitlines()
+    )
+    if not assigns:
+        return False
+    if "[config_change]" in text or "[infra_change]" in text or extract_lowered_limits(text):
+        return True
+    return bool(
+        re.search(
+            r"(?:\+\+\+\s+b/|file=|files=)[^\n]*\.(?:ya?ml|json|toml|ini|env|conf|cfg|tf|tfvars|properties)\b",
+            text,
+            re.I,
+        )
+    )
+
+
+def effective_evidence_sources(items: list[EvidenceItem]) -> set[str]:
+    """Distinct source types represented by unflagged items (including unified config diffs)."""
+    sources = {ev.source_type for ev in items if not ev.injection_flagged}
+    if "config" not in sources and any(
+        not ev.injection_flagged and diff_has_config_evidence(ev.content, ev.source_type)
+        for ev in items
+    ):
+        sources.add("config")
+    return sources
+
+
 class EvidenceVerifier:
     """Checks that every RCA claim cites real retrieved evidence and calibrates confidence."""
 
@@ -66,6 +220,7 @@ class EvidenceVerifier:
         telemetry_gaps: list[str] | None = None,
         suppressed_alert_ids: list[str] | None = None,
         duplicate_alert_ids: list[str] | None = None,
+        model_grounded_root_cause: bool = False,
     ) -> tuple[list[CausalLink], list[str], ConfidenceBreakdown, HonestUncertainty]:
         by_id = {ev.evidence_id: ev for ev in evidence_catalog}
         warnings: list[str] = []
@@ -152,7 +307,7 @@ class EvidenceVerifier:
             for ev in evidence_catalog
             if not (ev.source_type == "alert" and ev.source_ref in suppressed)
         ]
-        distinct_sources = {ev.source_type for ev in active_evidence if not ev.injection_flagged}
+        distinct_sources = effective_evidence_sources(active_evidence)
         evidence_coverage = min(1.0, len(active_evidence) / max(1, req.min_evidence_items + 2))
         source_diversity = min(1.0, len(distinct_sources) / max(1, req.min_distinct_sources + 2))
 
@@ -163,6 +318,10 @@ class EvidenceVerifier:
             hypothesis_separation = max(0.0, min(1.0, 0.5 * top + 0.5 * (top - runner_up + 0.25)))
         else:
             hypothesis_separation = 0.2
+
+        has_verified_root_cause = any(c.verified and c.role == "root_cause" for c in verified_chain)
+        if model_grounded_root_cause and has_verified_root_cause and not any(h.status == "confirmed" for h in hypotheses):
+            hypothesis_separation = max(hypothesis_separation, 0.75)
 
         verification_pass_rate = (
             (valid_citations / total_citations) if total_citations > 0 else (0.0 if not is_false_alarm else 0.8)
@@ -245,7 +404,12 @@ class EvidenceVerifier:
             not confirmed_hyps
             or max(h.score for h in conflicting_hyps) >= top_hyp_score - 0.15
         )
-        no_confirmed_hypothesis = (not is_false_alarm) and (not confirmed_hyps)
+        has_verified_root_cause = any(c.verified and c.role == "root_cause" for c in verified_chain)
+        no_confirmed_hypothesis = (
+            (not is_false_alarm)
+            and (not confirmed_hyps)
+            and not (model_grounded_root_cause and has_verified_root_cause and not missing_sources and not gaps and not unresolved_contradiction)
+        )
 
         missing_evidence: list[str] = []
         for s in missing_sources:

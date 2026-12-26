@@ -6,6 +6,7 @@ correlates changes & past incidents, traces blast radius, and builds a timeline.
 
 from __future__ import annotations
 
+from sentinelrca.guardrails.evidence_verifier import effective_evidence_sources
 from sentinelrca.models.package import LineageSubgraph, TimelineEvent
 from sentinelrca.models.trace import HypothesisRecord
 from sentinelrca.orchestrator.stages.hypothesis_checks import hypothesis_checks
@@ -111,10 +112,18 @@ def _evaluate_hypotheses(state: InvestigationState) -> None:
         hyp.refuting_evidence_ids = list(dict.fromkeys(
             citation for check in refuting for citation in facts[check]
         ))
-        coverage = len({
+        has_config_diff = any(
+            ev.component == first and not ev.injection_flagged and ev.source_type in {"change", "git_diff"}
+            and "config" in effective_evidence_sources([ev])
+            for ev in ledger.items
+        )
+        first_sources = {
             ev.source_type for ev in ledger.items
-            if ev.component == first and not ev.injection_flagged and ev.source_type in tpl.primary_sources
-        }) / max(1, len(tpl.primary_sources))
+            if ev.component == first and not ev.injection_flagged
+        }
+        if has_config_diff:
+            first_sources.add("config")
+        coverage = len(first_sources & set(tpl.primary_sources)) / max(1, len(tpl.primary_sources))
         observed = [
             f"{check.replace('_', ' ')} ({', '.join(facts[check])})"
             for check in supporting + refuting
@@ -238,7 +247,7 @@ def run_investigate(state: InvestigationState, targeted_missing: list[str] | Non
 
     # Check playbook critical sources for genuine telemetry gaps
     state.telemetry_gaps.clear()
-    present_sources = {ev.source_type for ev in state.ledger.items if not ev.injection_flagged}
+    present_sources = effective_evidence_sources(state.ledger.items)
     for src in state.playbook.evidence_requirements.critical_sources:
         gap_msg = f"Missing critical telemetry source '{src}' in incident bundle."
         if src not in present_sources and gap_msg not in state.telemetry_gaps:

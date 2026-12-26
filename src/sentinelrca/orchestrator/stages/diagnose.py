@@ -7,7 +7,9 @@ confidence with honest uncertainty detection.
 
 from __future__ import annotations
 
-from sentinelrca.guardrails.evidence_verifier import EvidenceVerifier
+import re
+
+from sentinelrca.guardrails.evidence_verifier import EvidenceVerifier, effective_evidence_sources
 from sentinelrca.guardrails.injection_scanner import fence_untrusted
 from sentinelrca.llm.offline_analyzer import OfflineStructuralAnalyzer
 from sentinelrca.llm.response_models import ModelFinding
@@ -30,9 +32,48 @@ def _numbered_evidence(items: list[EvidenceItem]) -> tuple[str, dict[str, tuple[
     return "\n\n".join(blocks), shown
 
 
+_GENERIC_FAILURE_MSG_RE = re.compile(
+    r"^(?:worker|process|job|task|daemon|service|pipeline|run|container)?\s*"
+    r"(?:exited|terminated|stopped|failed|crashed|aborted|errored|died)"
+    r"(?:\s+(?:unexpectedly|abnormally|with\s+(?:non-zero\s+)?(?:exit\s+)?(?:code|status)\s*-?\d+))?\.?$",
+    re.I,
+)
+_EXTERNAL_CAUSE_CLAIM_RE = re.compile(
+    r"\b(?:change|changed|deploy(?:ed|ment)?|commit|rollback|revert(?:ed)?|"
+    r"config(?:uration)?\s+(?:regression|change|update|drift)|upstream\s+(?:outage|delay|failure)|"
+    r"iam\s+(?:policy|role)|permission\s+revoked)\b",
+    re.I,
+)
+
+
+def _extract_core_log_message(content: str) -> str:
+    line = content.splitlines()[0].strip()
+    m = re.search(r"\]\s+\S+\s+\([^)]+\):\s*(.+)", line)
+    if m:
+        line = m.group(1)
+    m_err = re.search(r"\berror=([^|]+)", line)
+    if m_err:
+        line = m_err.group(1)
+    return line.split(" | ")[0].strip()
+
+
+def _cited_evidence_is_generic_only(cited: dict[str, EvidenceItem]) -> bool:
+    detail_items = [ev for ev in cited.values() if ev.source_type not in {"alert", "lineage", "ticket", "past_incident"}]
+    if not detail_items:
+        return True
+    for ev in detail_items:
+        if ev.source_type not in {"log", "run_metadata"}:
+            return False
+        msg = _extract_core_log_message(ev.content)
+        if not msg or not _GENERIC_FAILURE_MSG_RE.match(msg):
+            return False
+    return True
+
+
 def _ground_model_chain(
     state: InvestigationState, raw_chain: list[object], shown: dict[str, tuple[EvidenceItem, list[str]]], *,
     insufficient_evidence: bool,
+    has_confirmed_hypothesis: bool,
 ) -> list[CausalLink]:
     assert state.detection is not None
     origin = state.detection.first_affected_component
@@ -69,6 +110,14 @@ def _ground_model_chain(
                 for item in cited.values()
             ):
                 raise ValueError("Root cause lacks a source tied to the affected component")
+            if not has_confirmed_hypothesis:
+                if _cited_evidence_is_generic_only(cited):
+                    raise ValueError("Cited evidence only states a generic failure without an underlying cause")
+                if _EXTERNAL_CAUSE_CLAIM_RE.search(finding.description) and not any(
+                    item.source_type in {"change", "git_diff", "git_log", "config", "source_data", "lineage"}
+                    for item in cited.values()
+                ):
+                    raise ValueError("Root cause attributes failure to an unretrieved change, config, or upstream event")
         if finding.role == "symptom" and (
             finding.component not in symptom_components
             or not any(item.component == finding.component for item in cited.values())
@@ -92,6 +141,7 @@ def run_diagnose(state: InvestigationState) -> list[str]:
     symptom_summary: str | None = None
     root_cause_summary: str | None = None
     causal_chain: list[CausalLink] = []
+    model_grounded_root_cause = False
 
     # Optional external LLM synthesis over strictly redacted, fenced evidence
     if state.llm.provider != "offline" and not state.detection.is_false_alarm:
@@ -99,7 +149,7 @@ def run_diagnose(state: InvestigationState) -> list[str]:
             item for item in state.ledger.items if item.source_type != "alert"
             or item.source_ref in state.detection.grouped_alert_ids
         ])
-        available_sources = {item.source_type for item, _ in shown.values()}
+        available_sources = effective_evidence_sources([item for item, _ in shown.values()])
         missing = [source for source in state.playbook.evidence_requirements.critical_sources
                    if source not in available_sources]
         has_confirmed_hypothesis = any(h.status == "confirmed" for h in state.hypotheses)
@@ -126,7 +176,8 @@ def run_diagnose(state: InvestigationState) -> list[str]:
             try:
                 causal_chain = _ground_model_chain(
                     state, llm_out["causal_chain"], shown,
-                    insufficient_evidence=bool(missing or state.telemetry_gaps or not has_confirmed_hypothesis),
+                    insufficient_evidence=bool(missing or state.telemetry_gaps),
+                    has_confirmed_hypothesis=has_confirmed_hypothesis,
                 )
             except ValueError as exc:
                 state.emit(
@@ -136,6 +187,7 @@ def run_diagnose(state: InvestigationState) -> list[str]:
                 )
             else:
                 root_cause_summary = next((link.description for link in causal_chain if link.role == "root_cause"), None)
+                model_grounded_root_cause = root_cause_summary is not None
                 symptom_summary = causal_chain[-1].description
                 state.emit("diagnose", "verification_check", f"Accepted {len(causal_chain)} model finding(s) with numbered evidence citations.")
 
@@ -161,6 +213,7 @@ def run_diagnose(state: InvestigationState) -> list[str]:
         telemetry_gaps=state.telemetry_gaps,
         suppressed_alert_ids=state.detection.suppressed_noise_ids,
         duplicate_alert_ids=state.detection.duplicate_alert_ids,
+        model_grounded_root_cause=model_grounded_root_cause,
     )
 
     if uncertainty.is_uncertain:

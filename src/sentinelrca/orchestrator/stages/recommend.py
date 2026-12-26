@@ -204,11 +204,12 @@ def run_recommend(state: InvestigationState) -> None:
         except ValueError as exc:
             proposal.minimal_diff = None
             proposal.patch_strategy = "manual_action"
-            proposal.title = f"Verify the proposed change in {proposal.target_file or state.detection.first_affected_component}"
-            proposal.change_description = (
-                "Obtain the current target file and have its owner prepare and validate the change in staging. "
-                "A patch preview was withheld because it failed validation."
-            )
+            if not proposal.title.startswith("Restore "):
+                proposal.title = f"Verify the proposed change in {proposal.target_file or state.detection.first_affected_component}"
+                proposal.change_description = (
+                    "Obtain the current target file and have its owner prepare and validate the change in staging. "
+                    "A patch preview was withheld because it failed validation."
+                )
             state.emit("recommend", "verification_check", "Withheld patch preview: " + str(exc))
 
     # Double-enforce non-applied invariant
