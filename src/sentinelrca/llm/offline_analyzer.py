@@ -609,6 +609,235 @@ def build_impact_assessment(
     )
 
 
+_CERT_EXPIRED_RE = re.compile(
+    r"\b(?:expired\s+(?:[a-z0-9_/-]+\s+){0,2}(?:token|certificate|cert|credential|secret|api[\s_-]?key)|"
+    r"(?:token|certificate|cert|credential|secret|api[\s_-]?key)s?(?:\s+[a-z0-9_/-]+){0,2}(?:\s+has|\s+have)?\s+expired|"
+    r"certificate[\s_-]?expired|cert(?:ificate)?[\s_-]?expired|x509:\s*certificate\s+has\s+expired|"
+    r"ssl(?:v3)?_alert_certificate_expired)\b",
+    re.I,
+)
+_STORAGE_EXHAUSTION_RE = re.compile(
+    r"\b(?:disk\s+(?:is\s+)?full|no\s+space\s+left(?:\s+on\s+device)?|enospc|"
+    r"filesystem\s+full|out\s+of\s+disk(?:\s+space)?|inode(?:s)?\s+(?:exhausted|full)|disk\s+quota\s+exceeded)\b",
+    re.I,
+)
+_CAPACITY_EXHAUSTION_RE = re.compile(
+    r"\b(?:oomkilled|out\s+of\s+memory|cannot\s+allocate\s+memory|memoryerror|"
+    r"quota\s+exceeded|resourceexhausted|connection\s+pool\s+exhausted|too\s+many\s+open\s+files|emfile)\b",
+    re.I,
+)
+
+
+def _propose_without_change(
+    *,
+    bundle: IncidentBundle,
+    playbook: Playbook,
+    first_component: str,
+    impacted: list[str],
+    supporting_evs: list[str],
+    fault_corpus: str,
+    confirmed_hyp_ids: set[str],
+) -> RemediationProposal:
+    """Build a grounded remediation when verified fault evidence contains no recent change."""
+    sla_steps = _sla_validation_steps(bundle, impacted)
+    target_repo = bundle.metadata.repository
+
+    if _STORAGE_EXHAUSTION_RE.search(fault_corpus):
+        fix_type: FixType = "infra_change"
+        title = f"Check disk usage on {first_component} and free or add space"
+        desc = (
+            f"Telemetry on {first_component} reports storage exhaustion with no preceding setting or code change. "
+            "Inspect filesystem and inode usage, prune expired logs or temporary artifacts, or expand volume capacity before retrying failed jobs."
+        )
+        justification = (
+            f"Directly addresses verified storage exhaustion on {first_component} without altering healthy settings."
+        )
+        alt_rejected = (
+            "Rejected restoring or reverting a pipeline setting because no configuration, parameter, or code change exists in the incident evidence."
+        )
+        raw_risks = [
+            "Deleting unverified files could remove active state, WAL, or checkpoint data needed for recovery.",
+            "Expanding persistent storage increases infrastructure cost and may require volume reconciliation.",
+        ]
+        validation = [
+            f"Verify free disk and inode capacity on {first_component} stays comfortably above warning thresholds (< 75% used).",
+            f"Re-run health checks or a staging task on {first_component} and confirm zero out-of-space errors.",
+            *sla_steps,
+        ]
+        rollback = [
+            "Move large log or temporary files to temporary/cold storage before permanent removal so artifacts can be restored if needed.",
+            "If provisioned volume expansion triggers quota alerts, revert the extra volume allocation after disk cleanup finishes.",
+        ]
+    elif "H_AUTH_CRED" in confirmed_hyp_ids or _CERT_EXPIRED_RE.search(fault_corpus):
+        fix_type = "config_change"
+        title = f"Renew and rotate expired TLS certificate or credential for {first_component}"
+        desc = (
+            f"Error logs on {first_component} show an expired TLS certificate or authentication credential with no preceding deployment change. "
+            "Issue or renew the certificate/credential, verify the full trust chain in staging, and reload secrets cleanly."
+        )
+        justification = (
+            f"Directly resolves the expired certificate/credential fault in {first_component} without inventing an unrecorded deployment change."
+        )
+        alt_rejected = (
+            "Rejected reverting configuration or pipeline settings because credential/certificate expiration occurred over time rather than from a config change."
+        )
+        raw_risks = [
+            "Missing intermediate CA certificates or mismatched key pairs can extend handshake failures during rotation.",
+            "Workers holding cached TLS/secret handles may reject requests until reloaded cleanly.",
+        ]
+        validation = [
+            f"Inspect certificate validity window (notAfter) and trust-chain verification for {first_component} in staging.",
+            f"Execute a TLS/auth smoke check against {first_component} and confirm zero expiration or handshake errors.",
+            *sla_steps,
+        ]
+        rollback = [
+            f"Back up the existing keystore/secret revision for {first_component} before rotating the renewed certificate.",
+            "If the newly issued certificate fails trust validation, restore the backed-up secret revision while re-issuing from the CA.",
+        ]
+    elif playbook.id == "api_ratelimit_dependency" or re.search(r"\b(?:429|rate[\s_-]?limit|too many requests)\b", fault_corpus, re.I):
+        fix_type = "config_change"
+        title = f"Reduce request concurrency and enable backoff on {first_component}"
+        desc = (
+            f"Telemetry on {first_component} shows external rate limiting with no preceding config change. "
+            "Lower client concurrency and enable exponential backoff with jitter in staging before resuming backlog drain."
+        )
+        justification = (
+            f"Reduces outbound request pressure from {first_component} against upstream API limits without guessing unrecorded changes."
+        )
+        alt_rejected = (
+            "Rejected reverting unrelated configuration settings because no code or config change preceded the 429 burst."
+        )
+        raw_risks = [
+            "Tighter concurrency limits slow backlog drain during catch-up windows.",
+            "Insufficient jitter on retries can prolong upstream rate-limit throttling.",
+        ]
+        validation = [
+            f"Validate {first_component} under throttled staging traffic and require HTTP 429 error rate < 1%.",
+            f"Confirm queued work on {first_component} drains within SLA buffer.",
+            *sla_steps,
+        ]
+        rollback = [
+            f"Capture baseline client concurrency settings for {first_component} before applying throttling limits.",
+            "If backlog grows unacceptably in staging, restore the recorded concurrency settings and stagger scheduled triggers.",
+        ]
+    elif _CAPACITY_EXHAUSTION_RE.search(fault_corpus) or playbook.id == "gcp_service_degradation":
+        fix_type = "infra_change"
+        title = f"Inspect resource saturation on {first_component} and adjust capacity or batch size"
+        desc = (
+            f"Telemetry on {first_component} reports memory, quota, or pool exhaustion with no preceding setting change. "
+            "Profile peak workload growth and either reduce batch/concurrency pressure or allocate additional capacity cleanly."
+        )
+        justification = (
+            f"Addresses verified resource saturation in {first_component} driven by workload/quota limits rather than a config regression."
+        )
+        alt_rejected = (
+            "Rejected restoring a prior configuration setting because no config, parameter, or code change exists in the incident evidence."
+        )
+        raw_risks = [
+            "Increasing compute, memory, or slot reservations raises runtime infrastructure cost.",
+            "Smaller batch sizes can extend total job completion time during backfill catch-up.",
+        ]
+        validation = [
+            f"Replay a bounded workload in staging on {first_component} and confirm resource saturation stays below warning thresholds.",
+            "Verify zero OOM, quota, or pool-exhaustion errors across consecutive runs.",
+            *sla_steps,
+        ]
+        rollback = [
+            f"Record current resource/quota allocations for {first_component} before testing any adjustment.",
+            "If saturation persists or cost spikes in staging, restore the recorded allocation and split input batches further.",
+        ]
+    elif involves_networking(fault_corpus):
+        fix_type = "infra_change"
+        title = f"Verify DNS resolution and endpoint connectivity for {first_component}"
+        desc = (
+            f"Connectivity errors on {first_component} occurred without a recorded change in evidence. "
+            "Check DNS resolution, target service health, and network routing policies before making any configuration edits."
+        )
+        justification = (
+            f"Isolates external or host-level connectivity faults on {first_component} without speculating on unrecorded settings."
+        )
+        alt_rejected = (
+            "Rejected reverting local configuration because no related change record appears in the incident evidence."
+        )
+        raw_risks = [
+            "DNS TTL caching or endpoint failover delays can prolong transient unavailability.",
+            "Unverified routing or firewall edits risk disrupting adjacent healthy services.",
+        ]
+        validation = [
+            f"Run DNS lookup and TCP reachability checks from {first_component} to the target endpoint.",
+            f"Confirm zero connectivity or name-resolution errors on {first_component} after verification.",
+            *sla_steps,
+        ]
+        rollback = [
+            f"Snapshot current resolver/network routing settings on {first_component} prior to any manual correction.",
+            "Restore the captured snapshot immediately if connectivity checks degrade further.",
+        ]
+    else:
+        fix_type = "infra_change"
+        title = f"Investigate and mitigate verified fault on {first_component}"
+        desc = (
+            f"Verified telemetry on {first_component} indicates an operational fault with no preceding setting or code change. "
+            "Validate and mitigate the reported error condition on the affected host/service without reverting healthy settings."
+        )
+        justification = (
+            f"Targets the specific verified fault on {first_component} directly without fabricating an unsupported setting restore."
+        )
+        alt_rejected = (
+            "Rejected restoring a prior configuration or pipeline setting because no change exists in the incident evidence."
+        )
+        raw_risks = [
+            "Mitigating without full historical context could require follow-up tuning.",
+            "Service restart or drain during recovery may briefly delay in-flight tasks.",
+        ]
+        validation = [
+            f"Confirm the verified error signal on {first_component} clears in staging or health checks.",
+            "Verify downstream services remain healthy on the next scheduled poll.",
+            *sla_steps,
+        ]
+        rollback = [
+            f"Capture current host and runtime state on {first_component} before manual intervention.",
+            "Revert any temporary mitigation steps immediately if error rates fail to improve.",
+        ]
+
+    filtered_risks = filter_contextual_risks(
+        raw_risks,
+        diagnosis_text=fault_corpus,
+        diff_text=None,
+        target_file=None,
+    )
+    risk_items = [_build_risk_assessment(r, fix_type, "manual_action") for r in filtered_risks]
+
+    return RemediationProposal(
+        applied=False,
+        label="PROPOSED — NOT APPLIED",
+        fix_type=fix_type,
+        patch_strategy="manual_action",
+        title=title,
+        target_repository=target_repo,
+        target_file=None,
+        change_description=desc,
+        justification=justification,
+        alternative_rejected=alt_rejected,
+        expected_downtime=_expected_downtime_for(fix_type, "manual_action"),
+        minimal_diff=None,
+        impact_assessment=build_impact_assessment(
+            bundle=bundle,
+            first_component=first_component,
+            impacted=impacted,
+            fix_type=fix_type,
+            patch_strategy="manual_action",
+            target_file=None,
+            is_false_alarm=False,
+            is_uncertain=False,
+        ),
+        risks=risk_items,
+        impacted_components=impacted,
+        validation_plan=validation,
+        rollback_plan=rollback,
+        supporting_evidence_ids=supporting_evs,
+    )
+
+
 class OfflineStructuralAnalyzer:
     """Produces concise, evidence-grounded hypotheses, causal chains, and minimal proposals."""
 
@@ -822,6 +1051,7 @@ class OfflineStructuralAnalyzer:
         is_uncertain: bool,
         missing_evidence: list[str],
         diagnosis: DiagnosisSummary | None = None,
+        hypotheses: list[HypothesisRecord] | None = None,
     ) -> RemediationProposal:
         impacted = list(dict.fromkeys([first_component] + downstream_impacted))
 
@@ -963,6 +1193,29 @@ class OfflineStructuralAnalyzer:
             eid for eid in supporting_evs
             if (ev := ledger.get(eid)) and not ev.injection_flagged and ev.source_type not in {"change", "git_diff"}
         ]
+        confirmed_hyp_ids = {h.hypothesis_id for h in (hypotheses or []) if h.status == "confirmed"}
+
+        if not chosen_change and not chosen_commit and not git_fallback and playbook.id != "data_quality_source":
+            fault_parts = [
+                ev.content
+                for ev in ledger.items
+                if not ev.injection_flagged
+                and ev.component == first_component
+                and ev.source_type in {"log", "run_metadata", "metric", "config", "source_data"}
+            ]
+            if diagnosis is not None:
+                fault_parts.extend([diagnosis.root_cause_summary, diagnosis.symptom_summary])
+            if not supporting_evs:
+                supporting_evs = _pick_evidence_ids(ledger, ["log", "run_metadata", "metric", "alert"], limit=3)
+            return _propose_without_change(
+                bundle=bundle,
+                playbook=playbook,
+                first_component=first_component,
+                impacted=impacted,
+                supporting_evs=supporting_evs,
+                fault_corpus="\n".join(fault_parts),
+                confirmed_hyp_ids=confirmed_hyp_ids,
+            )
         if chosen_change:
             target_repo = chosen_change.repository or target_repo
             target_file = chosen_change.file_path
@@ -1004,21 +1257,75 @@ class OfflineStructuralAnalyzer:
             else git_fallback[0].source_ref if git_fallback
             else None
         )
-        title, desc, validation, rollback = _tailor_remediation_plan(
-            bundle=bundle,
-            playbook=playbook,
-            fix_type=fix_type,
-            patch_strategy=patch_strategy,
-            first_component=first_component,
-            impacted=impacted,
-            target_file=target_file,
-            minimal_diff=minimal_diff,
-            change_ref=change_ref,
-            title=title,
-            desc=desc,
-            validation=validation,
-            rollback=rollback,
-        )
+        auth_net_override = False
+        auth_cred_override = False
+        if playbook.id == "auth_permissions_connectivity":
+            diag_snippet = "\n".join([
+                chosen_change.summary if chosen_change else "",
+                *(
+                    ev.content
+                    for ev in ledger.items
+                    if not ev.injection_flagged and ev.source_type in {"log", "change", "config"}
+                ),
+            ])
+            if "H_AUTH_NET" in confirmed_hyp_ids or involves_networking(diag_snippet, minimal_diff, target_file):
+                auth_net_override = True
+                fix_type = (
+                    "config_change"
+                    if (target_file or (chosen_change and chosen_change.change_type in {"config_change", "code_deploy"}))
+                    else "infra_change"
+                )
+                if not minimal_diff:
+                    title = f"Revert or correct DNS/network change ({change_ref or first_component}) on {first_component}"
+                    desc = (
+                        f"Evidence links connectivity/DNS failures on {first_component} to change {change_ref or 'before onset'}. "
+                        "Restore the prior working host/endpoint or firewall rule after validating resolution in staging."
+                    )
+                elif target_file:
+                    title = f"Revert DNS/network change in {target_file}"
+                validation = [
+                    f"Run DNS resolution and TCP connectivity checks from {first_component} to the target endpoint in staging.",
+                    f"Confirm zero host-resolution or connection errors on {first_component} across the next poll interval.",
+                    *_sla_validation_steps(bundle, impacted),
+                ]
+                rollback = [
+                    f"Capture the current DNS, host, and network policy snapshot for {target_file or first_component} before edits.",
+                    f"If connectivity checks degrade, immediately restore the captured snapshot for {change_ref or first_component}.",
+                ]
+            elif "H_AUTH_CRED" in confirmed_hyp_ids and "H_AUTH_IAM" not in confirmed_hyp_ids:
+                auth_cred_override = True
+                fix_type = "config_change"
+                title = f"Renew and rotate expired certificate or credential for {first_component}"
+                desc = (
+                    f"Renew the expired TLS certificate or authentication credential for {first_component}, verify its trust chain, "
+                    "and validate clean handshakes in staging."
+                )
+                validation = [
+                    f"Inspect certificate expiry and trust chain validity for {first_component} in staging.",
+                    f"Confirm zero authentication or handshake failures on {first_component} during smoke checks.",
+                    *_sla_validation_steps(bundle, impacted),
+                ]
+                rollback = [
+                    f"Back up the current credential/keystore secret for {target_file or first_component} before rotation.",
+                    "Restore the backed-up secret revision if renewed trust validation fails.",
+                ]
+
+        if not auth_net_override and not auth_cred_override:
+            title, desc, validation, rollback = _tailor_remediation_plan(
+                bundle=bundle,
+                playbook=playbook,
+                fix_type=fix_type,
+                patch_strategy=patch_strategy,
+                first_component=first_component,
+                impacted=impacted,
+                target_file=target_file,
+                minimal_diff=minimal_diff,
+                change_ref=change_ref,
+                title=title,
+                desc=desc,
+                validation=validation,
+                rollback=rollback,
+            )
 
         if patch_strategy == "forward_fix":
             justification = (
@@ -1062,7 +1369,18 @@ class OfflineStructuralAnalyzer:
                 "Rejected unvalidated hotfixes or cluster-wide restarts that do not address the underlying root cause."
             )
 
-        raw_risks = list(pattern.risks) if pattern and pattern.risks else ["Review impact carefully before applying."]
+        if auth_net_override:
+            raw_risks = [
+                "Cached DNS TTL entries may delay full recovery until resolver caches expire.",
+                "Firewall or endpoint routing updates require security/network review before production rollout.",
+            ]
+        elif auth_cred_override:
+            raw_risks = [
+                "Mismatched intermediate CA chains can continue blocking TLS handshakes until corrected.",
+                "Worker processes caching old credentials may require a graceful reload.",
+            ]
+        else:
+            raw_risks = list(pattern.risks) if pattern and pattern.risks else ["Review impact carefully before applying."]
         diag_parts = []
         if diagnosis is not None:
             diag_parts.append(diagnosis.root_cause_summary)

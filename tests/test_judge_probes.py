@@ -955,6 +955,375 @@ def test_iam_fix_omits_firewall_risk_unless_networking_involved(tmp_path: Path):
     assert any("firewall" in r.description.lower() for r in net_pkg.remediation.risks)
 
 
+@pytest.mark.parametrize("variant", ["x509", "ssl_cert_with_failed_run"])
+def test_unseen_expired_tls_certificate_diagnosed_and_proposes_renewal(variant: str, tmp_path: Path):
+    log_msg = (
+        "x509: certificate has expired or is not yet valid on ingress listener"
+        if variant == "x509"
+        else "SSL handshake failed: TLS server cert expired 2h ago"
+    )
+    runs = (
+        [{
+            "run_id": "RUN-TLS-1",
+            "pipeline": "edge_tls_sync",
+            "component": "edge_tls_proxy",
+            "status": "failed",
+            "started_at": "2026-12-22T09:02:00Z",
+            "ended_at": "2026-12-22T09:02:10Z",
+            "error_summary": log_msg,
+        }]
+        if variant == "ssl_cert_with_failed_run"
+        else []
+    )
+    bundle = BundleAdapter().from_dict({
+        "bundle_id": f"UNSEEN-TLS-{variant}",
+        "metadata": {
+            "title": "HTTPS gateway requests failing",
+            "triggered_at": "2026-12-22T09:05:00Z",
+        },
+        "alerts": [{
+            "alert_id": "ALT-TLS-1",
+            "timestamp": "2026-12-22T09:05:00Z",
+            "component": "edge_tls_proxy",
+            "severity": "critical",
+            "title": "Upstream handshake failures",
+            "message": "Client connections are being rejected.",
+        }],
+        "logs": [{
+            "log_id": "LOG-TLS-1",
+            "timestamp": "2026-12-22T09:03:00Z",
+            "component": "edge_tls_proxy",
+            "level": "ERROR",
+            "message": log_msg,
+        }],
+        "pipeline_runs": runs,
+    })
+    settings = Settings(llm_provider="offline", artifacts_dir=tmp_path / "artifacts", decisions_dir=tmp_path / "decisions")
+    pkg, tr, _ = InvestigationEngine(settings).run(bundle, outcome_target="outcome_02")
+
+    assert pkg.detection.is_false_alarm is False
+    assert pkg.detection.failure_class_id == "auth_permissions_connectivity"
+    assert pkg.diagnosis.honest_uncertainty.is_uncertain is False
+    assert pkg.diagnosis.confidence_breakdown.final_score >= 0.65
+    assert any(h.hypothesis_id == "H_AUTH_CRED" and h.status == "confirmed" for h in tr.hypotheses)
+    assert pkg.remediation is not None
+    assert pkg.remediation.applied is False
+    assert pkg.remediation.fix_type != "escalate"
+    assert pkg.remediation.minimal_diff is None
+    assert "restore" not in pkg.remediation.title.lower()
+    assert any(tok in pkg.remediation.title.lower() for tok in ("certificate", "credential", "renew", "rotate"))
+    assert all("firewall" not in r.description.lower() for r in pkg.remediation.risks)
+
+
+@pytest.mark.parametrize("variant", ["same_component_nxdomain", "upstream_change_resolve_error"])
+def test_unseen_dns_host_change_diagnosed_without_config_snapshot(variant: str, tmp_path: Path):
+    if variant == "same_component_nxdomain":
+        change_comp, log_comp = "partner_fetcher", "partner_fetcher"
+        change_type = "infra_change"
+        change_summary = "Switched upstream endpoint hostname to feed-v2.internal"
+        log_msg = "DNS query failed: NXDOMAIN for feed-v2.internal"
+        edges = []
+    else:
+        change_comp, log_comp = "service_registry_cfg", "ledger_worker"
+        change_type = "config_change"
+        change_summary = "Updated Route53 CNAME host mapping for billing backend"
+        log_msg = "could not resolve host 'billing.internal': Name or service not known"
+        edges = [{"source": "service_registry_cfg", "target": "ledger_worker", "relation": "feeds"}]
+
+    bundle = BundleAdapter().from_dict({
+        "bundle_id": f"UNSEEN-DNS-{variant}",
+        "metadata": {
+            "title": "Outbound lookups failing after host update",
+            "triggered_at": "2026-12-22T10:15:00Z",
+        },
+        "alerts": [{
+            "alert_id": "ALT-DNS-1",
+            "timestamp": "2026-12-22T10:15:00Z",
+            "component": log_comp,
+            "severity": "high",
+            "title": "Backend unreachable",
+            "message": "Jobs are failing on host lookup.",
+        }],
+        "lineage_edges": edges,
+        "logs": [{
+            "log_id": "LOG-DNS-1",
+            "timestamp": "2026-12-22T10:10:00Z",
+            "component": log_comp,
+            "level": "ERROR",
+            "message": log_msg,
+        }],
+        "changes": [{
+            "change_id": "CHG-DNS-1",
+            "timestamp": "2026-12-22T10:02:00Z",
+            "component": change_comp,
+            "change_type": change_type,
+            "summary": change_summary,
+        }],
+    })
+    settings = Settings(llm_provider="offline", artifacts_dir=tmp_path / "artifacts", decisions_dir=tmp_path / "decisions")
+    pkg, tr, _ = InvestigationEngine(settings).run(bundle, outcome_target="outcome_02")
+
+    assert pkg.detection.is_false_alarm is False
+    assert pkg.detection.failure_class_id == "auth_permissions_connectivity"
+    assert pkg.detection.first_affected_component == change_comp
+    assert pkg.diagnosis.honest_uncertainty.is_uncertain is False
+    assert pkg.diagnosis.confidence_breakdown.final_score >= 0.65
+    assert any(h.hypothesis_id == "H_AUTH_NET" and h.status == "confirmed" for h in tr.hypotheses)
+    assert pkg.remediation is not None
+    assert pkg.remediation.applied is False
+    assert pkg.remediation.fix_type in {"config_change", "infra_change"}
+    assert "identity" not in pkg.remediation.title.lower()
+    assert "CHG-DNS-1" in f"{pkg.remediation.title} {pkg.remediation.change_description}"
+
+
+@pytest.mark.parametrize("variant", ["enospc_with_failed_run", "disk_full_logs_only"])
+def test_unseen_disk_full_never_restores_setting_and_proposes_storage_action(variant: str, tmp_path: Path):
+    if variant == "enospc_with_failed_run":
+        log_msg = "OSError: [Errno 28] No space left on device while writing /mnt/scratch/out.parquet"
+        runs = [{
+            "run_id": "RUN-DF-1",
+            "pipeline": "warehouse_compactor",
+            "component": "warehouse_compactor",
+            "status": "failed",
+            "started_at": "2026-12-22T11:02:00Z",
+            "ended_at": "2026-12-22T11:04:00Z",
+            "error_summary": "No space left on device (ENOSPC)",
+        }]
+    else:
+        log_msg = "Write failed on worker volume: disk full on /data mount"
+        runs = []
+
+    bundle = BundleAdapter().from_dict({
+        "bundle_id": f"UNSEEN-DISK-{variant}",
+        "metadata": {
+            "title": "Storage write failure on worker host",
+            "triggered_at": "2026-12-22T11:05:00Z",
+        },
+        "alerts": [{
+            "alert_id": "ALT-DF-1",
+            "timestamp": "2026-12-22T11:05:00Z",
+            "component": "warehouse_compactor",
+            "severity": "critical",
+            "title": "Batch write failure",
+            "message": "Compaction failed before commit.",
+        }],
+        "logs": [{
+            "log_id": "LOG-DF-1",
+            "timestamp": "2026-12-22T11:03:00Z",
+            "component": "warehouse_compactor",
+            "level": "ERROR",
+            "message": log_msg,
+        }],
+        "pipeline_runs": runs,
+    })
+    settings = Settings(llm_provider="offline", artifacts_dir=tmp_path / "artifacts", decisions_dir=tmp_path / "decisions")
+    pkg, _, _ = InvestigationEngine(settings).run(bundle, outcome_target="outcome_02")
+
+    assert pkg.detection.is_false_alarm is False
+    assert pkg.diagnosis.honest_uncertainty.is_uncertain is False
+    assert pkg.remediation is not None
+    assert pkg.remediation.applied is False
+    assert pkg.remediation.minimal_diff is None
+    assert pkg.remediation.fix_type != "escalate"
+    assert "restore" not in pkg.remediation.title.lower()
+    assert "pipeline setting" not in pkg.remediation.title.lower()
+    assert "disk" in pkg.remediation.title.lower() and "space" in pkg.remediation.title.lower()
+    assert len(pkg.remediation.risks) >= 2
+    assert len(pkg.remediation.validation_plan) >= 2
+    assert len(pkg.remediation.rollback_plan) >= 2
+
+
+@pytest.mark.parametrize("msg", [
+    "process exited unexpectedly",
+    "worker terminated with non-zero status 1",
+])
+def test_unconfirmed_symptom_only_failure_escalates_and_never_proposes_restore(msg: str, tmp_path: Path):
+    bundle = BundleAdapter().from_dict({
+        "bundle_id": "UNSEEN-VAGUE-EXIT",
+        "metadata": {
+            "title": "Pipeline worker exited",
+            "triggered_at": "2026-12-22T12:05:00Z",
+        },
+        "alerts": [{
+            "alert_id": "ALT-V-1",
+            "timestamp": "2026-12-22T12:05:00Z",
+            "component": "nightly_rollup_job",
+            "severity": "high",
+            "title": "Job failed",
+            "message": msg,
+        }],
+        "logs": [{
+            "log_id": "LOG-V-1",
+            "timestamp": "2026-12-22T12:03:00Z",
+            "component": "nightly_rollup_job",
+            "level": "ERROR",
+            "message": msg,
+        }],
+        "pipeline_runs": [{
+            "run_id": "RUN-V-1",
+            "pipeline": "nightly_rollup_job",
+            "component": "nightly_rollup_job",
+            "status": "failed",
+            "started_at": "2026-12-22T12:00:00Z",
+            "ended_at": "2026-12-22T12:03:00Z",
+            "error_summary": msg,
+        }],
+    })
+    settings = Settings(llm_provider="offline", artifacts_dir=tmp_path / "artifacts", decisions_dir=tmp_path / "decisions")
+    pkg, _, _ = InvestigationEngine(settings).run(bundle, outcome_target="outcome_02")
+
+    assert pkg.diagnosis.honest_uncertainty.is_uncertain is True
+    assert "unconfirmed" in pkg.diagnosis.root_cause_summary.lower()
+    assert pkg.diagnosis.confidence_breakdown.final_score <= 0.54
+    assert pkg.summary.confidence_label == "low"
+    assert pkg.diagnosis.honest_uncertainty.missing_evidence
+    assert pkg.diagnosis.honest_uncertainty.recommended_next_checks
+    assert [link.role for link in pkg.diagnosis.causal_chain] == ["symptom"]
+    assert pkg.remediation is not None
+    assert pkg.remediation.fix_type == "escalate"
+    assert pkg.remediation.minimal_diff is None
+    assert "restore" not in pkg.remediation.title.lower()
+
+
+def test_removing_key_log_causes_confidence_drop_and_escalation_plus_live_overrules(tmp_path: Path, monkeypatch):
+    from sentinelrca.llm.provider_adapter import HttpJSONLLMClient
+
+    base = {
+        "bundle_id": "DROP-KEY-LOG",
+        "metadata": {
+            "title": "Service failed with missing key telemetry after log removal",
+            "triggered_at": "2026-12-22T13:05:00Z",
+        },
+        "alerts": [{
+            "alert_id": "ALT-K-1",
+            "timestamp": "2026-12-22T13:05:00Z",
+            "component": "vault_proxy",
+            "severity": "critical",
+            "title": "Proxy unhealthy",
+            "message": "Requests failing.",
+        }],
+        "logs": [{
+            "log_id": "LOG-K-1",
+            "timestamp": "2026-12-22T13:03:00Z",
+            "component": "vault_proxy",
+            "level": "ERROR",
+            "message": "TLS certificate has expired for vault_proxy",
+        }],
+    }
+    engine = InvestigationEngine(Settings(llm_provider="offline", artifacts_dir=tmp_path / "a1", decisions_dir=tmp_path / "d1"))
+    full_pkg, _, _ = engine.run(BundleAdapter().from_dict(base), outcome_target="outcome_02")
+    assert full_pkg.diagnosis.honest_uncertainty.is_uncertain is False
+    assert full_pkg.remediation is not None and full_pkg.remediation.fix_type != "escalate"
+
+    without_log = {**base, "bundle_id": "DROP-KEY-LOG-MISSING", "logs": []}
+    stripped_pkg, _, _ = engine.run(BundleAdapter().from_dict(without_log), outcome_target="outcome_02")
+    assert stripped_pkg.diagnosis.honest_uncertainty.is_uncertain is True
+    assert stripped_pkg.diagnosis.confidence_breakdown.final_score < full_pkg.diagnosis.confidence_breakdown.final_score
+    assert stripped_pkg.diagnosis.confidence_breakdown.final_score <= 0.54
+    assert stripped_pkg.remediation is not None and stripped_pkg.remediation.fix_type == "escalate"
+
+    # Live-mode overrule checks:
+    # 1) Model hallucinating a "Restore the last known good pipeline setting" without a change is overruled.
+    disk_bundle = BundleAdapter().from_dict({
+        "bundle_id": "LIVE-DISK-FULL",
+        "metadata": {"title": "Disk full", "triggered_at": "2026-12-22T14:05:00Z"},
+        "alerts": [{
+            "alert_id": "ALT-LD-1",
+            "timestamp": "2026-12-22T14:05:00Z",
+            "component": "etl_node",
+            "severity": "critical",
+            "title": "Job failed",
+            "message": "No space left on device",
+        }],
+        "logs": [{
+            "log_id": "LOG-LD-1",
+            "timestamp": "2026-12-22T14:03:00Z",
+            "component": "etl_node",
+            "level": "ERROR",
+            "message": "No space left on device (ENOSPC)",
+        }],
+    })
+
+    def bad_restore_model(self, prompt_name, payload):
+        if prompt_name == "recommend_remediation":
+            return {
+                "fix_type": "config_change",
+                "patch_strategy": "revert",
+                "title": "Restore the last known good pipeline setting",
+                "target_repository": None,
+                "target_file": None,
+                "change_description": "Restore previous pipeline configuration setting.",
+                "justification": "Try reverting settings.",
+                "alternative_rejected": "None",
+                "expected_downtime": "None",
+                "minimal_diff": None,
+                "impact_assessment": {"scope": "s", "sla_impact": "i", "operational_effect": "o", "inaction_consequence": "c"},
+                "risks": [{"description": "r", "likelihood": "low", "mitigation": "m"}],
+                "validation_plan": ["Check"],
+                "rollback_plan": ["Revert"],
+                "supporting_evidence_ids": ["EV-002"],
+            }
+        return None
+
+    monkeypatch.setattr(HttpJSONLLMClient, "complete_json", bad_restore_model)
+    live_settings = Settings(llm_provider="adaption", artifacts_dir=tmp_path / "a2", decisions_dir=tmp_path / "d2")
+    live_pkg, live_trace, _ = InvestigationEngine(live_settings).run(disk_bundle, outcome_target="outcome_02")
+    assert any("without change evidence" in ev.summary for ev in live_trace.events)
+    assert live_pkg.remediation is not None
+    assert "disk" in live_pkg.remediation.title.lower()
+    assert "restore" not in live_pkg.remediation.title.lower()
+
+    # 2) Model claiming a root cause on unconfirmed "process exited unexpectedly" is overruled.
+    vague_bundle = BundleAdapter().from_dict({
+        "bundle_id": "LIVE-VAGUE-EXIT",
+        "metadata": {"title": "Process exited", "triggered_at": "2026-12-22T14:15:00Z"},
+        "alerts": [{
+            "alert_id": "ALT-LV-1",
+            "timestamp": "2026-12-22T14:15:00Z",
+            "component": "sync_daemon",
+            "severity": "high",
+            "title": "Daemon failed",
+            "message": "process exited unexpectedly",
+        }],
+        "logs": [{
+            "log_id": "LOG-LV-1",
+            "timestamp": "2026-12-22T14:12:00Z",
+            "component": "sync_daemon",
+            "level": "ERROR",
+            "message": "process exited unexpectedly",
+        }],
+    })
+
+    def speculative_diag_model(self, prompt_name, payload):
+        if prompt_name == "diagnose_rca":
+            return {
+                "causal_chain": [
+                    {
+                        "role": "root_cause",
+                        "component": "sync_daemon",
+                        "description": "Daemon config regression triggered crash.",
+                        "citations": [{"evidence_id": "EV-002", "line": 1}],
+                    },
+                    {
+                        "role": "symptom",
+                        "component": "sync_daemon",
+                        "description": "Alert fired on sync_daemon.",
+                        "citations": [{"evidence_id": "EV-002", "line": 1}],
+                    },
+                ]
+            }
+        return None
+
+    monkeypatch.setattr(HttpJSONLLMClient, "complete_json", speculative_diag_model)
+    vague_settings = Settings(llm_provider="adaption", artifacts_dir=tmp_path / "a3", decisions_dir=tmp_path / "d3")
+    vague_pkg, vague_trace, _ = InvestigationEngine(vague_settings).run(vague_bundle, outcome_target="outcome_02")
+    assert any("Model findings overruled" in ev.summary for ev in vague_trace.events)
+    assert vague_pkg.diagnosis.honest_uncertainty.is_uncertain is True
+    assert "unconfirmed" in vague_pkg.diagnosis.root_cause_summary.lower()
+    assert vague_pkg.remediation is not None and vague_pkg.remediation.fix_type == "escalate"
+
+
+
 
 
 

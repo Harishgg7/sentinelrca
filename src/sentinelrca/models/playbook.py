@@ -13,6 +13,7 @@ EvidenceCheck = Literal[
     "schema_unchanged", "profile_anomaly", "profile_clean", "upstream_profile_anomaly",
     "http_rate_limit", "http_server_error", "iam_change_and_denial", "credential_expired",
     "network_change_and_failure", "sql_edge_input", "sql_guard_removed", "missing_config_key",
+    "resource_exhaustion",
 ]
 
 

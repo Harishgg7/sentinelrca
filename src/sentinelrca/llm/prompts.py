@@ -20,7 +20,7 @@ Non-negotiable rules:
 6. Return valid JSON matching the requested schema.""",
     ),
     "diagnose_rca": (
-        "2.1.0",
+        "2.2.0",
         """Analyze only the redacted, fenced records. Return JSON with one key, causal_chain.
 Each item must have role, component, description, and citations. Example item:
 {"role":"symptom","component":"example","description":"The freshness monitor fired.",
@@ -31,9 +31,9 @@ line of that record. Do not copy quotations into the explanation or cite a heade
 Use exact component names. Tie the root cause to the first affected component and
 the symptom to an alerted component. Cite the originating change and observed fault
 where available. A change after a failure cannot explain that failure.
-Use one symptom item. Only add a root_cause item when the evidence supports it.
-If missing_critical_sources is nonempty or telemetry_gaps are listed, omit root_cause
-and describe the observed symptom without inferring an underlying fault.
+Use one symptom item. Only add a root_cause item when the evidence proves an underlying cause.
+If missing_critical_sources is nonempty, telemetry_gaps are listed, or has_confirmed_hypothesis
+is false, omit root_cause and describe only the observed symptom without guessing.
 Use at most four links. Use one short sentence and only the necessary citations
 per link. Return the JSON immediately once the earliest supported cause and the
 symptom are identified.""",
@@ -46,10 +46,13 @@ Return {"choice": <integer id>} using the exact id from choices, or {"choice": n
 to defer further tool selection to the local engine. Do not supply tool arguments.""",
     ),
     "recommend_remediation": (
-        "1.3.0",
-        """Based on the verified diagnosis and playbook remediation patterns, propose the MINIMAL fix.
-Prefer a safe forward fix (e.g., backward-compatible alias, NULLIF guard, quarantine gate)
-when reverting would break intentional changes; otherwise propose a minimal revert.
+        "1.4.0",
+        """Based on the verified diagnosis and evidence, propose the MINIMAL grounded action.
+If has_change_evidence is true, prefer a safe forward fix (e.g., backward-compatible alias,
+NULLIF guard, quarantine gate) when reverting would break intentional changes; otherwise propose a minimal revert.
+If has_change_evidence is false, NEVER propose restoring or reverting a setting, parameter, or commit;
+instead propose an operational action directly supported by the error evidence (such as checking disk
+usage and freeing or adding space for disk full, or renewing and rotating an expired TLS certificate).
 Return a JSON object with keys:
 - fix_type: one of code_change | config_change | infra_change | permission_change | data_correction | wait_and_monitor | escalate
 - patch_strategy: one of revert | forward_fix | config_tune | manual_action
@@ -57,10 +60,10 @@ Return a JSON object with keys:
 - target_repository (string or null)
 - target_file (string or null)
 - change_description (string)
-- justification (string): why this minimal change addresses the verified root cause
-- alternative_rejected (string): what broader/riskier alternative was rejected and why
+- justification (string): why this minimal action addresses the verified root cause
+- alternative_rejected (string): what unsupported or broader alternative was rejected and why
 - expected_downtime (string): expected service/pipeline downtime during validation and rollout
-- minimal_diff (string or null): unified diff showing proposed fix (NEVER applied)
+- minimal_diff (string or null): unified diff showing proposed fix when backed by a real target file/diff, else null (NEVER applied)
 - impact_assessment (object): {scope (string), sla_impact (string), operational_effect (string), inaction_consequence (string)}
 - risks (array of objects): each with description (string), likelihood (low|medium|high), and mitigation (string)
 - validation_plan (array of strings)

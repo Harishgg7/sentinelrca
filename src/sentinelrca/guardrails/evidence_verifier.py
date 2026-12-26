@@ -245,6 +245,7 @@ class EvidenceVerifier:
             not confirmed_hyps
             or max(h.score for h in conflicting_hyps) >= top_hyp_score - 0.15
         )
+        no_confirmed_hypothesis = (not is_false_alarm) and (not confirmed_hyps)
 
         missing_evidence: list[str] = []
         for s in missing_sources:
@@ -258,6 +259,18 @@ class EvidenceVerifier:
             missing_evidence.append(
                 f"Multiple confirmed hypotheses tie near top score ({', '.join(h.hypothesis_id for h in tied_confirmed_hyps)}); disambiguation required."
             )
+        if no_confirmed_hypothesis:
+            if (
+                "change" not in distinct_sources
+                and "git_diff" not in distinct_sources
+                and not any("change" in g.lower() for g in missing_evidence)
+            ):
+                missing_evidence.append(
+                    "No recent configuration, code, or infrastructure change was found before the failure."
+                )
+            missing_evidence.append(
+                "No candidate root-cause hypothesis was corroborated by logs, diffs, metrics, or data profiles."
+            )
         if not verified_chain or not any(c.verified for c in verified_chain):
             missing_evidence.append("No fully verified causal link citing retrieved evidence.")
 
@@ -268,6 +281,7 @@ class EvidenceVerifier:
                 or bool(gaps)
                 or bool(missing_sources)
                 or has_tied_confirmed
+                or no_confirmed_hypothesis
                 or not any(c.verified and c.role == "root_cause" for c in verified_chain)
             )
         )
@@ -287,6 +301,10 @@ class EvidenceVerifier:
                 next_checks.append("Profile source dataset schema and null/duplicate rates before the alert.")
             if "config" in missing_sources:
                 next_checks.append("Collect effective runtime configuration and resource limits.")
+            if no_confirmed_hypothesis and not unresolved_contradiction and not has_tied_confirmed:
+                next_checks.append(
+                    "Collect full worker/system logs with error codes or stack traces, recent deployment diffs, and host resource metrics."
+                )
             if not next_checks:
                 next_checks.append("Expand telemetry retention window and request manual SME verification.")
 
@@ -299,6 +317,10 @@ class EvidenceVerifier:
             elif has_tied_confirmed:
                 uncertainty_reason = (
                     "Multiple confirmed hypotheses tie near the top score, so no single root cause can be claimed with high confidence."
+                )
+            elif no_confirmed_hypothesis and not missing_sources and not gaps:
+                uncertainty_reason = (
+                    "Retrieved signals show a failure symptom without a corroborated root-cause mechanism, so the cause remains unconfirmed."
                 )
             else:
                 uncertainty_reason = (

@@ -133,7 +133,32 @@ class PlaybookLoader:
             for g in bundle.git_commits
         )
         has_http_429_5xx = bool(re.search(r"\b(?:429|502|503|504|rate[\s_-]?limit|too many requests)\b", corpus))
-        has_auth_401_403 = bool(re.search(r"\b(?:401|403|permission[\s_-]?denied|access[\s_-]?denied|unauthorized|forbidden|expired token|tls|certificate)\b", corpus))
+        has_cert_or_auth_err = bool(
+            re.search(
+                r"\b(?:401|403|permission[\s_-]?denied|access[\s_-]?denied|unauthorized|forbidden|"
+                r"expired\s+(?:[a-z0-9_/-]+\s+){0,2}(?:token|cert|certificate|credential|secret|api[\s_-]?key)|"
+                r"(?:token|cert|certificate|credential|secret|api[\s_-]?key)s?(?:\s+[a-z0-9_/-]+){0,2}(?:\s+has|\s+have)?\s+expired|"
+                r"certificate[\s_-]?expired|cert[\s_-]?expired|tls|ssl|x509)\b",
+                corpus,
+            )
+        )
+        has_network_dns_err = bool(
+            re.search(
+                r"\b(?:connection[\s_-]?refused|connection[\s_-]?timed[\s_-]?out|econnrefused|etimedout|"
+                r"enetunreach|ehostunreach|network[\s_-]?unreachable|host[\s_-]?unreachable|"
+                r"dns|nxdomain|servfail|eai_noname|eai_again|enotfound|getaddrinfo|"
+                r"could\s+not\s+(?:resolve|translate)\s+host(?:name)?|failed\s+to\s+resolve|"
+                r"unknown\s+host|no\s+such\s+host|name\s+or\s+service\s+not\s+known|name\s+resolution)\b",
+                corpus,
+            )
+        )
+        has_storage_exhaustion = bool(
+            re.search(
+                r"\b(?:disk\s+(?:is\s+)?full|no\s+space\s+left(?:\s+on\s+device)?|enospc|"
+                r"filesystem\s+full|out\s+of\s+disk(?:\s+space)?|inode(?:s)?\s+(?:exhausted|full))\b",
+                corpus,
+            )
+        )
         has_gcp_signal = bool(re.search(r"\b(?:bigquery|pubsub|pub/sub|dataflow|gcs|cloud run|slot|quota|resourceexhausted)\b", corpus))
         has_sql_err = bool(re.search(r"\b(?:division by zero|divide by zero|safe_divide|nullif|sql|dbt|join|cartesian|fanout|cast)\b", corpus))
         has_traceback = bool(re.search(r"\b(?:traceback|keyerror|attributeerror|typeerror|nullpointerexception|indexerror|unhandled exception)\b", corpus))
@@ -171,15 +196,18 @@ class PlaybookLoader:
                 if has_iam_change:
                     raw += 0.35
                     reasons.append("iam_change record present")
-                if has_auth_401_403:
-                    raw += 0.32
-                    reasons.append("auth/permission/TLS denial signal")
+                if has_cert_or_auth_err:
+                    raw += 0.36
+                    reasons.append("auth/permission/TLS certificate signal")
+                if has_network_dns_err:
+                    raw += 0.36
+                    reasons.append("DNS/network connectivity failure signal")
             elif pb.id == "api_ratelimit_dependency":
                 if has_http_429_5xx:
                     raw += 0.42
                     reasons.append("HTTP 429/5xx or rate-limit signal")
             elif pb.id == "gcp_service_degradation":
-                if has_gcp_signal and not has_auth_401_403:
+                if has_gcp_signal and not has_cert_or_auth_err and not has_network_dns_err:
                     raw += 0.35
                     reasons.append("GCP service/quota signal")
             elif pb.id == "sql_transformation_error":
@@ -200,11 +228,22 @@ class PlaybookLoader:
                     raw += 0.20
                     reasons.append("code deploy touching app source files")
             elif pb.id == "infra_config_change":
-                if has_config_change and not has_iam_change and not has_schema_change:
+                if (
+                    has_config_change
+                    and not has_iam_change
+                    and not has_schema_change
+                    and not has_cert_or_auth_err
+                    and not has_network_dns_err
+                ):
                     raw += 0.28
                     reasons.append("config_change/infra_change record present")
             elif pb.id == "data_pipeline_failure":
-                if has_failed_run:
+                if (
+                    has_failed_run
+                    and not has_storage_exhaustion
+                    and not has_cert_or_auth_err
+                    and not has_network_dns_err
+                ):
                     raw += 0.22
                     reasons.append("pipeline run failed/timed_out")
 

@@ -50,7 +50,7 @@ hypothesis_templates:
   - id: H_PIPE_EXEC
     statement: "Task execution inside {first_component} failed due to resource exhaustion, timeout, or scheduler/worker misconfiguration."
     primary_sources: [run_metadata, log, metric, config]
-    confirm_checks: [run_failed, metric_breach]
+    confirm_checks: [resource_exhaustion, metric_breach]
     refute_checks: [run_healthy]
     metric_name_contains: [memory, timeout, lag, duration]
   - id: H_PIPE_CHANGE

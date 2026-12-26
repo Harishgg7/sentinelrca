@@ -2,8 +2,12 @@
 
 from __future__ import annotations
 
+import re
+
 from sentinelrca.llm.offline_analyzer import (
     OfflineStructuralAnalyzer,
+    _extract_git_diff_fallback,
+    _regression_candidates,
     build_impact_assessment,
     involves_networking,
 )
@@ -18,19 +22,35 @@ def run_recommend(state: InvestigationState) -> None:
 
     analyzer = OfflineStructuralAnalyzer()
     proposal: RemediationProposal | None = None
+    first = state.detection.first_affected_component
+    upstream_changes, commits = _regression_candidates(state.bundle, state.ledger, first, state.playbook.id)
+    git_fallback = (
+        None
+        if (upstream_changes or commits)
+        else _extract_git_diff_fallback(state.bundle, state.ledger, first, state.playbook.id)
+    )
+    has_change_evidence = bool(upstream_changes or commits or git_fallback)
 
     if (
         state.llm.provider != "offline"
         and not state.detection.is_false_alarm
         and not state.diagnosis.honest_uncertainty.is_uncertain
     ):
+        playbook_patterns = [p.model_dump() for p in state.playbook.remediation_patterns]
+        if not has_change_evidence and state.playbook.id != "data_quality_source":
+            playbook_patterns = [
+                p
+                for p in playbook_patterns
+                if not re.search(r"\b(?:restore|revert)\b", p.get("title", ""), re.I)
+            ]
         payload = {
             "failure_class": state.detection.failure_class,
-            "first_affected_component": state.detection.first_affected_component,
-            "impacted_components": [state.detection.first_affected_component] + state.detection.downstream_impacted,
+            "first_affected_component": first,
+            "impacted_components": [first] + state.detection.downstream_impacted,
             "sla_impact": state.detection.sla_impact,
             "root_cause": state.diagnosis.root_cause_summary,
-            "playbook_patterns": [p.model_dump() for p in state.playbook.remediation_patterns],
+            "has_change_evidence": has_change_evidence,
+            "playbook_patterns": playbook_patterns,
             "fenced_evidence": state.ledger.format_for_llm(max_items=25),
         }
         llm_out = state.consult_model("recommend_remediation", payload)
@@ -54,6 +74,20 @@ def run_recommend(state: InvestigationState) -> None:
                 ]
                 if not proposal.supporting_evidence_ids:
                     raise ValueError("Proposal lacks evidence")
+                if not has_change_evidence and (
+                    proposal.patch_strategy == "revert"
+                    or re.search(
+                        r"\b(?:restore|revert|roll\s*back)\b.{0,40}\b(?:setting|parameter|config(?:uration)?|last\s+known\s+good|previous\s+(?:version|revision|value)|commit)\b",
+                        f"{proposal.title} {proposal.change_description}",
+                        re.I,
+                    )
+                ):
+                    state.emit(
+                        "recommend",
+                        "verification_check",
+                        "Model proposed restoring or reverting a setting without change evidence; overruled by no-change guardrail.",
+                    )
+                    raise ValueError("Unsupported setting restore without change evidence")
                 proposal.risks = [
                     r for r in proposal.risks if r.description.strip() and r.mitigation.strip()
                 ]
@@ -161,6 +195,7 @@ def run_recommend(state: InvestigationState) -> None:
             is_uncertain=state.diagnosis.honest_uncertainty.is_uncertain,
             missing_evidence=state.diagnosis.honest_uncertainty.missing_evidence,
             diagnosis=state.diagnosis,
+            hypotheses=state.hypotheses,
         )
 
     if proposal.minimal_diff:

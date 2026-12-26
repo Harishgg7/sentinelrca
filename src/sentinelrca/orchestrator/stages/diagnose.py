@@ -102,11 +102,13 @@ def run_diagnose(state: InvestigationState) -> list[str]:
         available_sources = {item.source_type for item, _ in shown.values()}
         missing = [source for source in state.playbook.evidence_requirements.critical_sources
                    if source not in available_sources]
+        has_confirmed_hypothesis = any(h.status == "confirmed" for h in state.hypotheses)
         payload = {
             "failure_class": state.detection.failure_class,
             "first_affected_component": state.detection.first_affected_component,
             "alerted_components": state.detection.alerted_components,
             "hypotheses": [h.model_dump() for h in state.hypotheses],
+            "has_confirmed_hypothesis": has_confirmed_hypothesis,
             "human_feedback": state.human_feedback,
             "missing_critical_sources": missing,
             "telemetry_gaps": state.telemetry_gaps,
@@ -124,10 +126,14 @@ def run_diagnose(state: InvestigationState) -> list[str]:
             try:
                 causal_chain = _ground_model_chain(
                     state, llm_out["causal_chain"], shown,
-                    insufficient_evidence=bool(missing or state.telemetry_gaps),
+                    insufficient_evidence=bool(missing or state.telemetry_gaps or not has_confirmed_hypothesis),
                 )
-            except ValueError:
-                state.emit("diagnose", "verification_check", "Model findings failed the numbered citation checks. Using structural analysis.")
+            except ValueError as exc:
+                state.emit(
+                    "diagnose",
+                    "verification_check",
+                    f"Model findings overruled ({exc}). Using structural analysis.",
+                )
             else:
                 root_cause_summary = next((link.description for link in causal_chain if link.role == "root_cause"), None)
                 symptom_summary = causal_chain[-1].description

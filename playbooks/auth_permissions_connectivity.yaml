@@ -24,9 +24,18 @@ domain_keywords:
   - certificate
   - tls
   - ssl
+  - x509
+  - cert
+  - expired
+  - handshake
   - firewall
   - vpc
   - dns
+  - nxdomain
+  - resolve
+  - hostname
+  - endpoint
+  - network policy
   - connectivity
   - connection refused
 signal_indicators:
@@ -53,10 +62,10 @@ hypothesis_templates:
     refute_checks: [credential_expired]
   - id: H_AUTH_CRED
     statement: "Authentication credentials, token, or TLS certificate used by {first_component} expired or failed rotation."
-    primary_sources: [log, config, change]
+    primary_sources: [log, config]
     confirm_checks: [credential_expired]
   - id: H_AUTH_NET
-    statement: "A VPC/firewall rule or DNS change blocked connectivity from {first_component} to its target endpoint."
+    statement: "A VPC/firewall rule or DNS/host configuration change blocked connectivity from {first_component} to its target endpoint."
     primary_sources: [log, config, change, metric]
     confirm_checks: [network_change_and_failure]
 correlation_checks:
@@ -64,9 +73,9 @@ correlation_checks:
     description: "Align IAM/secret/network change timestamp with first access or connectivity failure."
     sources: [change, log]
 evidence_requirements:
-  min_evidence_items: 3
+  min_evidence_items: 2
   min_distinct_sources: 2
-  critical_sources: [log, change]
+  critical_sources: [log]
 remediation_patterns:
   - fix_type: permission_change
     title: "Verify the failing identity against its last successful access configuration"

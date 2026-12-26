@@ -76,7 +76,7 @@ class InvestigationState:
             self.emit("investigate", "budget_warning", "Model call skipped: run budget reached.")
             return None
         remaining_seconds = self.settings.wall_clock_budget_seconds - self.elapsed_seconds()
-        self.llm.request_timeout = min(45.0, max(0.05, remaining_seconds))
+        self.llm.request_timeout = min(75.0, max(0.05, remaining_seconds))
         payload = self.redactor.redact_obj(payload)
         # Ledger entries have already been fenced individually. Treat the
         # remaining input, including derived summaries, as incident data.

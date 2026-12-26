@@ -40,9 +40,9 @@ hypothesis_templates:
     confirm_checks: [upstream_late]
     refute_checks: [upstream_on_time]
   - id: H_GEN_RESOURCE
-    statement: "Transient or sustained capacity/service degradation impacted {first_component}."
-    primary_sources: [metric, log, run_metadata]
-    confirm_checks: [metric_breach, run_failed]
+    statement: "Transient or sustained capacity, storage, or resource exhaustion impacted {first_component}."
+    primary_sources: [log, metric, run_metadata]
+    confirm_checks: [resource_exhaustion]
     refute_checks: [metric_normal, run_healthy]
 correlation_checks:
   - id: C_GEN_TIMELINE
@@ -52,9 +52,9 @@ correlation_checks:
     description: "Trace upstream/downstream lineage to separate symptom from earliest affected component."
     sources: [lineage, run_metadata]
 evidence_requirements:
-  min_evidence_items: 4
-  min_distinct_sources: 3
-  critical_sources: [log, change]
+  min_evidence_items: 2
+  min_distinct_sources: 2
+  critical_sources: [log]
 remediation_patterns:
   - fix_type: escalate
     title: "Escalate with structured evidence package and collect missing telemetry"

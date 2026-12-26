@@ -115,17 +115,67 @@ def hypothesis_checks(
         and in_window(telemetry_time(log.timestamp))
         and (item := evidence.get(("log", log.log_id, first)))
     ]
+    downstream: set[str] = set()
+    frontier = [first]
+    seen_nodes = {first}
+    while frontier:
+        cur = frontier.pop()
+        for edge in bundle.lineage_edges:
+            if edge.source == cur and edge.target not in seen_nodes:
+                seen_nodes.add(edge.target)
+                downstream.add(edge.target)
+                frontier.append(edge.target)
+    downstream_errors = errors or [
+        item for log in bundle.logs
+        if log.component in downstream and log.level.upper() in {"ERROR", "CRITICAL", "FATAL"}
+        and in_window(telemetry_time(log.timestamp))
+        and (item := evidence.get(("log", log.log_id, log.component)))
+    ]
+    resource_sources = list(errors)
+    if first in runs:
+        _, run, run_citation = runs[first]
+        if run.status in {"failed", "timed_out"} and run.error_summary:
+            if run_item := evidence.get(("run_metadata", run.run_id, first)):
+                resource_sources.append(run_item)
     for check, pattern in (
         ("http_rate_limit", r"\b(?:HTTP(?: status)?[ :=]+429|status(?:_code)?[\" :=]+429|Too Many Requests)\b"),
         ("http_server_error", r"\b(?:HTTP(?: status)?[ :=]+5[0-9]{2}|status(?:_code)?[\" :=]+5[0-9]{2})\b"),
-        ("credential_expired", r"\b(?:expired (?:token|certificate|credential)|(?:token|certificate|credential)(?: has)? expired)\b"),
+        (
+            "credential_expired",
+            r"\b(?:expired\s+(?:[a-z0-9_/-]+\s+){0,2}(?:token|certificate|cert|credential|secret|api[_ -]?key)|"
+            r"(?:token|certificate|cert|credential|secret|api[_ -]?key)s?(?:\s+[a-z0-9_/-]+){0,2}(?:\s+has|\s+have)?\s+expired|"
+            r"certificate_expired|cert(?:ificate)?[_ -]?expired|x509:\s*certificate\s+has\s+expired|"
+            r"ssl(?:v3)?_alert_certificate_expired)\b",
+        ),
         ("missing_config_key", r"\b(?:missing|invalid|unknown) (?:configuration|config) (?:key|setting)\b"),
     ):
         facts[check] = [item.evidence_id for item in errors if re.search(pattern, item.content, re.I)]
-    denial = [item.evidence_id for item in errors
-              if re.search(r"\b(?:403|permission denied|access denied|forbidden)\b", item.content, re.I)]
-    network_failure = [item.evidence_id for item in errors
-                       if re.search(r"\b(?:connection refused|connection timed out|DNS lookup failed)\b", item.content, re.I)]
+    facts["resource_exhaustion"] = list(dict.fromkeys(
+        item.evidence_id for item in resource_sources
+        if re.search(
+            r"\b(?:disk\s+(?:is\s+)?full|no\s+space\s+left(?:\s+on\s+device)?|enospc|"
+            r"filesystem\s+full|out\s+of\s+disk(?:\s+space)?|inode(?:s)?\s+(?:exhausted|full)|"
+            r"oomkilled|out\s+of\s+memory|cannot\s+allocate\s+memory|memoryerror|"
+            r"quota\s+exceeded|resourceexhausted|disk\s+quota\s+exceeded|"
+            r"connection\s+pool\s+exhausted|too\s+many\s+open\s+files|emfile)\b",
+            item.content,
+            re.I,
+        )
+    ))
+    denial = [item.evidence_id for item in downstream_errors
+              if re.search(r"\b(?:401|403|permission denied|access denied|unauthorized|forbidden)\b", item.content, re.I)]
+    network_failure = [item.evidence_id for item in downstream_errors
+                       if re.search(
+                           r"\b(?:connection[\s_-]?refused|connection[\s_-]?timed[\s_-]?out|econnrefused|etimedout|"
+                           r"enetunreach|ehostunreach|network[\s_-]?unreachable|host[\s_-]?unreachable|"
+                           r"dns(?:[\s_-]?lookup|[\s_-]?resolution)?(?:[\s_-]?failed|[\s_-]?error)?|"
+                           r"nxdomain|servfail|eai_noname|eai_again|enotfound|getaddrinfo|"
+                           r"could\s+not\s+(?:resolve|translate)\s+host(?:name)?|failed\s+to\s+resolve|"
+                           r"unknown\s+host|no\s+such\s+host|name\s+or\s+service\s+not\s+known|"
+                           r"temporary\s+failure\s+in\s+name\s+resolution)\b",
+                           item.content,
+                           re.I,
+                       )]
 
     for change in bundle.changes:
         item = evidence.get(("change", change.change_id, first))
@@ -139,8 +189,14 @@ def hypothesis_checks(
         facts["change_before_fault"].append(item.evidence_id)
         if change.change_type == "iam_change" and denial:
             facts["iam_change_and_denial"].extend([item.evidence_id, *denial])
-        if change.change_type in {"infra_change", "config_change"} and network_failure:
-            if re.search(r"\b(?:dns|firewall|vpc|network policy|security group)\b", item.content, re.I):
+        if change.change_type in {"infra_change", "config_change", "code_deploy"} and network_failure:
+            if re.search(
+                r"\b(?:dns|host(?:name)?|endpoint|cname|route53|nameserver|resolver|"
+                r"upstream[\s_-]?(?:url|host|addr)|firewall|vpc|subnet|cidr|"
+                r"egress|ingress|network(?:\s+policy)?|security[\s_-]?group)\b",
+                item.content,
+                re.I,
+            ):
                 facts["network_change_and_failure"].extend([item.evidence_id, *network_failure])
         if change.change_type in {"dependency_update", "code_deploy"} and change.file_path:
             if change.change_type == "dependency_update" or re.search(
