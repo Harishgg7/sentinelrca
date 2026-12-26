@@ -18,6 +18,40 @@ def _normalize(text: str) -> str:
     return re.sub(r"\s+", " ", text.lower()).strip()
 
 
+def _extract_git_paths(item: EvidenceItem) -> list[str]:
+    if item.source_type == "repo_file" and item.source_ref:
+        return [item.source_ref]
+    paths: list[str] = []
+    for line in item.content.splitlines():
+        m = re.match(r"^\+\+\+\s+b/(.+)$", line.strip())
+        if m and m.group(1) != "/dev/null":
+            paths.append(m.group(1).strip())
+    return paths
+
+
+def _identifies_component(
+    item: EvidenceItem,
+    component: str,
+    evidence_catalog: list[EvidenceItem],
+) -> bool:
+    if item.component == component:
+        return True
+    if item.source_type != "alert" and re.search(
+        rf"(?<![\w.-]){re.escape(component)}(?![\w.-])", item.content, re.I
+    ):
+        return True
+    if item.component is None and item.source_type in {"git_diff", "repo_file"}:
+        paths = _extract_git_paths(item)
+        if paths and any(
+            not ev.injection_flagged
+            and ev.component == component
+            and any(p in ev.content for p in paths)
+            for ev in evidence_catalog
+        ):
+            return True
+    return False
+
+
 class EvidenceVerifier:
     """Checks that every RCA claim cites real retrieved evidence and calibrates confidence."""
 
@@ -53,10 +87,7 @@ class EvidenceVerifier:
                 ):
                     # Lineage records can link several components. Other records
                     # should identify the component directly or in their content.
-                    identifies_component = item.component == link.component or (
-                        item.source_type != "alert"
-                        and re.search(rf"(?<![\w.-]){re.escape(link.component)}(?![\w.-])", item.content, re.I)
-                    )
+                    identifies_component = _identifies_component(item, link.component, evidence_catalog)
                     if not identifies_component:
                         irrelevant_ids.append(eid)
                         warnings.append(f"Causal step {link.step} cited unrelated evidence ID '{eid}'.")
@@ -81,10 +112,8 @@ class EvidenceVerifier:
                         quote_warnings.append(f"Quote not verbatim in cited evidence: \"{quoted[:50]}\"")
 
             relevant = any(
-                (by_id[eid].component == link.component or (
-                    by_id[eid].source_type != "alert"
-                    and re.search(rf"(?<![\w.-]){re.escape(link.component)}(?![\w.-])", by_id[eid].content, re.I)
-                )) and (link.role != "root_cause" or by_id[eid].source_type not in {"alert", "lineage", "ticket", "past_incident"})
+                _identifies_component(by_id[eid], link.component, evidence_catalog)
+                and (link.role != "root_cause" or by_id[eid].source_type not in {"alert", "lineage", "ticket", "past_incident"})
                 for eid in valid_ids
             )
             verified = relevant and not missing_ids and not quote_warnings

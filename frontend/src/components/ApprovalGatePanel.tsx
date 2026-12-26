@@ -25,7 +25,9 @@ export function ApprovalGatePanel({ pkg, busy, onDecide }: Props) {
   const [action, setAction] = useState<HumanAction | ''>('');
   const latest = pkg.human_gate.latest_decision;
   const canApprove = !!pkg.remediation && !pkg.detection.is_false_alarm;
+  const isEscalationOnly = pkg.remediation?.fix_type === 'escalate' && !pkg.remediation?.minimal_diff;
   const history = pkg.human_gate.decision_history;
+  const chainValid = pkg.human_gate.chain_valid !== false;
   const currentStatus = latest ? statusMap[latest.action] : pkg.status;
   return (
     <section className="review-panel" aria-labelledby="review-title">
@@ -33,7 +35,21 @@ export function ApprovalGatePanel({ pkg, busy, onDecide }: Props) {
         <div><h2 id="review-title">Review this run</h2><code>{pkg.run_id}</code></div>
         <code>{currentStatus}</code>
       </div>
-      <p>Decisions are recorded here. No changes are applied.</p>
+      <p>Decisions are recorded externally. SentinelRCA is strictly read-only and has not applied any change.</p>
+      {latest && (
+        <div className="mt-3 rounded border border-[var(--border)] bg-[var(--bg-subtle)] px-3 py-2 text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-1 font-mono">
+            <strong className="text-[var(--text)]">{statusMap[latest.action]}</strong>
+            <span className={chainValid ? 'text-[var(--sev-ok)]' : 'text-[var(--sev-crit)]'}>
+              {chainValid ? 'audit chain verified' : 'audit chain mismatch'}
+            </span>
+          </div>
+          <div className="mt-1 text-[var(--text-secondary)]">
+            Reviewer: <strong>{latest.reviewer}</strong> · <code>applied: false</code>
+            {latest.entry_hash && <> · hash <code>{latest.entry_hash.slice(0, 12)}</code></>}
+          </div>
+        </div>
+      )}
       <form onSubmit={(event) => {
         event.preventDefault();
         if (action && reviewer.trim() && (action !== 'request_more_investigation' || notes.trim())) {
@@ -42,7 +58,7 @@ export function ApprovalGatePanel({ pkg, busy, onDecide }: Props) {
       }}>
         <label>Decision<select required value={action} disabled={busy} onChange={(event) => setAction(event.target.value as HumanAction | '')}>
           <option value="">Select decision</option>
-          {canApprove && <option value="approve">{labels.approve}</option>}
+          {canApprove && <option value="approve">{isEscalationOnly ? 'Approve escalation / next checks' : labels.approve}</option>}
           <option value="reject">{labels.reject}</option>
           <option value="request_more_investigation">{labels.request_more_investigation}</option>
         </select></label>
@@ -55,6 +71,7 @@ export function ApprovalGatePanel({ pkg, busy, onDecide }: Props) {
       {history.length > 0 && <details className="decision-history"><summary>Decision history ({history.length})</summary>
         <ul>{[...history].reverse().map((decision) => <li key={decision.decision_id}>
           <strong>{statusMap[decision.action]}</strong> · {decision.reviewer} · <code>{decision.run_id}</code> · <span>not applied</span>
+          {decision.entry_hash && <> · <code>{decision.entry_hash.slice(0, 10)}</code></>}
           {decision.notes && <p>{decision.notes}</p>}
         </li>)}</ul>
       </details>}

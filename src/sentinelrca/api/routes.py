@@ -53,6 +53,7 @@ def _attach_decisions(pkg: ApprovalPackage, decision_store: DecisionStore) -> Ap
     pkg.human_gate = HumanGateInfo(
         latest_decision=latest,
         decision_history=decisions,
+        chain_valid=decision_store.verify_chain(pkg.incident_id),
     )
     if latest is not None:
         pkg.status = DECISION_STATUS_MAP[latest.action]
@@ -137,6 +138,11 @@ def list_bundles() -> list[dict[str, Any]]:
 @router.get("/incidents/{incident_id}/package")
 def get_package(incident_id: str, run_id: str | None = None) -> dict[str, Any]:
     s = _get_settings()
+    pkg = _load_package(s, incident_id, run_id=run_id)
+    return pkg.model_dump()
+
+
+def _load_package(s: Settings, incident_id: str, run_id: str | None = None) -> ApprovalPackage:
     if run_id is None:
         run_dir = _find_latest_run_dir(s, incident_id)
     else:
@@ -149,8 +155,31 @@ def get_package(incident_id: str, run_id: str | None = None) -> dict[str, Any]:
     pkg = ApprovalPackage.model_validate(raw)
     if pkg.incident_id != incident_id or (run_id is not None and pkg.run_id != run_id):
         raise HTTPException(status_code=404, detail="Investigation not found.")
-    pkg = _attach_decisions(pkg, DecisionStore(s.decisions_dir))
-    return pkg.model_dump()
+    return _attach_decisions(pkg, DecisionStore(s.decisions_dir))
+
+
+@router.get("/incidents/{incident_id}/diagnosis.json")
+def get_diagnosis_json(incident_id: str, run_id: str | None = None) -> dict[str, Any]:
+    """Return the Level 01 diagnosis.json projection for an investigated run."""
+    s = _get_settings()
+    pkg = _load_package(s, incident_id, run_id=run_id)
+    return build_diagnosis_export(pkg)
+
+
+@router.get("/incidents/{incident_id}/decisions/verify")
+def verify_decision_chain(incident_id: str) -> dict[str, Any]:
+    """Verify the SHA-256 hash chain over all recorded human decisions for an incident."""
+    if not re.fullmatch(r"[A-Za-z0-9_-]{1,100}", incident_id):
+        raise HTTPException(status_code=404, detail="Unknown incident.")
+    s = _get_settings()
+    store = DecisionStore(s.decisions_dir)
+    decisions = store.list_decisions(incident_id)
+    return {
+        "incident_id": incident_id,
+        "chain_valid": store.verify_chain(incident_id),
+        "decision_count": len(decisions),
+        "latest_entry_hash": decisions[-1].entry_hash if decisions else None,
+    }
 
 
 @router.get("/incidents/{incident_id}/snapshot")
@@ -227,6 +256,7 @@ def stream_run_incident(
     incident_id: str,
     outcome_target: str = "outcome_02",
     simulate_write_trap: bool = False,
+    human_feedback: str | None = None,
 ) -> StreamingResponse:
     """Server-Sent Events (SSE) stream emitting live stage, tool, and loop events."""
     s = _get_settings()
@@ -259,6 +289,7 @@ def stream_run_incident(
             pkg, trace, _ = engine.run(
                 bundle,
                 outcome_target=target,  # type: ignore[arg-type]
+                human_feedback=human_feedback,
                 event_callback=_on_event,
                 simulate_write_trap=simulate_write_trap,
             )
@@ -409,8 +440,19 @@ def record_decision(incident_id: str, req: DecisionRequest) -> JSONResponse:
 
 
 @router.post("/run-all")
-def run_all_bundles(outcome_target: str = "outcome_02") -> dict[str, Any]:
+def run_all_bundles(
+    outcome_target: str = "outcome_02",
+    confirm_hosted: bool = False,
+) -> dict[str, Any]:
     s = _get_settings()
+    if s.llm_provider != "offline" and not confirm_hosted:
+        raise HTTPException(
+            status_code=409,
+            detail=(
+                f"Batch run executes every bundle sequentially and is guarded when hosted provider "
+                f"'{s.llm_provider}' is active. Pass confirm_hosted=true to confirm."
+            ),
+        )
     adapter = BundleAdapter()
     engine = InvestigationEngine(s)
     target = "outcome_01" if outcome_target == "outcome_01" else "outcome_02"

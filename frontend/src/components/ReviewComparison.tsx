@@ -83,6 +83,7 @@ function RunComparison({ baseline, pkg, trace, onInspectEvidence, onOpenReview }
     ?? [...pkg.human_gate.decision_history].reverse().find((decision) =>
       decision.run_id === baseline.run_id && decision.action === 'request_more_investigation',
     )?.notes;
+  const reviewerOutcome = pkg.previous_run_diff?.human_feedback_outcome;
   const toolChecks = trace?.events.filter((event) => event.event_type === 'tool_call').map((event) =>
     typeof event.details.tool_name === 'string' ? event.details.tool_name : event.summary,
   ) ?? [];
@@ -106,7 +107,13 @@ function RunComparison({ baseline, pkg, trace, onInspectEvidence, onOpenReview }
         ))}
       </div>
 
-      {reviewerRequest && <div className="compare-request"><h3>Reviewer request</h3><p>{reviewerRequest}</p></div>}
+      {reviewerRequest && (
+        <div className="compare-request">
+          <h3>Reviewer request</h3>
+          <p>{reviewerRequest}</p>
+          {reviewerOutcome && <p className="mt-1.5 font-medium text-[var(--text)]">{reviewerOutcome}</p>}
+        </div>
+      )}
 
       <section className="comparison-section" aria-labelledby="comparison-finding">
         <div className="block-heading"><h3 id="comparison-finding">Diagnosis</h3><span>{findingChanged ? 'Finding updated' : 'Finding unchanged'}</span></div>
@@ -126,6 +133,30 @@ function RunComparison({ baseline, pkg, trace, onInspectEvidence, onOpenReview }
           <div><span className="compare-label">Previous</span><ProposalSummary proposal={previousProposal} />{patchChanged && <PatchPreview proposal={previousProposal} label="Previous patch" />}</div>
           <div><span className="compare-label">Current</span><ProposalSummary proposal={currentProposal} />{patchChanged && <PatchPreview proposal={currentProposal} label="Current patch" />}</div>
         </div> : <ProposalSummary proposal={currentProposal} />}
+        {previousProposal && currentProposal && (
+          JSON.stringify(previousProposal.impact_assessment ?? null) !== JSON.stringify(currentProposal.impact_assessment ?? null)
+        ) && (
+          <details className="comparison-patch">
+            <summary>Impact changed</summary>
+            <div className="compare-pair">
+              {[previousProposal, currentProposal].map((proposal, index) => (
+                <div key={index}>
+                  <span className="compare-label">{index === 0 ? 'Previous' : 'Current'}</span>
+                  {proposal.impact_assessment ? (
+                    <ul>
+                      <li><strong>Scope:</strong> {proposal.impact_assessment.scope}</li>
+                      <li><strong>SLA impact:</strong> {proposal.impact_assessment.sla_impact}</li>
+                      <li><strong>Operational effect:</strong> {proposal.impact_assessment.operational_effect}</li>
+                      <li><strong>If deferred:</strong> {proposal.impact_assessment.inaction_consequence}</li>
+                    </ul>
+                  ) : (
+                    <p>None recorded.</p>
+                  )}
+                </div>
+              ))}
+            </div>
+          </details>
+        )}
         {previousProposal && currentProposal && (
           ([['Risk', 'risks'], ['Validation', 'validation_plan'], ['Rollback', 'rollback_plan'], ['Impacted components', 'impacted_components']] as const)
             .filter(([,key]) => JSON.stringify(previousProposal[key]) !== JSON.stringify(currentProposal[key]))

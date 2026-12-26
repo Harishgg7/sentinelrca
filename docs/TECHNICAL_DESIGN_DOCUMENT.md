@@ -10,7 +10,7 @@ The CLI and FastAPI dashboard use a common investigation engine. A bundle adapte
 2. **Detect.** Group related alerts, deduplicate repeated alerts, suppress recovered noise, distinguish incidents from false alarms, and assign failure domain and severity. Identify the first affected component and downstream impact.
 3. **Investigate.** Open playbook hypotheses. Select one read-only check at a time, update the available evidence and gaps after each result, and reconstruct the timeline and dependency graph.
 4. **Diagnose.** Separate symptom and cause, verify the cited causal chain, and report confidence and missing evidence. Thin evidence can trigger bounded re-investigation. Outcome 01 stops here.
-5. **Recommend and package.** Outcome 02 adds a proposed change, risk, impact, validation and rollback. A human can approve, reject, or send the run back. Approval records a decision against the run ID.
+5. **Recommend and package.** Outcome 02 adds a proposed change (`PROPOSED — NOT APPLIED`) with structured **Impact**, **Risks** (likelihood + mitigation), **Validation approach**, and **Rollback considerations**, plus a read-only unified diff validated in memory (JSON/Avro, YAML, Python AST) across captured snapshots and read-only local Git repos. A human can approve (`APPROVED_NOT_APPLIED`), reject (`REJECTED`), or send the run back (`MORE_INVESTIGATION_REQUESTED`). Every decision is recorded in a SHA-256 hash-chained decision store tied to the run ID.
 
 **Read-only boundary.** All source access passes through a registry of read-only tools. Local Git commands are checked before execution. The application writes local artifacts and review records. The agent cannot apply the proposal, restart jobs, or change production state.
 
@@ -50,8 +50,9 @@ The loader discovers the file automatically. Existing tools and checks can be re
 | Read-only tools | Dispatch and local Git checks block mutations. Blocked calls are traced and audited. |
 | Secret and PII redaction | Pattern and entropy checks mask recognized values before model requests and export. |
 | Prompt injection | Pattern-based flagging and untrusted-data fencing. Flagged evidence is excluded from hypothesis checks and diagnosis citations. |
-| Evidence checks | Citations resolve to retrieved evidence. Model findings use nonempty numbered lines. Root and symptom links are checked for relevance, and later changes cannot explain earlier faults. |
-| Human review | A reviewer can approve (`APPROVED_NOT_APPLIED`), reject (`REJECTED`) or send back (`MORE_INVESTIGATION_REQUESTED`). A proposal stays unapplied after approval. |
+| Evidence checks | Citations resolve to retrieved evidence. Model findings use nonempty numbered lines. Root and symptom links are checked for component relevance (including touched Git paths), and later changes cannot explain earlier faults. |
+| Patch validation | Proposed diffs are applied in memory only and syntax-checked (JSON/Avro, YAML, Python AST) against captured snapshots or read-only local Git paths. |
+| Human review | A reviewer can approve (`APPROVED_NOT_APPLIED`), reject (`REJECTED`) or send back (`MORE_INVESTIGATION_REQUESTED`). Decisions are SHA-256 hash-chained and verified; proposals stay unapplied after approval. |
 | Budgets | Defaults are 40 tool calls, 20 model requests, 120,000 tokens and 900 seconds. Automatic re-investigation is bounded. |
 
 ## Confidence and limitations

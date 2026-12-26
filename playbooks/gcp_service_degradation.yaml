@@ -69,8 +69,10 @@ remediation_patterns:
     description: "Ask the cloud service owner to restore the last healthy setting for the constrained resource identified by the evidence."
     risks:
       - "Increasing slot/worker reservations impacts monthly cloud spend"
+      - "Releasing queued backlogs simultaneously may saturate downstream storage or BI endpoints"
     validation_steps:
       - "Confirm queued jobs drain and service error rate returns below SLO threshold"
       - "Verify cost guardrails and alerting thresholds on quota utilization"
     rollback_steps:
-      - "Restore prior reservation configuration if cost or instability exceeds expectations"
+      - "Record the current quota/reservation baseline before promoting any capacity update"
+      - "Restore prior reservation configuration and throttle batch concurrency if cost or error rate exceeds guardrails"

@@ -42,6 +42,11 @@ export function IncidentOverview({ pkg, reviewStatus, onInspectEvidence, onOpenF
         </div>
         <p className="cause-text">{summary.why_it_happened.split(' | file=')[0].trim()}</p>
         {summary.what_went_wrong && <p className="symptom-text">{summary.what_went_wrong}</p>}
+        {pkg.previous_run_diff?.human_feedback_outcome && (
+          <div className="missing-evidence" role="status">
+            <strong>Reviewer follow-up:</strong> {pkg.previous_run_diff.human_feedback_outcome}
+          </div>
+        )}
         {uncertainty.is_uncertain && uncertainty.missing_evidence.length > 0 && (
           <details className="missing-evidence">
             <summary>Missing evidence ({uncertainty.missing_evidence.length})</summary>

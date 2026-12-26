@@ -46,7 +46,7 @@ Return {"choice": <integer id>} using the exact id from choices, or {"choice": n
 to defer further tool selection to the local engine. Do not supply tool arguments.""",
     ),
     "recommend_remediation": (
-        "1.2.0",
+        "1.3.0",
         """Based on the verified diagnosis and playbook remediation patterns, propose the MINIMAL fix.
 Prefer a safe forward fix (e.g., backward-compatible alias, NULLIF guard, quarantine gate)
 when reverting would break intentional changes; otherwise propose a minimal revert.
@@ -61,6 +61,7 @@ Return a JSON object with keys:
 - alternative_rejected (string): what broader/riskier alternative was rejected and why
 - expected_downtime (string): expected service/pipeline downtime during validation and rollout
 - minimal_diff (string or null): unified diff showing proposed fix (NEVER applied)
+- impact_assessment (object): {scope (string), sla_impact (string), operational_effect (string), inaction_consequence (string)}
 - risks (array of objects): each with description (string), likelihood (low|medium|high), and mitigation (string)
 - validation_plan (array of strings)
 - rollback_plan (array of strings)

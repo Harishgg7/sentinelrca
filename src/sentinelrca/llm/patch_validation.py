@@ -4,13 +4,28 @@ import ast
 import json
 import re
 from difflib import unified_diff
-from pathlib import PurePosixPath
+from pathlib import Path, PurePosixPath
 
 import yaml
 
 from sentinelrca.models.incident import IncidentBundle
 
 _HUNK = re.compile(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@")
+
+
+def read_target_snapshot(bundle: IncidentBundle, target: str | None) -> str | None:
+    """Safely read a captured or local read-only Git file snapshot for in-memory patch checking."""
+    if not target or "\\" in target or ":" in target or ".." in PurePosixPath(target).parts or target.startswith("/"):
+        return None
+    current = bundle.repo_files.get(target)
+    if current is None:
+        current = next((item.content for item in bundle.configs if item.path == target), None)
+    if current is None and bundle.git_repo_path:
+        root = Path(bundle.git_repo_path).resolve()
+        candidate = (root / target).resolve()
+        if candidate.is_relative_to(root) and candidate.is_file():
+            current = candidate.read_text(encoding="utf-8", errors="replace")
+    return current
 
 
 def validate_proposed_patch(bundle: IncidentBundle, target: str | None, diff: str) -> str:
@@ -21,9 +36,7 @@ def validate_proposed_patch(bundle: IncidentBundle, target: str | None, diff: st
         lines.pop(0)
     if lines[:2] != [f"--- a/{target}", f"+++ b/{target}"]:
         raise ValueError("Patch headers do not match the proposal target.")
-    current = bundle.repo_files.get(target)
-    if current is None:
-        current = next((item.content for item in bundle.configs if item.path == target), None)
+    current = read_target_snapshot(bundle, target)
     lower_target = target.lower()
     structured = lower_target.endswith((".json", ".avsc"))
     yaml_target = lower_target.endswith((".yaml", ".yml"))

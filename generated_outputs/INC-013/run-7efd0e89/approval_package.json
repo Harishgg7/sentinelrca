@@ -1,0 +1,636 @@
+{
+  "schema_version": "1.0.0",
+  "package_id": "PKG-E1C28FB9",
+  "incident_id": "INC-013",
+  "run_id": "run-7efd0e89",
+  "title": "Reported row volume below target",
+  "generated_at": "2026-12-26T06:30:58.001372+00:00",
+  "outcome_level": "outcome_02",
+  "status": "AWAITING_HUMAN_APPROVAL",
+  "summary": {
+    "headline": "[SEV3] Unclassified / Generic Fallback Investigation in legacy_kpi_board",
+    "what_went_wrong": "Row volume lower than expected on legacy_kpi_board. Downstream table row count dropped 28% with no accompanying error message.",
+    "where_it_happened": "Origin: legacy_kpi_board \u2192 Alerted: legacy_kpi_board",
+    "why_it_happened": "Root cause remains unconfirmed. Investigate legacy_kpi_board first.",
+    "recommended_action": "Gather missing telemetry before proposing a patch (PROPOSED \u2014 NOT APPLIED)",
+    "confidence": 0.1,
+    "confidence_label": "low",
+    "is_false_alarm": false
+  },
+  "detection": {
+    "is_real_incident": true,
+    "is_false_alarm": false,
+    "false_alarm_reason": null,
+    "grouped_alert_ids": [
+      "ALT-1301"
+    ],
+    "duplicate_alert_ids": [],
+    "suppressed_noise_ids": [],
+    "failure_class": "Unclassified / Generic Fallback Investigation",
+    "failure_class_id": "generic_fallback",
+    "playbook_used": "generic_fallback",
+    "is_fallback_playbook": true,
+    "classification_score": 0.08,
+    "classification_rationale": "No specialized playbook exceeded semantic threshold (0.22); using generic fallback.",
+    "severity": "SEV3",
+    "severity_justification": "Assigned SEV3 based on SLA impact (at risk/none), 0 downstream impacted component(s), and 1 correlated alert(s).",
+    "sla_impact": "No SLA breach recorded in bundle.",
+    "first_affected_component": "legacy_kpi_board",
+    "alerted_components": [
+      "legacy_kpi_board"
+    ],
+    "downstream_impacted": []
+  },
+  "investigation": {
+    "iterations_completed": 2,
+    "hypotheses": [
+      {
+        "hypothesis_id": "H_GEN_CHANGE",
+        "statement": "A recent code, configuration, or infrastructure change in legacy_kpi_board coincides with the onset of the anomaly.",
+        "origin_playbook": "generic_fallback",
+        "status": "inconclusive",
+        "score": 0.15,
+        "supporting_evidence_ids": [],
+        "refuting_evidence_ids": [],
+        "rationale": "No retrieved observation supports or contradicts this hypothesis.",
+        "opened_in_iteration": 0,
+        "closed_in_iteration": null
+      },
+      {
+        "hypothesis_id": "H_GEN_UPSTREAM",
+        "statement": "An upstream dependency degraded or stopped producing expected outputs prior to the alert on legacy_kpi_board.",
+        "origin_playbook": "generic_fallback",
+        "status": "inconclusive",
+        "score": 0.15,
+        "supporting_evidence_ids": [],
+        "refuting_evidence_ids": [],
+        "rationale": "No retrieved observation supports or contradicts this hypothesis.",
+        "opened_in_iteration": 0,
+        "closed_in_iteration": null
+      },
+      {
+        "hypothesis_id": "H_GEN_RESOURCE",
+        "statement": "Transient or sustained capacity/service degradation impacted legacy_kpi_board.",
+        "origin_playbook": "generic_fallback",
+        "status": "inconclusive",
+        "score": 0.15,
+        "supporting_evidence_ids": [],
+        "refuting_evidence_ids": [],
+        "rationale": "No retrieved observation supports or contradicts this hypothesis.",
+        "opened_in_iteration": 0,
+        "closed_in_iteration": null
+      }
+    ],
+    "timeline": [
+      {
+        "timestamp": "2026-12-20T23:40:00Z",
+        "component": "legacy_kpi_board",
+        "category": "alert",
+        "summary": "Alert ALT-1301 [warning] on legacy_kpi_board at 2026-12-20T23:40:00Z: Row volume lower than expected \u2014 Downstream table row count dropped 28% with no accompanying error message.",
+        "evidence_id": "EV-001",
+        "is_key_event": true
+      }
+    ],
+    "lineage_subgraph": {
+      "nodes": [
+        {
+          "id": "legacy_kpi_board",
+          "label": "legacy_kpi_board",
+          "role": "first_affected"
+        },
+        {
+          "id": "opaque_vendor_drop",
+          "label": "opaque_vendor_drop",
+          "role": "upstream"
+        }
+      ],
+      "edges": [
+        {
+          "source": "opaque_vendor_drop",
+          "target": "legacy_kpi_board",
+          "relation": "feeds"
+        }
+      ],
+      "upstream_nodes": [
+        "opaque_vendor_drop"
+      ],
+      "first_affected_node": "legacy_kpi_board",
+      "alerted_nodes": [
+        "legacy_kpi_board"
+      ],
+      "downstream_nodes": [],
+      "blast_radius_score": 0.0
+    },
+    "correlated_changes": [],
+    "past_incident_matches": [],
+    "sources_consulted": [
+      "alert",
+      "lineage"
+    ],
+    "loop_history": [
+      {
+        "loop_id": "LOOP-01-127c",
+        "iteration": 1,
+        "from_stage": "diagnose",
+        "to_stage": "investigate",
+        "trigger": "thin_evidence",
+        "reason": "Confidence 0.10 below threshold 0.62 or missing critical evidence (5 item(s)). Re-running broader investigation.",
+        "targeted_missing_evidence": [
+          "No 'log' evidence available for the incident window.",
+          "No 'change' evidence available for the incident window.",
+          "Missing critical telemetry source 'log' in incident bundle.",
+          "Missing critical telemetry source 'change' in incident bundle.",
+          "Upstream logs/changes appear truncated for the root-cause time window."
+        ],
+        "timestamp": "2026-12-26T06:30:57.994069+00:00"
+      }
+    ]
+  },
+  "diagnosis": {
+    "symptom_summary": "Row volume lower than expected on legacy_kpi_board. Downstream table row count dropped 28% with no accompanying error message.",
+    "root_cause_summary": "Root cause remains unconfirmed. Investigate legacy_kpi_board first.",
+    "causal_chain": [
+      {
+        "step": 1,
+        "role": "symptom",
+        "component": "legacy_kpi_board",
+        "description": "Row volume lower than expected on legacy_kpi_board. Downstream table row count dropped 28% with no accompanying error message.",
+        "evidence_ids": [
+          "EV-001"
+        ],
+        "verified": true,
+        "verification_note": "Citation and component checked."
+      }
+    ],
+    "evidence_ids_cited": [
+      "EV-001"
+    ],
+    "verification_warnings": [],
+    "confidence_breakdown": {
+      "raw_score": 0.473,
+      "final_score": 0.1,
+      "evidence_coverage": 0.333,
+      "source_diversity": 0.4,
+      "hypothesis_separation": 0.2,
+      "verification_pass_rate": 1.0,
+      "penalties": [
+        "Missing critical sources (log, change): -0.24",
+        "Telemetry gaps detected (3): -0.35",
+        "Fallback playbook cap applied (max 0.72)"
+      ]
+    },
+    "honest_uncertainty": {
+      "is_uncertain": true,
+      "reason": "Evidence is incomplete or insufficient for a high-confidence root cause claim.",
+      "missing_evidence": [
+        "No 'log' evidence available for the incident window.",
+        "No 'change' evidence available for the incident window.",
+        "Missing critical telemetry source 'log' in incident bundle.",
+        "Missing critical telemetry source 'change' in incident bundle.",
+        "Upstream logs/changes appear truncated for the root-cause time window."
+      ],
+      "recommended_next_checks": [
+        "Retrieve raw application/pipeline worker logs for the upstream window.",
+        "Inspect deployment/config/git diff history for the upstream component."
+      ]
+    }
+  },
+  "remediation": {
+    "applied": false,
+    "label": "PROPOSED \u2014 NOT APPLIED",
+    "fix_type": "escalate",
+    "patch_strategy": "manual_action",
+    "title": "Gather missing telemetry before proposing a patch",
+    "target_repository": null,
+    "target_file": null,
+    "change_description": "Evidence is incomplete, so proposing a code or config change would be guesswork. Escalate to the owning engineer and request corroborating evidence. Missing: No 'log' evidence available for the incident window.; No 'change' evidence available for the incident window.; Missing critical telemetry source 'log' in incident bundle.",
+    "justification": "Critical telemetry is missing or contradictory, so escalating to the owning team protects production from an unverified change.",
+    "alternative_rejected": "Rejected proposing a speculative config revert or code edit without logs, diffs, or reconciled metrics.",
+    "expected_downtime": "None from SentinelRCA (no change proposed while awaiting missing telemetry).",
+    "minimal_diff": null,
+    "impact_assessment": {
+      "scope": "Scoped strictly to legacy_kpi_board with no downstream hops recorded.",
+      "sla_impact": "Protects downstream SLA continuity for Legacy KPI before a breach escalates.",
+      "operational_effect": "No mutation proposed yet; requires engineer investigation and missing telemetry collection first.",
+      "inaction_consequence": "Root cause remains unconfirmed while legacy_kpi_board stays degraded; holding patches avoids widening the outage with guesswork."
+    },
+    "risks": [
+      {
+        "description": "A speculative patch without upstream logs/diffs risks widening the outage.",
+        "likelihood": "high",
+        "mitigation": "Hold any mutation until missing logs/diffs are collected and re-investigated."
+      },
+      {
+        "description": "Escalation adds brief handoff time.",
+        "likelihood": "medium",
+        "mitigation": "Attach the collected evidence ledger and recommended checks directly to the escalation."
+      }
+    ],
+    "impacted_components": [
+      "legacy_kpi_board"
+    ],
+    "validation_plan": [
+      "Attach missing upstream logs, config snapshots, or diffs.",
+      "Re-run SentinelRCA to verify root cause before changing anything."
+    ],
+    "rollback_plan": [
+      "No change proposed or applied."
+    ],
+    "supporting_evidence_ids": [
+      "EV-001",
+      "EV-002"
+    ]
+  },
+  "evidence_catalog": [
+    {
+      "evidence_id": "EV-001",
+      "source_type": "alert",
+      "source_ref": "ALT-1301",
+      "timestamp": "2026-12-20T23:40:00Z",
+      "component": "legacy_kpi_board",
+      "content": "Alert ALT-1301 [warning] on legacy_kpi_board at 2026-12-20T23:40:00Z: Row volume lower than expected \u2014 Downstream table row count dropped 28% with no accompanying error message.",
+      "sha256": "f291263adfc860b2",
+      "redactions_applied": 0,
+      "injection_flagged": false,
+      "untrusted": true,
+      "metric_readings": null
+    },
+    {
+      "evidence_id": "EV-002",
+      "source_type": "lineage",
+      "source_ref": "lineage:full",
+      "timestamp": null,
+      "component": null,
+      "content": "Lineage graph (2 nodes, 1 edges). Edges: opaque_vendor_drop -> legacy_kpi_board (feeds)",
+      "sha256": "7daa8e0cd815d40a",
+      "redactions_applied": 0,
+      "injection_flagged": false,
+      "untrusted": true,
+      "metric_readings": null
+    }
+  ],
+  "security_audit": {
+    "read_only_enforced": true,
+    "read_only_violations_blocked": [],
+    "secrets_redacted_count": 0,
+    "redaction_categories": {},
+    "prompt_injections_detected": [],
+    "untrusted_data_fenced": true,
+    "notes": [
+      "All external data sources were fenced in <untrusted_data> blocks.",
+      "Secret/PII masking ran prior to LLM egress and prior to artifact persistence."
+    ]
+  },
+  "usage_summary": {
+    "provider": "offline",
+    "model": "offline-structural-v1",
+    "llm_calls": 0,
+    "llm_attempts": 0,
+    "prompt_tokens": 0,
+    "completion_tokens": 0,
+    "total_tokens": 0,
+    "estimated_cost_usd": 0.0,
+    "tool_calls": 14,
+    "blocked_tool_calls": 0,
+    "wall_clock_seconds": 0.016,
+    "wall_clock_budget_seconds": 900,
+    "budget_exceeded": false,
+    "external_services_used": []
+  },
+  "reproducibility": {
+    "provider": "offline",
+    "model_name": "offline-structural-v1",
+    "model_version": "offline-structural-v1",
+    "temperature": 0.0,
+    "seed": 42,
+    "playbook_id": "generic_fallback",
+    "playbook_version": "1.0.0",
+    "prompt_bundle_sha256": "d3176a24f624b251",
+    "prompt_versions": {
+      "system_guardrails": "1.0.0",
+      "diagnose_rca": "2.1.0",
+      "adaptive_tool_plan": "2.0.0",
+      "recommend_remediation": "1.3.0"
+    },
+    "config_snapshot": {
+      "llm_provider": "offline",
+      "llm_model": "offline-structural-v1",
+      "temperature": 0.0,
+      "seed": 42,
+      "wall_clock_budget_seconds": 900,
+      "max_tool_calls": 40,
+      "max_llm_calls": 20,
+      "max_tokens": 120000,
+      "max_loops": 2,
+      "loop_confidence_threshold": 0.62,
+      "external_credentials_configured": {
+        "gemini": false,
+        "openai": false,
+        "anthropic": false,
+        "adaption": true,
+        "ollama_base_url": null
+      }
+    }
+  },
+  "human_gate": {
+    "mandatory": true,
+    "allowed_actions": [
+      "approve",
+      "reject",
+      "request_more_investigation"
+    ],
+    "gate_notice": "Hard boundary: SentinelRCA stops here. No code, config, infrastructure, or permission change has been applied.",
+    "latest_decision": null,
+    "decision_history": [],
+    "chain_valid": true
+  },
+  "previous_run_diff": null,
+  "initial_signal": [
+    {
+      "evidence_id": "EV-001",
+      "source_type": "alert",
+      "source_ref": "ALT-1301",
+      "timestamp": "2026-12-20T23:40:00Z",
+      "component": "legacy_kpi_board",
+      "content": "Alert ALT-1301 [warning] on legacy_kpi_board at 2026-12-20T23:40:00Z: Row volume lower than expected \u2014 Downstream table row count dropped 28% with no accompanying error message.",
+      "sha256": "f291263adfc860b2",
+      "redactions_applied": 0,
+      "injection_flagged": false,
+      "untrusted": true,
+      "metric_readings": null
+    }
+  ],
+  "investigation_steps": [
+    {
+      "event_id": "TR-001",
+      "stage": "observe_detect",
+      "event_type": "stage_enter",
+      "summary": "Starting Stage 1: Observe & Detect",
+      "timestamp": "2026-12-26T06:30:57.985322+00:00"
+    },
+    {
+      "event_id": "TR-002",
+      "stage": "investigate",
+      "event_type": "tool_call",
+      "summary": "Called read-only tool 'list_alerts' \u2192 1 evidence item(s)",
+      "timestamp": "2026-12-26T06:30:57.985322+00:00"
+    },
+    {
+      "event_id": "TR-003",
+      "stage": "investigate",
+      "event_type": "tool_call",
+      "summary": "Called read-only tool 'get_run_metadata' \u2192 0 evidence item(s)",
+      "timestamp": "2026-12-26T06:30:57.986321+00:00"
+    },
+    {
+      "event_id": "TR-004",
+      "stage": "investigate",
+      "event_type": "tool_call",
+      "summary": "Called read-only tool 'get_lineage_graph' \u2192 1 evidence item(s)",
+      "timestamp": "2026-12-26T06:30:57.986321+00:00"
+    },
+    {
+      "event_id": "TR-005",
+      "stage": "investigate",
+      "event_type": "tool_call",
+      "summary": "Called read-only tool 'query_logs' \u2192 0 evidence item(s)",
+      "timestamp": "2026-12-26T06:30:57.986321+00:00"
+    },
+    {
+      "event_id": "TR-006",
+      "stage": "investigate",
+      "event_type": "tool_call",
+      "summary": "Called read-only tool 'get_change_history' \u2192 0 evidence item(s)",
+      "timestamp": "2026-12-26T06:30:57.986321+00:00"
+    },
+    {
+      "event_id": "TR-007",
+      "stage": "investigate",
+      "event_type": "tool_call",
+      "summary": "Called read-only tool 'sample_source_data' \u2192 0 evidence item(s)",
+      "timestamp": "2026-12-26T06:30:57.986321+00:00"
+    },
+    {
+      "event_id": "TR-009",
+      "stage": "investigate",
+      "event_type": "stage_enter",
+      "summary": "Starting Stage 2: Investigate (iteration #0, playbook=generic_fallback)",
+      "timestamp": "2026-12-26T06:30:57.987328+00:00"
+    },
+    {
+      "event_id": "TR-010",
+      "stage": "investigate",
+      "event_type": "tool_selected",
+      "summary": "Selected query_logs. Prioritized missing telemetry and the observations already retrieved.",
+      "timestamp": "2026-12-26T06:30:57.988324+00:00"
+    },
+    {
+      "event_id": "TR-011",
+      "stage": "investigate",
+      "event_type": "tool_call",
+      "summary": "Called read-only tool 'query_logs' \u2192 0 evidence item(s)",
+      "timestamp": "2026-12-26T06:30:57.988324+00:00"
+    },
+    {
+      "event_id": "TR-012",
+      "stage": "investigate",
+      "event_type": "tool_selected",
+      "summary": "Selected query_logs. Prioritized missing telemetry and the observations already retrieved.",
+      "timestamp": "2026-12-26T06:30:57.988324+00:00"
+    },
+    {
+      "event_id": "TR-013",
+      "stage": "investigate",
+      "event_type": "tool_call",
+      "summary": "Called read-only tool 'query_logs' \u2192 0 evidence item(s)",
+      "timestamp": "2026-12-26T06:30:57.988324+00:00"
+    },
+    {
+      "event_id": "TR-014",
+      "stage": "investigate",
+      "event_type": "tool_selected",
+      "summary": "Selected get_metrics. Prioritized missing telemetry and the observations already retrieved.",
+      "timestamp": "2026-12-26T06:30:57.989327+00:00"
+    },
+    {
+      "event_id": "TR-015",
+      "stage": "investigate",
+      "event_type": "tool_call",
+      "summary": "Called read-only tool 'get_metrics' \u2192 0 evidence item(s)",
+      "timestamp": "2026-12-26T06:30:57.989327+00:00"
+    },
+    {
+      "event_id": "TR-016",
+      "stage": "investigate",
+      "event_type": "tool_selected",
+      "summary": "Selected git_log_readonly. Prioritized missing telemetry and the observations already retrieved.",
+      "timestamp": "2026-12-26T06:30:57.989327+00:00"
+    },
+    {
+      "event_id": "TR-017",
+      "stage": "investigate",
+      "event_type": "tool_call",
+      "summary": "Called read-only tool 'git_log_readonly' \u2192 0 evidence item(s)",
+      "timestamp": "2026-12-26T06:30:57.990327+00:00"
+    },
+    {
+      "event_id": "TR-018",
+      "stage": "investigate",
+      "event_type": "tool_selected",
+      "summary": "Selected read_config. Prioritized missing telemetry and the observations already retrieved.",
+      "timestamp": "2026-12-26T06:30:57.990327+00:00"
+    },
+    {
+      "event_id": "TR-019",
+      "stage": "investigate",
+      "event_type": "tool_call",
+      "summary": "Called read-only tool 'read_config' \u2192 0 evidence item(s)",
+      "timestamp": "2026-12-26T06:30:57.990327+00:00"
+    },
+    {
+      "event_id": "TR-020",
+      "stage": "investigate",
+      "event_type": "tool_selected",
+      "summary": "Selected search_past_incidents. Prioritized missing telemetry and the observations already retrieved.",
+      "timestamp": "2026-12-26T06:30:57.990327+00:00"
+    },
+    {
+      "event_id": "TR-021",
+      "stage": "investigate",
+      "event_type": "tool_call",
+      "summary": "Called read-only tool 'search_past_incidents' \u2192 0 evidence item(s)",
+      "timestamp": "2026-12-26T06:30:57.990327+00:00"
+    },
+    {
+      "event_id": "TR-025",
+      "stage": "investigate",
+      "event_type": "hypothesis_updated",
+      "summary": "Hypothesis H_GEN_CHANGE \u2192 INCONCLUSIVE (score=0.15)",
+      "timestamp": "2026-12-26T06:30:57.991321+00:00"
+    },
+    {
+      "event_id": "TR-026",
+      "stage": "investigate",
+      "event_type": "hypothesis_updated",
+      "summary": "Hypothesis H_GEN_UPSTREAM \u2192 INCONCLUSIVE (score=0.15)",
+      "timestamp": "2026-12-26T06:30:57.992545+00:00"
+    },
+    {
+      "event_id": "TR-027",
+      "stage": "investigate",
+      "event_type": "hypothesis_updated",
+      "summary": "Hypothesis H_GEN_RESOURCE \u2192 INCONCLUSIVE (score=0.15)",
+      "timestamp": "2026-12-26T06:30:57.993055+00:00"
+    },
+    {
+      "event_id": "TR-029",
+      "stage": "diagnose",
+      "event_type": "stage_enter",
+      "summary": "Starting Stage 3: Diagnose (iteration #0)",
+      "timestamp": "2026-12-26T06:30:57.993055+00:00"
+    },
+    {
+      "event_id": "TR-030",
+      "stage": "diagnose",
+      "event_type": "verification_check",
+      "summary": "EvidenceVerifier: 1/2 causal link(s) verified, confidence=0.10, uncertain=True",
+      "timestamp": "2026-12-26T06:30:57.993055+00:00"
+    },
+    {
+      "event_id": "TR-032",
+      "stage": "diagnose",
+      "event_type": "loop_recorded",
+      "summary": "Loop #1: diagnose \u2192 investigate (thin_evidence)",
+      "timestamp": "2026-12-26T06:30:57.995175+00:00"
+    },
+    {
+      "event_id": "TR-033",
+      "stage": "investigate",
+      "event_type": "stage_enter",
+      "summary": "Starting Stage 2: Investigate (iteration #1, playbook=generic_fallback)",
+      "timestamp": "2026-12-26T06:30:57.996189+00:00"
+    },
+    {
+      "event_id": "TR-034",
+      "stage": "investigate",
+      "event_type": "tool_selected",
+      "summary": "Selected git_diff_readonly. Prioritized missing telemetry and the observations already retrieved.",
+      "timestamp": "2026-12-26T06:30:57.997188+00:00"
+    },
+    {
+      "event_id": "TR-035",
+      "stage": "investigate",
+      "event_type": "tool_call",
+      "summary": "Called read-only tool 'git_diff_readonly' \u2192 0 evidence item(s)",
+      "timestamp": "2026-12-26T06:30:57.997188+00:00"
+    },
+    {
+      "event_id": "TR-036",
+      "stage": "investigate",
+      "event_type": "tool_selected",
+      "summary": "Selected read_repo_file. Prioritized missing telemetry and the observations already retrieved.",
+      "timestamp": "2026-12-26T06:30:57.997188+00:00"
+    },
+    {
+      "event_id": "TR-037",
+      "stage": "investigate",
+      "event_type": "tool_call",
+      "summary": "Called read-only tool 'read_repo_file' \u2192 0 evidence item(s)",
+      "timestamp": "2026-12-26T06:30:57.997188+00:00"
+    },
+    {
+      "event_id": "TR-038",
+      "stage": "investigate",
+      "event_type": "hypothesis_updated",
+      "summary": "Hypothesis H_GEN_CHANGE \u2192 INCONCLUSIVE (score=0.15)",
+      "timestamp": "2026-12-26T06:30:57.998190+00:00"
+    },
+    {
+      "event_id": "TR-039",
+      "stage": "investigate",
+      "event_type": "hypothesis_updated",
+      "summary": "Hypothesis H_GEN_UPSTREAM \u2192 INCONCLUSIVE (score=0.15)",
+      "timestamp": "2026-12-26T06:30:57.998190+00:00"
+    },
+    {
+      "event_id": "TR-040",
+      "stage": "investigate",
+      "event_type": "hypothesis_updated",
+      "summary": "Hypothesis H_GEN_RESOURCE \u2192 INCONCLUSIVE (score=0.15)",
+      "timestamp": "2026-12-26T06:30:57.998190+00:00"
+    },
+    {
+      "event_id": "TR-042",
+      "stage": "diagnose",
+      "event_type": "stage_enter",
+      "summary": "Starting Stage 3: Diagnose (iteration #1)",
+      "timestamp": "2026-12-26T06:30:58.000191+00:00"
+    },
+    {
+      "event_id": "TR-043",
+      "stage": "diagnose",
+      "event_type": "verification_check",
+      "summary": "EvidenceVerifier: 1/2 causal link(s) verified, confidence=0.10, uncertain=True",
+      "timestamp": "2026-12-26T06:30:58.000191+00:00"
+    },
+    {
+      "event_id": "TR-045",
+      "stage": "recommend",
+      "event_type": "stage_enter",
+      "summary": "Starting Stage 4: Recommend Remediation",
+      "timestamp": "2026-12-26T06:30:58.000191+00:00"
+    },
+    {
+      "event_id": "TR-047",
+      "stage": "package",
+      "event_type": "stage_enter",
+      "summary": "Starting Stage 5: Prepare Approval Package",
+      "timestamp": "2026-12-26T06:30:58.001372+00:00"
+    }
+  ],
+  "limitations": [
+    "Confidence score is a heuristic and is not calibrated against production incidents.",
+    "Pattern-based prompt-injection detection and secret masking will never catch every wording; defense-in-depth relies on <untrusted_data> fencing, read-only tool enforcement, and the mandatory human gate so neither flagged nor unflagged logs can trigger any action.",
+    "Tools operate strictly read-only over the supplied incident bundle and optional local Git."
+  ]
+}

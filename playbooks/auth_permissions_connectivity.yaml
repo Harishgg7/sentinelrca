@@ -73,9 +73,11 @@ remediation_patterns:
     description: "Have the service owner compare the failing identity's access configuration with its last successful run before approving a narrowly scoped change."
     risks:
       - "Overly broad IAM permissions violate least-privilege security policy"
+      - "Uncoordinated role or credential updates can disrupt adjacent services sharing the same identity"
       - "Firewall changes require security review before applying"
     validation_steps:
       - "Verify identity check / read-only smoke test succeeds under the service account"
       - "Confirm zero 401/403 or connection errors after next scheduled poll"
     rollback_steps:
-      - "Revoke newly added binding or revert network rule change if unauthorized access appears"
+      - "Export the existing IAM binding or firewall rule snapshot before making edits"
+      - "Revoke newly added binding or revert network rule change immediately if unauthorized access or policy violations appear"

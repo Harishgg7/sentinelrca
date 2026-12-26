@@ -98,8 +98,10 @@ def register_builtin_tools(registry: Any, bundle: IncidentBundle) -> None:
                 continue
             if level_rank.get(log.level.upper(), 0) < min_r:
                 continue
-            if keyword and keyword.lower() not in log.message.lower():
-                continue
+            if keyword:
+                haystack = f"{log.source} {log.component} {log.message} {json.dumps(log.attributes, sort_keys=True)}".lower()
+                if keyword.lower() not in haystack:
+                    continue
             matches.append(log)
         matches = matches[:limit]
         ev_ids: list[str] = []

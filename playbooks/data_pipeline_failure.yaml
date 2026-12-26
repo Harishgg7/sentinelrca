@@ -85,4 +85,5 @@ remediation_patterns:
       - "Run dry-run or staging execution for the affected partition"
       - "Confirm rows_processed matches expected baseline and SLA recovers"
     rollback_steps:
-      - "Revert the proposed configuration patch and pause scheduled retries if instability recurs"
+      - "Save a pre-deployment snapshot of the pipeline configuration before rollout"
+      - "If OOM/timeout errors or downstream skips recur, revert the configuration patch and pause scheduled retries"

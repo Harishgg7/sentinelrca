@@ -39,7 +39,7 @@ class LLMClient(ABC):
         self.model = model
         self.temperature = temperature
         self.seed = seed
-        self.request_timeout = 45.0
+        self.request_timeout = 75.0
         self.usage = LLMUsageTracker(
             provider=provider,
             model=model,

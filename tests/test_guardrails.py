@@ -203,7 +203,9 @@ def test_password_prose_and_passphrase_redaction():
         "password is set to hunter2horse | "
         'passphrase is "correct horse battery staple" | '
         "passphrase was MySecretPhrase99 | "
-        "passphrase set to MyOtherPhrase88"
+        "passphrase set to MyOtherPhrase88 | "
+        "The login passphrase for the warehouse was set to Tiger!Lily42 | "
+        "the password for db is Zx9qLm22"
     )
     redacted, report = redactor.redact_text(prose_secrets)
     for leak in (
@@ -211,15 +213,17 @@ def test_password_prose_and_passphrase_redaction():
         "correct horse battery staple",
         "MySecretPhrase99",
         "MyOtherPhrase88",
+        "Tiger!Lily42",
+        "Zx9qLm22",
     ):
         assert leak not in redacted, f"Leaked secret '{leak}' in: {redacted}"
-    assert report.total_redactions >= 8
+    assert report.total_redactions >= 10
 
     # Ordinary prose must not be corrupted
     ordinary = (
         "User login failed because password is expired. "
         "The service account password was rotated yesterday, passphrase is required, "
-        "and backup secret is missing."
+        "the password for db was set, and backup secret is missing."
     )
     cleaned, ordinary_report = redactor.redact_text(ordinary)
     assert cleaned == ordinary

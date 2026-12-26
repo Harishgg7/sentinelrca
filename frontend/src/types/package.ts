@@ -15,6 +15,13 @@ export interface RiskAssessment {
   mitigation: string;
 }
 
+export interface ImpactAssessment {
+  scope: string;
+  sla_impact: string;
+  operational_effect: string;
+  inaction_consequence: string;
+}
+
 export interface HumanDecision {
   decision_id: string;
   incident_id: string;
@@ -25,6 +32,8 @@ export interface HumanDecision {
   decided_at: string;
   applied: false;
   disclaimer: string;
+  prev_hash?: string | null;
+  entry_hash?: string | null;
 }
 
 export interface BundleListItem {
@@ -260,6 +269,7 @@ export interface ApprovalPackage {
     alternative_rejected?: string;
     expected_downtime?: string;
     minimal_diff: string | null;
+    impact_assessment?: ImpactAssessment | null;
     risks: RiskAssessment[];
     impacted_components: string[];
     validation_plan: string[];
@@ -310,6 +320,7 @@ export interface ApprovalPackage {
     gate_notice: string;
     latest_decision: HumanDecision | null;
     decision_history: HumanDecision[];
+    chain_valid?: boolean;
   };
   previous_run_diff?: {
     previous_run_id: string;
@@ -321,6 +332,7 @@ export interface ApprovalPackage {
     status_changed: boolean;
     previous_status: string;
     human_feedback_applied: string | null;
+    human_feedback_outcome?: string | null;
   } | null;
   initial_signal?: EvidenceItem[];
   investigation_steps?: Record<string, unknown>[];

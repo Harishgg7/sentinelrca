@@ -49,9 +49,20 @@ def test_import_review_reinvestigate_and_export(tmp_path, monkeypatch):
     reviewed = client.post(f"{base}/decision", json=approval)
     assert reviewed.status_code == 200, reviewed.text
     assert reviewed.json()["decision"]["applied"] is False
+    assert reviewed.json()["package"]["human_gate"]["chain_valid"] is True
+    verified = client.get(f"{base}/decisions/verify")
+    assert verified.status_code == 200
+    assert verified.json()["chain_valid"] is True
+    assert verified.json()["decision_count"] == 2
+    assert verified.json()["latest_entry_hash"] == reviewed.json()["decision"]["entry_hash"]
+    diag_api = client.get(f"{base}/diagnosis.json", params={"run_id": new_run["run_id"]})
+    assert diag_api.status_code == 200
+    assert diag_api.json()["status"] == "APPROVED_NOT_APPLIED"
+    assert diag_api.json()["run_id"] == new_run["run_id"]
     current = client.get(f"{base}/snapshot").json()
     assert current["package"]["remediation"]["applied"] is False
     assert current["package"]["human_gate"]["latest_decision"]["action"] == "approve"
+    assert current["package"]["human_gate"]["chain_valid"] is True
     assert current["trace"]["run_id"] == new_run["run_id"]
     assert current["trace"]["loops"][0]["trigger"] == "human_requested_more_investigation"
     archived = client.get(f"{base}/package", params={"run_id": first["run_id"]})
@@ -63,6 +74,7 @@ def test_import_review_reinvestigate_and_export(tmp_path, monkeypatch):
     report = client.get(f"{base}/report.html", params={"run_id": new_run["run_id"]})
     assert report.status_code == 200
     assert "Review: approve" in report.text
+    assert "chain verified" in report.text
     assert "No changes applied." in report.text
 
 
@@ -95,3 +107,65 @@ def test_failed_run_without_alerts_is_not_closed(tmp_path):
     pkg, _, _ = InvestigationEngine(settings).run(bundle)
     assert pkg.status != "CLOSED_FALSE_ALARM"
     assert "alert triggered" not in pkg.summary.what_went_wrong.lower()
+
+
+def test_request_more_investigation_explains_searched_vs_unavailable_logs(tmp_path: Path, monkeypatch):
+    settings = Settings(artifacts_dir=tmp_path / "artifacts", decisions_dir=tmp_path / "decisions")
+    monkeypatch.setattr(routes, "_get_settings", lambda: settings)
+    client = TestClient(create_app())
+
+    # Case 1: Bundle has worker/application logs, zero network logs -> explicitly says searched & not available
+    r_run = client.post("/api/incidents/INC-001/run", json={"outcome_target": "outcome_02"})
+    assert r_run.status_code == 200
+    first_run = r_run.json()["package"]
+    resp = client.post(
+        "/api/incidents/INC-001/decision",
+        json={
+            "run_id": first_run["run_id"],
+            "action": "request_more_investigation",
+            "reviewer": "sre-reviewer",
+            "notes": "check network logs",
+        },
+    )
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    outcome = body["package"]["previous_run_diff"]["human_feedback_outcome"]
+    assert "searched" in outcome.lower()
+    assert "network" in outcome.lower()
+    assert "not available" in outcome.lower()
+    assert any("network" in ev["summary"].lower() for ev in body["trace"]["events"])
+
+    # Case 2: Bundle has matching network logs already captured in prior run -> says searched & nothing new
+    bundle_with_net = BundleAdapter().load("synthetic_incidents/bundles/INC-001.json")
+    bundle_with_net.bundle_id = "NET-LOGS-PRESENT"
+    bundle_with_net.logs.append(
+        bundle_with_net.logs[0].model_copy(
+            update={
+                "log_id": "LOG-NET-1",
+                "source": "network",
+                "level": "INFO",
+                "message": "No packet drops or firewall denials observed.",
+            }
+        )
+    )
+    up = client.post(
+        "/api/bundles/upload",
+        files={"file": ("net.json", bundle_with_net.model_dump_json(), "application/json")},
+    )
+    assert up.status_code == 200, up.text
+    first_net = up.json()["package"]
+    resp2 = client.post(
+        "/api/incidents/NET-LOGS-PRESENT/decision",
+        json={
+            "run_id": first_net["run_id"],
+            "action": "request_more_investigation",
+            "reviewer": "sre-reviewer",
+            "notes": "check network logs",
+        },
+    )
+    assert resp2.status_code == 200, resp2.text
+    outcome2 = resp2.json()["package"]["previous_run_diff"]["human_feedback_outcome"]
+    assert "searched" in outcome2.lower()
+    assert "network" in outcome2.lower()
+    assert "0 new evidence" in outcome2.lower()
+

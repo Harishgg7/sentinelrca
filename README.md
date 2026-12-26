@@ -32,8 +32,8 @@ The [Round 2 holdout inputs](sample_inputs/round2/) and [saved rehearsal results
   - Independent `EvidenceVerifier` checks retrieved `EV-XXX` references and component relevance. Model findings cite nonempty numbered lines from the records shown to the model.
   - Honest uncertainty calibration (`low` confidence + explicit missing evidence when telemetry is weak or evidence is contradictory)
 - **Multi-Provider LLM + Zero-Key Offline Mode**: Supports `gemini`, `openai`, `anthropic`, `ollama`, `adaption`, and a general-purpose `offline` structural analyzer.
-- **Single Source of Truth Outputs**: Every run emits `diagnosis.json`, `approval_package.json`, standalone `approval_package.html`, `reasoning_trace.json`, `usage_report.json`, and `security_audit.json`, including `detection.duplicate_alert_ids` for deduplicated alerts.
-- **Reviewer-First Web Dashboard**: FastAPI + React/Vite/Tailwind UI with one-screen summary, interactive SVG blast-radius DAG, unified diff viewer (`PROPOSED — NOT APPLIED`), clickable evidence drawer, security audit banner, replayable reasoning trace, and mandatory Approve / Reject / Request More Investigation gate.
+- **Single Source of Truth Outputs**: Every run emits `diagnosis.json`, `approval_package.json`, standalone `approval_package.html`, `reasoning_trace.json`, `usage_report.json`, and `security_audit.json`, including `detection.duplicate_alert_ids`, structured `impact_assessment`, per-risk `likelihood`/`mitigation`, tailored `validation_plan`/`rollback_plan`, and SHA-256 hash-chained `human_gate` audit state.
+- **Reviewer-First Web Dashboard**: FastAPI + React/Vite/Tailwind UI with live SSE execution ticker, one-click Level 01 / Level 02 mode switch, one-screen summary, interactive SVG blast-radius DAG, unified diff viewer (`PROPOSED — NOT APPLIED`), 2×2 Impact/Risks/Validation/Rollback matrix, clickable evidence drawer, security audit banner, replayable reasoning trace, and mandatory Approve / Reject / Request More Investigation gate.
 
 ## Quickstart (One-Command Setup)
 
@@ -71,7 +71,7 @@ uv sync --locked --python 3.12
 SENTINELRCA_LLM_PROVIDER=offline SENTINELRCA_LLM_MODEL=offline-structural-v1 uv run sentinelrca run sample_inputs/INC-001.json
 ```
 
-Add `--stop-after diagnose` for Outcome 01. The CLI prints the new run directory under `artifacts/runs/INC-001/`. Compare the diagnosis and proposal with the [saved demo run](generated_outputs/INC-001/run-9399af7f/). Run IDs and timestamps are generated at execution time. For a live Adaption replay, set the provider, model and local key as described below, then run `uv run sentinelrca run sample_inputs/DEMO-101.json` and `uv run sentinelrca run sample_inputs/DEMO-102.json`.
+Add `--stop-after diagnose` for Outcome 01. The CLI prints the new run directory under `artifacts/runs/INC-001/`. Compare the diagnosis and proposal with the [saved demo run](generated_outputs/INC-001/run-a25fed2b/). Run IDs and timestamps are generated at execution time. For a live Adaption replay, set the provider, model and local key as described below, then run `uv run sentinelrca run sample_inputs/DEMO-101.json` and `uv run sentinelrca run sample_inputs/DEMO-102.json`.
 
 ## Manual CLI Usage
 
@@ -166,10 +166,13 @@ On our own labeled synthetic fixtures, offline classification matched **14/14 st
 
 ## Demo Walkthrough
 
-1. Run **INC-001** from the freshness alert through Findings, Proposed change, and Exports. Record a reviewer decision and show that the change remains unapplied.
-2. Run **INC-010** to show the false-alarm verdict, then **INC-013** to show missing telemetry, low confidence, and the absence of a patch.
-3. Run **INC-011** and show the flagged record in the security audit.
-4. Run `uv run pytest -q tests/test_no_hardcoding.py` to show the existing regression check that renames incident IDs, components, and fields before running the same engine.
+See [`docs/DEMO_SCRIPT.md`](docs/DEMO_SCRIPT.md) for the full Level 01 + Level 02 live demo runbook. In brief:
+
+1. Run **INC-001** in **Level 01 (`Outcome 01`)** to show detection, causal chain, and `diagnosis.json` export; switch to **Level 02 (`Outcome 02`)** to inspect the unapplied diff plus Impact, Risks, Validation Approach, and Rollback Considerations, send it back via **Compare runs**, and record `APPROVED_NOT_APPLIED` with verified audit hash (`applied: false`).
+2. Run **INC-014** to demonstrate real local `.git` analysis and AST-validated Python diff generation.
+3. Run **INC-010** to show the false-alarm verdict, then **INC-013** / **R2-204** to show missing or contradictory telemetry, low confidence, and the absence of a patch.
+4. Run **INC-011** and trigger **Test read-only guardrail** to show blocked prompt injections and blocked write attempts in the security audit.
+5. Run `uv run pytest -q tests/test_no_hardcoding.py` to show the existing regression check that renames incident IDs, components, and fields before running the same engine.
 
 ## Optional Real LLM Configuration
 
@@ -198,6 +201,7 @@ Choose a hosted model that your [Adaption account can access](https://docs.adapt
 ## Documentation & Deliverables
 
 - [Technical design document](docs/TECHNICAL_DESIGN_DOCUMENT.pdf) — Architecture, playbooks, guardrails, tools, and known limits
+- [`docs/DEMO_SCRIPT.md`](docs/DEMO_SCRIPT.md) — Step-by-step live demo walkthrough covering Level 01, Level 02, and guardrails
 - [`docs/ADDING_A_FAILURE_CLASS.md`](docs/ADDING_A_FAILURE_CLASS.md) — Guide to adding a new failure class without rewriting the agent
 - [`docs/USAGE_DECLARATION.md`](docs/USAGE_DECLARATION.md) — Models, versions, token/tool totals, external services, OSS licenses
 - [`schemas/incident_bundle.schema.json`](schemas/incident_bundle.schema.json) — Canonical input schema

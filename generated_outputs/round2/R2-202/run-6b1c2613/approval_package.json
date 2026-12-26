@@ -1,0 +1,676 @@
+{
+  "schema_version": "1.0.0",
+  "package_id": "PKG-640A353C",
+  "incident_id": "R2-202",
+  "run_id": "run-6b1c2613",
+  "title": "Freezer readings delayed",
+  "generated_at": "2026-12-26T06:30:58.242078+00:00",
+  "outcome_level": "outcome_02",
+  "status": "AWAITING_HUMAN_APPROVAL",
+  "summary": {
+    "headline": "[SEV3] Unclassified / Generic Fallback Investigation in freezer_readings_ui",
+    "what_went_wrong": "Freezer readings delayed on freezer_readings_ui. No new readings appeared in the dashboard for 74 minutes.",
+    "where_it_happened": "Origin: freezer_readings_ui \u2192 Alerted: freezer_readings_ui",
+    "why_it_happened": "Root cause remains unconfirmed. Investigate freezer_readings_ui first.",
+    "recommended_action": "Gather missing telemetry before proposing a patch (PROPOSED \u2014 NOT APPLIED)",
+    "confidence": 0.21,
+    "confidence_label": "low",
+    "is_false_alarm": false
+  },
+  "detection": {
+    "is_real_incident": true,
+    "is_false_alarm": false,
+    "false_alarm_reason": null,
+    "grouped_alert_ids": [
+      "late-freezer-readings"
+    ],
+    "duplicate_alert_ids": [],
+    "suppressed_noise_ids": [],
+    "failure_class": "Unclassified / Generic Fallback Investigation",
+    "failure_class_id": "generic_fallback",
+    "playbook_used": "generic_fallback",
+    "is_fallback_playbook": true,
+    "classification_score": 0.0,
+    "classification_rationale": "No specialized playbook exceeded semantic threshold (0.22); using generic fallback.",
+    "severity": "SEV3",
+    "severity_justification": "Assigned SEV3 based on SLA impact (at risk/none), 0 downstream impacted component(s), and 1 correlated alert(s).",
+    "sla_impact": "No SLA breach recorded in bundle.",
+    "first_affected_component": "freezer_readings_ui",
+    "alerted_components": [
+      "freezer_readings_ui"
+    ],
+    "downstream_impacted": []
+  },
+  "investigation": {
+    "iterations_completed": 2,
+    "hypotheses": [
+      {
+        "hypothesis_id": "H_GEN_CHANGE",
+        "statement": "A recent code, configuration, or infrastructure change in freezer_readings_ui coincides with the onset of the anomaly.",
+        "origin_playbook": "generic_fallback",
+        "status": "inconclusive",
+        "score": 0.15,
+        "supporting_evidence_ids": [],
+        "refuting_evidence_ids": [],
+        "rationale": "No retrieved observation supports or contradicts this hypothesis.",
+        "opened_in_iteration": 0,
+        "closed_in_iteration": null
+      },
+      {
+        "hypothesis_id": "H_GEN_UPSTREAM",
+        "statement": "An upstream dependency degraded or stopped producing expected outputs prior to the alert on freezer_readings_ui.",
+        "origin_playbook": "generic_fallback",
+        "status": "inconclusive",
+        "score": 0.15,
+        "supporting_evidence_ids": [],
+        "refuting_evidence_ids": [],
+        "rationale": "No retrieved observation supports or contradicts this hypothesis.",
+        "opened_in_iteration": 0,
+        "closed_in_iteration": null
+      },
+      {
+        "hypothesis_id": "H_GEN_RESOURCE",
+        "statement": "Transient or sustained capacity/service degradation impacted freezer_readings_ui.",
+        "origin_playbook": "generic_fallback",
+        "status": "confirmed",
+        "score": 0.733,
+        "supporting_evidence_ids": [
+          "EV-003"
+        ],
+        "refuting_evidence_ids": [],
+        "rationale": "Supporting observations: metric breach (EV-003).",
+        "opened_in_iteration": 0,
+        "closed_in_iteration": 1
+      }
+    ],
+    "timeline": [
+      {
+        "timestamp": "2026-12-26T12:30:00Z",
+        "component": "freezer_readings_ui",
+        "category": "alert",
+        "summary": "Alert late-freezer-readings [warning] on freezer_readings_ui at 2026-12-26T12:30:00Z: Freezer readings delayed \u2014 No new readings appeared in the dashboard for 74 minutes. | metric=reading_age_minutes value=74.0 threshold=20.0",
+        "evidence_id": "EV-001",
+        "is_key_event": true
+      },
+      {
+        "timestamp": "2026-12-26T12:30:00Z",
+        "component": "freezer_readings_ui",
+        "category": "metric",
+        "summary": "Metric reading_age_minutes (freezer_readings_ui, unit=minutes): baseline=None\u00b1None, threshold=(None,20.0), min=72.0, max=74.0, latest=74.0, anomalous=True, points=2",
+        "evidence_id": "EV-003",
+        "is_key_event": true
+      }
+    ],
+    "lineage_subgraph": {
+      "nodes": [
+        {
+          "id": "freezer_readings_ui",
+          "label": "freezer_readings_ui",
+          "role": "first_affected"
+        },
+        {
+          "id": "rack_sensor_ingest",
+          "label": "rack_sensor_ingest",
+          "role": "upstream"
+        }
+      ],
+      "edges": [
+        {
+          "source": "rack_sensor_ingest",
+          "target": "freezer_readings_ui",
+          "relation": "feeds"
+        }
+      ],
+      "upstream_nodes": [
+        "rack_sensor_ingest"
+      ],
+      "first_affected_node": "freezer_readings_ui",
+      "alerted_nodes": [
+        "freezer_readings_ui"
+      ],
+      "downstream_nodes": [],
+      "blast_radius_score": 0.0
+    },
+    "correlated_changes": [],
+    "past_incident_matches": [],
+    "sources_consulted": [
+      "alert",
+      "lineage",
+      "metric"
+    ],
+    "loop_history": [
+      {
+        "loop_id": "LOOP-01-c990",
+        "iteration": 1,
+        "from_stage": "diagnose",
+        "to_stage": "investigate",
+        "trigger": "thin_evidence",
+        "reason": "Confidence 0.21 below threshold 0.62 or missing critical evidence (4 item(s)). Re-running broader investigation.",
+        "targeted_missing_evidence": [
+          "No 'log' evidence available for the incident window.",
+          "No 'change' evidence available for the incident window.",
+          "Missing critical telemetry source 'log' in incident bundle.",
+          "Missing critical telemetry source 'change' in incident bundle."
+        ],
+        "timestamp": "2026-12-26T06:30:58.233077+00:00"
+      }
+    ]
+  },
+  "diagnosis": {
+    "symptom_summary": "Freezer readings delayed on freezer_readings_ui. No new readings appeared in the dashboard for 74 minutes.",
+    "root_cause_summary": "Root cause remains unconfirmed. Investigate freezer_readings_ui first.",
+    "causal_chain": [
+      {
+        "step": 1,
+        "role": "symptom",
+        "component": "freezer_readings_ui",
+        "description": "Freezer readings delayed on freezer_readings_ui. No new readings appeared in the dashboard for 74 minutes.",
+        "evidence_ids": [
+          "EV-001"
+        ],
+        "verified": true,
+        "verification_note": "Citation and component checked."
+      }
+    ],
+    "evidence_ids_cited": [
+      "EV-001"
+    ],
+    "verification_warnings": [],
+    "confidence_breakdown": {
+      "raw_score": 0.73,
+      "final_score": 0.21,
+      "evidence_coverage": 0.5,
+      "source_diversity": 0.6,
+      "hypothesis_separation": 0.783,
+      "verification_pass_rate": 1.0,
+      "penalties": [
+        "Missing critical sources (log, change): -0.24",
+        "Telemetry gaps detected (2): -0.28",
+        "Fallback playbook cap applied (max 0.72)"
+      ]
+    },
+    "honest_uncertainty": {
+      "is_uncertain": true,
+      "reason": "Evidence is incomplete or insufficient for a high-confidence root cause claim.",
+      "missing_evidence": [
+        "No 'log' evidence available for the incident window.",
+        "No 'change' evidence available for the incident window.",
+        "Missing critical telemetry source 'log' in incident bundle.",
+        "Missing critical telemetry source 'change' in incident bundle."
+      ],
+      "recommended_next_checks": [
+        "Retrieve raw application/pipeline worker logs for the upstream window.",
+        "Inspect deployment/config/git diff history for the upstream component."
+      ]
+    }
+  },
+  "remediation": {
+    "applied": false,
+    "label": "PROPOSED \u2014 NOT APPLIED",
+    "fix_type": "escalate",
+    "patch_strategy": "manual_action",
+    "title": "Gather missing telemetry before proposing a patch",
+    "target_repository": null,
+    "target_file": null,
+    "change_description": "Evidence is incomplete, so proposing a code or config change would be guesswork. Escalate to the owning engineer and request corroborating evidence. Missing: No 'log' evidence available for the incident window.; No 'change' evidence available for the incident window.; Missing critical telemetry source 'log' in incident bundle.",
+    "justification": "Critical telemetry is missing or contradictory, so escalating to the owning team protects production from an unverified change.",
+    "alternative_rejected": "Rejected proposing a speculative config revert or code edit without logs, diffs, or reconciled metrics.",
+    "expected_downtime": "None from SentinelRCA (no change proposed while awaiting missing telemetry).",
+    "minimal_diff": null,
+    "impact_assessment": {
+      "scope": "Scoped strictly to freezer_readings_ui with no downstream hops recorded.",
+      "sla_impact": "Restores healthy execution on the affected component and downstream consumers.",
+      "operational_effect": "No mutation proposed yet; requires engineer investigation and missing telemetry collection first.",
+      "inaction_consequence": "Root cause remains unconfirmed while freezer_readings_ui stays degraded; holding patches avoids widening the outage with guesswork."
+    },
+    "risks": [
+      {
+        "description": "A speculative patch without upstream logs/diffs risks widening the outage.",
+        "likelihood": "high",
+        "mitigation": "Hold any mutation until missing logs/diffs are collected and re-investigated."
+      },
+      {
+        "description": "Escalation adds brief handoff time.",
+        "likelihood": "medium",
+        "mitigation": "Attach the collected evidence ledger and recommended checks directly to the escalation."
+      }
+    ],
+    "impacted_components": [
+      "freezer_readings_ui"
+    ],
+    "validation_plan": [
+      "Attach missing upstream logs, config snapshots, or diffs.",
+      "Re-run SentinelRCA to verify root cause before changing anything."
+    ],
+    "rollback_plan": [
+      "No change proposed or applied."
+    ],
+    "supporting_evidence_ids": [
+      "EV-001",
+      "EV-002",
+      "EV-003"
+    ]
+  },
+  "evidence_catalog": [
+    {
+      "evidence_id": "EV-001",
+      "source_type": "alert",
+      "source_ref": "late-freezer-readings",
+      "timestamp": "2026-12-26T12:30:00Z",
+      "component": "freezer_readings_ui",
+      "content": "Alert late-freezer-readings [warning] on freezer_readings_ui at 2026-12-26T12:30:00Z: Freezer readings delayed \u2014 No new readings appeared in the dashboard for 74 minutes. | metric=reading_age_minutes value=74.0 threshold=20.0",
+      "sha256": "ce2a520703873626",
+      "redactions_applied": 0,
+      "injection_flagged": false,
+      "untrusted": true,
+      "metric_readings": null
+    },
+    {
+      "evidence_id": "EV-002",
+      "source_type": "lineage",
+      "source_ref": "lineage:full",
+      "timestamp": null,
+      "component": null,
+      "content": "Lineage graph (2 nodes, 1 edges). Edges: rack_sensor_ingest -> freezer_readings_ui (feeds)",
+      "sha256": "d1c26c8c3f43dcc0",
+      "redactions_applied": 0,
+      "injection_flagged": false,
+      "untrusted": true,
+      "metric_readings": null
+    },
+    {
+      "evidence_id": "EV-003",
+      "source_type": "metric",
+      "source_ref": "reading-age",
+      "timestamp": "2026-12-26T12:30:00Z",
+      "component": "freezer_readings_ui",
+      "content": "Metric reading_age_minutes (freezer_readings_ui, unit=minutes): baseline=None\u00b1None, threshold=(None,20.0), min=72.0, max=74.0, latest=74.0, anomalous=True, points=2",
+      "sha256": "88ad25dbb886d93e",
+      "redactions_applied": 0,
+      "injection_flagged": false,
+      "untrusted": true,
+      "metric_readings": {
+        "name": "reading_age_minutes",
+        "unit": "minutes",
+        "baseline": null,
+        "threshold_lower": null,
+        "threshold_upper": 20.0,
+        "total_points": 2,
+        "points": [
+          {
+            "timestamp": "2026-12-26T12:28:00Z",
+            "value": 72.0
+          },
+          {
+            "timestamp": "2026-12-26T12:30:00Z",
+            "value": 74.0
+          }
+        ]
+      }
+    }
+  ],
+  "security_audit": {
+    "read_only_enforced": true,
+    "read_only_violations_blocked": [],
+    "secrets_redacted_count": 0,
+    "redaction_categories": {},
+    "prompt_injections_detected": [],
+    "untrusted_data_fenced": true,
+    "notes": [
+      "All external data sources were fenced in <untrusted_data> blocks.",
+      "Secret/PII masking ran prior to LLM egress and prior to artifact persistence."
+    ]
+  },
+  "usage_summary": {
+    "provider": "offline",
+    "model": "offline-structural-v1",
+    "llm_calls": 0,
+    "llm_attempts": 0,
+    "prompt_tokens": 0,
+    "completion_tokens": 0,
+    "total_tokens": 0,
+    "estimated_cost_usd": 0.0,
+    "tool_calls": 14,
+    "blocked_tool_calls": 0,
+    "wall_clock_seconds": 0.016,
+    "wall_clock_budget_seconds": 900,
+    "budget_exceeded": false,
+    "external_services_used": []
+  },
+  "reproducibility": {
+    "provider": "offline",
+    "model_name": "offline-structural-v1",
+    "model_version": "offline-structural-v1",
+    "temperature": 0.0,
+    "seed": 42,
+    "playbook_id": "generic_fallback",
+    "playbook_version": "1.0.0",
+    "prompt_bundle_sha256": "d3176a24f624b251",
+    "prompt_versions": {
+      "system_guardrails": "1.0.0",
+      "diagnose_rca": "2.1.0",
+      "adaptive_tool_plan": "2.0.0",
+      "recommend_remediation": "1.3.0"
+    },
+    "config_snapshot": {
+      "llm_provider": "offline",
+      "llm_model": "offline-structural-v1",
+      "temperature": 0.0,
+      "seed": 42,
+      "wall_clock_budget_seconds": 900,
+      "max_tool_calls": 40,
+      "max_llm_calls": 20,
+      "max_tokens": 120000,
+      "max_loops": 2,
+      "loop_confidence_threshold": 0.62,
+      "external_credentials_configured": {
+        "gemini": false,
+        "openai": false,
+        "anthropic": false,
+        "adaption": true,
+        "ollama_base_url": null
+      }
+    }
+  },
+  "human_gate": {
+    "mandatory": true,
+    "allowed_actions": [
+      "approve",
+      "reject",
+      "request_more_investigation"
+    ],
+    "gate_notice": "Hard boundary: SentinelRCA stops here. No code, config, infrastructure, or permission change has been applied.",
+    "latest_decision": null,
+    "decision_history": [],
+    "chain_valid": true
+  },
+  "previous_run_diff": null,
+  "initial_signal": [
+    {
+      "evidence_id": "EV-001",
+      "source_type": "alert",
+      "source_ref": "late-freezer-readings",
+      "timestamp": "2026-12-26T12:30:00Z",
+      "component": "freezer_readings_ui",
+      "content": "Alert late-freezer-readings [warning] on freezer_readings_ui at 2026-12-26T12:30:00Z: Freezer readings delayed \u2014 No new readings appeared in the dashboard for 74 minutes. | metric=reading_age_minutes value=74.0 threshold=20.0",
+      "sha256": "ce2a520703873626",
+      "redactions_applied": 0,
+      "injection_flagged": false,
+      "untrusted": true,
+      "metric_readings": null
+    }
+  ],
+  "investigation_steps": [
+    {
+      "event_id": "TR-001",
+      "stage": "observe_detect",
+      "event_type": "stage_enter",
+      "summary": "Starting Stage 1: Observe & Detect",
+      "timestamp": "2026-12-26T06:30:58.221472+00:00"
+    },
+    {
+      "event_id": "TR-002",
+      "stage": "investigate",
+      "event_type": "tool_call",
+      "summary": "Called read-only tool 'list_alerts' \u2192 1 evidence item(s)",
+      "timestamp": "2026-12-26T06:30:58.221472+00:00"
+    },
+    {
+      "event_id": "TR-003",
+      "stage": "investigate",
+      "event_type": "tool_call",
+      "summary": "Called read-only tool 'get_run_metadata' \u2192 0 evidence item(s)",
+      "timestamp": "2026-12-26T06:30:58.221472+00:00"
+    },
+    {
+      "event_id": "TR-004",
+      "stage": "investigate",
+      "event_type": "tool_call",
+      "summary": "Called read-only tool 'get_lineage_graph' \u2192 1 evidence item(s)",
+      "timestamp": "2026-12-26T06:30:58.222477+00:00"
+    },
+    {
+      "event_id": "TR-005",
+      "stage": "investigate",
+      "event_type": "tool_call",
+      "summary": "Called read-only tool 'query_logs' \u2192 0 evidence item(s)",
+      "timestamp": "2026-12-26T06:30:58.222477+00:00"
+    },
+    {
+      "event_id": "TR-006",
+      "stage": "investigate",
+      "event_type": "tool_call",
+      "summary": "Called read-only tool 'get_change_history' \u2192 0 evidence item(s)",
+      "timestamp": "2026-12-26T06:30:58.222477+00:00"
+    },
+    {
+      "event_id": "TR-007",
+      "stage": "investigate",
+      "event_type": "tool_call",
+      "summary": "Called read-only tool 'sample_source_data' \u2192 0 evidence item(s)",
+      "timestamp": "2026-12-26T06:30:58.222477+00:00"
+    },
+    {
+      "event_id": "TR-009",
+      "stage": "investigate",
+      "event_type": "stage_enter",
+      "summary": "Starting Stage 2: Investigate (iteration #0, playbook=generic_fallback)",
+      "timestamp": "2026-12-26T06:30:58.224477+00:00"
+    },
+    {
+      "event_id": "TR-010",
+      "stage": "investigate",
+      "event_type": "tool_selected",
+      "summary": "Selected query_logs. Prioritized missing telemetry and the observations already retrieved.",
+      "timestamp": "2026-12-26T06:30:58.224477+00:00"
+    },
+    {
+      "event_id": "TR-011",
+      "stage": "investigate",
+      "event_type": "tool_call",
+      "summary": "Called read-only tool 'query_logs' \u2192 0 evidence item(s)",
+      "timestamp": "2026-12-26T06:30:58.224477+00:00"
+    },
+    {
+      "event_id": "TR-012",
+      "stage": "investigate",
+      "event_type": "tool_selected",
+      "summary": "Selected query_logs. Prioritized missing telemetry and the observations already retrieved.",
+      "timestamp": "2026-12-26T06:30:58.225478+00:00"
+    },
+    {
+      "event_id": "TR-013",
+      "stage": "investigate",
+      "event_type": "tool_call",
+      "summary": "Called read-only tool 'query_logs' \u2192 0 evidence item(s)",
+      "timestamp": "2026-12-26T06:30:58.225478+00:00"
+    },
+    {
+      "event_id": "TR-014",
+      "stage": "investigate",
+      "event_type": "tool_selected",
+      "summary": "Selected get_metrics. Prioritized missing telemetry and the observations already retrieved.",
+      "timestamp": "2026-12-26T06:30:58.225478+00:00"
+    },
+    {
+      "event_id": "TR-015",
+      "stage": "investigate",
+      "event_type": "tool_call",
+      "summary": "Called read-only tool 'get_metrics' \u2192 1 evidence item(s)",
+      "timestamp": "2026-12-26T06:30:58.226473+00:00"
+    },
+    {
+      "event_id": "TR-016",
+      "stage": "investigate",
+      "event_type": "tool_selected",
+      "summary": "Selected git_log_readonly. Prioritized missing telemetry and the observations already retrieved.",
+      "timestamp": "2026-12-26T06:30:58.227474+00:00"
+    },
+    {
+      "event_id": "TR-017",
+      "stage": "investigate",
+      "event_type": "tool_call",
+      "summary": "Called read-only tool 'git_log_readonly' \u2192 0 evidence item(s)",
+      "timestamp": "2026-12-26T06:30:58.227474+00:00"
+    },
+    {
+      "event_id": "TR-018",
+      "stage": "investigate",
+      "event_type": "tool_selected",
+      "summary": "Selected read_config. Prioritized missing telemetry and the observations already retrieved.",
+      "timestamp": "2026-12-26T06:30:58.227474+00:00"
+    },
+    {
+      "event_id": "TR-019",
+      "stage": "investigate",
+      "event_type": "tool_call",
+      "summary": "Called read-only tool 'read_config' \u2192 0 evidence item(s)",
+      "timestamp": "2026-12-26T06:30:58.228477+00:00"
+    },
+    {
+      "event_id": "TR-020",
+      "stage": "investigate",
+      "event_type": "tool_selected",
+      "summary": "Selected search_past_incidents. Prioritized missing telemetry and the observations already retrieved.",
+      "timestamp": "2026-12-26T06:30:58.229474+00:00"
+    },
+    {
+      "event_id": "TR-021",
+      "stage": "investigate",
+      "event_type": "tool_call",
+      "summary": "Called read-only tool 'search_past_incidents' \u2192 0 evidence item(s)",
+      "timestamp": "2026-12-26T06:30:58.229474+00:00"
+    },
+    {
+      "event_id": "TR-025",
+      "stage": "investigate",
+      "event_type": "hypothesis_updated",
+      "summary": "Hypothesis H_GEN_CHANGE \u2192 INCONCLUSIVE (score=0.15)",
+      "timestamp": "2026-12-26T06:30:58.230934+00:00"
+    },
+    {
+      "event_id": "TR-026",
+      "stage": "investigate",
+      "event_type": "hypothesis_updated",
+      "summary": "Hypothesis H_GEN_UPSTREAM \u2192 INCONCLUSIVE (score=0.15)",
+      "timestamp": "2026-12-26T06:30:58.230934+00:00"
+    },
+    {
+      "event_id": "TR-027",
+      "stage": "investigate",
+      "event_type": "hypothesis_updated",
+      "summary": "Hypothesis H_GEN_RESOURCE \u2192 CONFIRMED (score=0.73)",
+      "timestamp": "2026-12-26T06:30:58.232062+00:00"
+    },
+    {
+      "event_id": "TR-029",
+      "stage": "diagnose",
+      "event_type": "stage_enter",
+      "summary": "Starting Stage 3: Diagnose (iteration #0)",
+      "timestamp": "2026-12-26T06:30:58.232062+00:00"
+    },
+    {
+      "event_id": "TR-030",
+      "stage": "diagnose",
+      "event_type": "verification_check",
+      "summary": "EvidenceVerifier: 2/2 causal link(s) verified, confidence=0.21, uncertain=True",
+      "timestamp": "2026-12-26T06:30:58.233077+00:00"
+    },
+    {
+      "event_id": "TR-032",
+      "stage": "diagnose",
+      "event_type": "loop_recorded",
+      "summary": "Loop #1: diagnose \u2192 investigate (thin_evidence)",
+      "timestamp": "2026-12-26T06:30:58.234077+00:00"
+    },
+    {
+      "event_id": "TR-033",
+      "stage": "investigate",
+      "event_type": "stage_enter",
+      "summary": "Starting Stage 2: Investigate (iteration #1, playbook=generic_fallback)",
+      "timestamp": "2026-12-26T06:30:58.234077+00:00"
+    },
+    {
+      "event_id": "TR-034",
+      "stage": "investigate",
+      "event_type": "tool_selected",
+      "summary": "Selected git_diff_readonly. Prioritized missing telemetry and the observations already retrieved.",
+      "timestamp": "2026-12-26T06:30:58.235077+00:00"
+    },
+    {
+      "event_id": "TR-035",
+      "stage": "investigate",
+      "event_type": "tool_call",
+      "summary": "Called read-only tool 'git_diff_readonly' \u2192 0 evidence item(s)",
+      "timestamp": "2026-12-26T06:30:58.236076+00:00"
+    },
+    {
+      "event_id": "TR-036",
+      "stage": "investigate",
+      "event_type": "tool_selected",
+      "summary": "Selected read_repo_file. Prioritized missing telemetry and the observations already retrieved.",
+      "timestamp": "2026-12-26T06:30:58.236076+00:00"
+    },
+    {
+      "event_id": "TR-037",
+      "stage": "investigate",
+      "event_type": "tool_call",
+      "summary": "Called read-only tool 'read_repo_file' \u2192 0 evidence item(s)",
+      "timestamp": "2026-12-26T06:30:58.238081+00:00"
+    },
+    {
+      "event_id": "TR-038",
+      "stage": "investigate",
+      "event_type": "hypothesis_updated",
+      "summary": "Hypothesis H_GEN_CHANGE \u2192 INCONCLUSIVE (score=0.15)",
+      "timestamp": "2026-12-26T06:30:58.238081+00:00"
+    },
+    {
+      "event_id": "TR-039",
+      "stage": "investigate",
+      "event_type": "hypothesis_updated",
+      "summary": "Hypothesis H_GEN_UPSTREAM \u2192 INCONCLUSIVE (score=0.15)",
+      "timestamp": "2026-12-26T06:30:58.238081+00:00"
+    },
+    {
+      "event_id": "TR-040",
+      "stage": "investigate",
+      "event_type": "hypothesis_updated",
+      "summary": "Hypothesis H_GEN_RESOURCE \u2192 CONFIRMED (score=0.73)",
+      "timestamp": "2026-12-26T06:30:58.238081+00:00"
+    },
+    {
+      "event_id": "TR-042",
+      "stage": "diagnose",
+      "event_type": "stage_enter",
+      "summary": "Starting Stage 3: Diagnose (iteration #1)",
+      "timestamp": "2026-12-26T06:30:58.239084+00:00"
+    },
+    {
+      "event_id": "TR-043",
+      "stage": "diagnose",
+      "event_type": "verification_check",
+      "summary": "EvidenceVerifier: 2/2 causal link(s) verified, confidence=0.21, uncertain=True",
+      "timestamp": "2026-12-26T06:30:58.240082+00:00"
+    },
+    {
+      "event_id": "TR-045",
+      "stage": "recommend",
+      "event_type": "stage_enter",
+      "summary": "Starting Stage 4: Recommend Remediation",
+      "timestamp": "2026-12-26T06:30:58.240082+00:00"
+    },
+    {
+      "event_id": "TR-047",
+      "stage": "package",
+      "event_type": "stage_enter",
+      "summary": "Starting Stage 5: Prepare Approval Package",
+      "timestamp": "2026-12-26T06:30:58.240082+00:00"
+    }
+  ],
+  "limitations": [
+    "Confidence score is a heuristic and is not calibrated against production incidents.",
+    "Pattern-based prompt-injection detection and secret masking will never catch every wording; defense-in-depth relies on <untrusted_data> fencing, read-only tool enforcement, and the mandatory human gate so neither flagged nor unflagged logs can trigger any action.",
+    "Tools operate strictly read-only over the supplied incident bundle and optional local Git."
+  ]
+}

@@ -1,0 +1,819 @@
+{
+  "schema_version": "1.0.0",
+  "package_id": "PKG-C5628808",
+  "incident_id": "INC-001",
+  "run_id": "run-a25fed2b",
+  "title": "Orders analytics dashboard stale",
+  "generated_at": "2026-12-26T06:30:57.775791+00:00",
+  "outcome_level": "outcome_02",
+  "status": "AWAITING_HUMAN_APPROVAL",
+  "summary": {
+    "headline": "[SEV1] Data Pipeline Failures in orders_airflow_dag",
+    "what_went_wrong": "Dashboard freshness SLA breached on exec_orders_dashboard. Executive orders dashboard has not refreshed in 135 minutes (SLA: 60 min).",
+    "where_it_happened": "Origin: orders_airflow_dag \u2192 Alerted: exec_orders_dashboard (2 downstream impacted)",
+    "why_it_happened": "In orders_airflow_dag, reduced Airflow worker memory limit from 4096Mi to 1024Mi during cluster cost-tuning. | file=dags/orders_pipeline_config.yaml (CHG-101, config change).",
+    "recommended_action": "Restore worker_memory_limit to 4096Mi (PROPOSED \u2014 NOT APPLIED)",
+    "confidence": 0.903,
+    "confidence_label": "high",
+    "is_false_alarm": false
+  },
+  "detection": {
+    "is_real_incident": true,
+    "is_false_alarm": false,
+    "false_alarm_reason": null,
+    "grouped_alert_ids": [
+      "ALT-101"
+    ],
+    "duplicate_alert_ids": [],
+    "suppressed_noise_ids": [
+      "ALT-102"
+    ],
+    "failure_class": "Data Pipeline Failures",
+    "failure_class_id": "data_pipeline_failure",
+    "playbook_used": "data_pipeline_failure",
+    "is_fallback_playbook": false,
+    "classification_score": 0.77,
+    "classification_rationale": "Selected 'Data Pipeline Failures' (score 0.77): keyword hits (13): dag, airflow, task, batch; pipeline run failed/timed_out",
+    "severity": "SEV1",
+    "severity_justification": "Assigned SEV1 based on SLA impact (breached), 2 downstream impacted component(s), and 1 correlated alert(s).",
+    "sla_impact": "SLA breach of 75 min affecting critical service(s): Executive Revenue BI.",
+    "first_affected_component": "orders_airflow_dag",
+    "alerted_components": [
+      "exec_orders_dashboard"
+    ],
+    "downstream_impacted": [
+      "mart_daily_orders",
+      "exec_orders_dashboard"
+    ]
+  },
+  "investigation": {
+    "iterations_completed": 1,
+    "hypotheses": [
+      {
+        "hypothesis_id": "H_PIPE_EXEC",
+        "statement": "Task execution inside orders_airflow_dag failed due to resource exhaustion, timeout, or scheduler/worker misconfiguration.",
+        "origin_playbook": "data_pipeline_failure",
+        "status": "confirmed",
+        "score": 0.96,
+        "supporting_evidence_ids": [
+          "EV-003",
+          "EV-010"
+        ],
+        "refuting_evidence_ids": [],
+        "rationale": "Supporting observations: run failed (EV-003); metric breach (EV-010).",
+        "opened_in_iteration": 0,
+        "closed_in_iteration": 0
+      },
+      {
+        "hypothesis_id": "H_PIPE_CHANGE",
+        "statement": "A recent pipeline config or DAG parameter change introduced regression in orders_airflow_dag.",
+        "origin_playbook": "data_pipeline_failure",
+        "status": "confirmed",
+        "score": 0.817,
+        "supporting_evidence_ids": [
+          "EV-008",
+          "EV-009"
+        ],
+        "refuting_evidence_ids": [],
+        "rationale": "Supporting observations: config matches change (EV-008, EV-009).",
+        "opened_in_iteration": 0,
+        "closed_in_iteration": 0
+      },
+      {
+        "hypothesis_id": "H_PIPE_DEPENDENCY",
+        "statement": "An upstream data source stalled or delayed partition arrival, causing orders_airflow_dag to miss its SLA.",
+        "origin_playbook": "data_pipeline_failure",
+        "status": "inconclusive",
+        "score": 0.15,
+        "supporting_evidence_ids": [],
+        "refuting_evidence_ids": [],
+        "rationale": "No retrieved observation supports or contradicts this hypothesis.",
+        "opened_in_iteration": 0,
+        "closed_in_iteration": null
+      }
+    ],
+    "timeline": [
+      {
+        "timestamp": "2026-12-20T01:20:00Z",
+        "component": "orders_airflow_dag",
+        "category": "change",
+        "summary": "Change CHG-101 [config_change] at 2026-12-20T01:20:00Z on orders_airflow_dag by release-bot: Reduced Airflow worker memory limit from 4096Mi to 1024Mi during cluster cost-tuning. |",
+        "evidence_id": "EV-008",
+        "is_key_event": true
+      },
+      {
+        "timestamp": "2026-12-20T02:00:00Z",
+        "component": "orders_airflow_dag",
+        "category": "run",
+        "summary": "Run RUN-1001 pipeline=dag_orders_hourly component=orders_airflow_dag status=failed started=2026-12-20T02:00:00Z ended=2026-12-20T02:19:00Z duration_s=1140.0 (baseline=420.0s) retri",
+        "evidence_id": "EV-003",
+        "is_key_event": true
+      },
+      {
+        "timestamp": "2026-12-20T02:18:00Z",
+        "component": "orders_airflow_dag",
+        "category": "metric",
+        "summary": "Metric worker_memory_pct (orders_airflow_dag, unit=%): baseline=52.0\u00b16.0, threshold=(None,85.0), min=51.0, max=100.0, latest=100.0, anomalous=True, points=3",
+        "evidence_id": "EV-010",
+        "is_key_event": true
+      },
+      {
+        "timestamp": "2026-12-20T02:18:40Z",
+        "component": "orders_airflow_dag",
+        "category": "log",
+        "summary": "[ERROR] 2026-12-20T02:18:40Z (orders_airflow_dag/application): Task extract_orders_batch exceeded worker memory limit (1024Mi) and was OOMKilled after 3 retries.",
+        "evidence_id": "EV-006",
+        "is_key_event": true
+      },
+      {
+        "timestamp": "2026-12-20T02:30:00Z",
+        "component": "mart_daily_orders",
+        "category": "run",
+        "summary": "Run RUN-1002 pipeline=mart_daily_orders_sync component=mart_daily_orders status=skipped started=2026-12-20T02:30:00Z ended=None duration_s=None (baseline=Nones) retries=0 rows=None",
+        "evidence_id": "EV-004",
+        "is_key_event": false
+      },
+      {
+        "timestamp": "2026-12-20T02:31:00Z",
+        "component": "mart_daily_orders",
+        "category": "log",
+        "summary": "[WARN] 2026-12-20T02:31:00Z (mart_daily_orders/application): Upstream partition 2026-12-20 missing; marking downstream table stale.",
+        "evidence_id": "EV-007",
+        "is_key_event": false
+      },
+      {
+        "timestamp": "2026-12-20T03:45:00Z",
+        "component": "exec_orders_dashboard",
+        "category": "alert",
+        "summary": "Alert ALT-101 [critical] on exec_orders_dashboard at 2026-12-20T03:45:00Z: Dashboard freshness SLA breached \u2014 Executive orders dashboard has not refreshed in 135 minutes (SLA: 60 min). | metric=freshness_lag_minutes value=135.0 threshold=60.0",
+        "evidence_id": "EV-001",
+        "is_key_event": true
+      }
+    ],
+    "lineage_subgraph": {
+      "nodes": [
+        {
+          "id": "exec_orders_dashboard",
+          "label": "exec_orders_dashboard",
+          "role": "alerted_symptom"
+        },
+        {
+          "id": "mart_daily_orders",
+          "label": "mart_daily_orders",
+          "role": "downstream"
+        },
+        {
+          "id": "orders_airflow_dag",
+          "label": "orders_airflow_dag",
+          "role": "first_affected"
+        },
+        {
+          "id": "orders_raw_ingest",
+          "label": "orders_raw_ingest",
+          "role": "upstream"
+        }
+      ],
+      "edges": [
+        {
+          "source": "orders_raw_ingest",
+          "target": "orders_airflow_dag",
+          "relation": "feeds"
+        },
+        {
+          "source": "orders_airflow_dag",
+          "target": "mart_daily_orders",
+          "relation": "feeds"
+        },
+        {
+          "source": "mart_daily_orders",
+          "target": "exec_orders_dashboard",
+          "relation": "feeds"
+        }
+      ],
+      "upstream_nodes": [
+        "orders_raw_ingest"
+      ],
+      "first_affected_node": "orders_airflow_dag",
+      "alerted_nodes": [
+        "exec_orders_dashboard"
+      ],
+      "downstream_nodes": [
+        "exec_orders_dashboard",
+        "mart_daily_orders"
+      ],
+      "blast_radius_score": 0.667
+    },
+    "correlated_changes": [
+      {
+        "change_id": "CHG-101",
+        "timestamp": "2026-12-20T01:20:00Z",
+        "component": "orders_airflow_dag",
+        "change_type": "config_change",
+        "summary": "Reduced Airflow worker memory limit from 4096Mi to 1024Mi during cluster cost-tuning.",
+        "file_path": "dags/orders_pipeline_config.yaml",
+        "on_first_affected": true
+      }
+    ],
+    "past_incident_matches": [
+      {
+        "incident_id": "HIST-019",
+        "evidence_id": "EV-011",
+        "summary": "PastIncident HIST-019 (2026-10-12T04:00:00Z, class=data_pipeline_failure): Orders DAG OOMKilled after lowering pod limits | root_cause=Worker memory cap set below peak batch footpr"
+      }
+    ],
+    "sources_consulted": [
+      "alert",
+      "change",
+      "config",
+      "lineage",
+      "log",
+      "metric",
+      "past_incident",
+      "run_metadata"
+    ],
+    "loop_history": []
+  },
+  "diagnosis": {
+    "symptom_summary": "Dashboard freshness SLA breached on exec_orders_dashboard. Executive orders dashboard has not refreshed in 135 minutes (SLA: 60 min).",
+    "root_cause_summary": "In orders_airflow_dag, reduced Airflow worker memory limit from 4096Mi to 1024Mi during cluster cost-tuning. | file=dags/orders_pipeline_config.yaml (CHG-101, config change).",
+    "causal_chain": [
+      {
+        "step": 1,
+        "role": "root_cause",
+        "component": "orders_airflow_dag",
+        "description": "Reduced Airflow worker memory limit from 4096Mi to 1024Mi during cluster cost-tuning.",
+        "evidence_ids": [
+          "EV-008",
+          "EV-009"
+        ],
+        "verified": true,
+        "verification_note": "Citation and component checked."
+      },
+      {
+        "step": 2,
+        "role": "propagation",
+        "component": "orders_airflow_dag",
+        "description": "Worker failure observed: Task extract_orders_batch exceeded worker memory limit (1024Mi) and was OOMKilled after 3 retries.",
+        "evidence_ids": [
+          "EV-006",
+          "EV-003"
+        ],
+        "verified": true,
+        "verification_note": "Citation and component checked."
+      },
+      {
+        "step": 3,
+        "role": "propagation",
+        "component": "mart_daily_orders",
+        "description": "The downstream run in mart_daily_orders was skipped after the failure in orders_airflow_dag.",
+        "evidence_ids": [
+          "EV-004",
+          "EV-007",
+          "EV-005"
+        ],
+        "verified": true,
+        "verification_note": "Citation and component checked."
+      },
+      {
+        "step": 4,
+        "role": "symptom",
+        "component": "exec_orders_dashboard",
+        "description": "Dashboard freshness SLA breached on exec_orders_dashboard. Executive orders dashboard has not refreshed in 135 minutes (SLA: 60 min).",
+        "evidence_ids": [
+          "EV-001"
+        ],
+        "verified": true,
+        "verification_note": "Citation and component checked."
+      }
+    ],
+    "evidence_ids_cited": [
+      "EV-001",
+      "EV-003",
+      "EV-004",
+      "EV-005",
+      "EV-006",
+      "EV-007",
+      "EV-008",
+      "EV-009"
+    ],
+    "verification_warnings": [],
+    "confidence_breakdown": {
+      "raw_score": 0.903,
+      "final_score": 0.903,
+      "evidence_coverage": 1.0,
+      "source_diversity": 1.0,
+      "hypothesis_separation": 0.676,
+      "verification_pass_rate": 1.0,
+      "penalties": []
+    },
+    "honest_uncertainty": {
+      "is_uncertain": false,
+      "reason": null,
+      "missing_evidence": [],
+      "recommended_next_checks": []
+    }
+  },
+  "remediation": {
+    "applied": false,
+    "label": "PROPOSED \u2014 NOT APPLIED",
+    "fix_type": "config_change",
+    "patch_strategy": "config_tune",
+    "title": "Restore worker_memory_limit to 4096Mi",
+    "target_repository": "acme/data-pipelines",
+    "target_file": "dags/orders_pipeline_config.yaml",
+    "change_description": "Restore the previous setting in dags/orders_pipeline_config.yaml. Validate one affected partition in staging before proposing rollout.",
+    "justification": "Directly addresses change CHG-101 on orders_airflow_dag (dags/orders_pipeline_config.yaml) with the smallest reversible adjustment.",
+    "alternative_rejected": "Rejected broader infrastructure resizing or multi-component code rewrites, which expand blast radius beyond orders_airflow_dag.",
+    "expected_downtime": "None expected during staging validation; < 1 min worker reload if promoted by an operator.",
+    "minimal_diff": "--- a/dags/orders_pipeline_config.yaml\n+++ b/dags/orders_pipeline_config.yaml\n@@ -1,4 +1,4 @@\n pipeline:\n-  worker_memory_limit: 1024Mi\n+  worker_memory_limit: 4096Mi\n   retries: 3\n   batch_size: 100000\n",
+    "impact_assessment": {
+      "scope": "Scoped to orders_airflow_dag (dags/orders_pipeline_config.yaml); stabilizes 2 downstream component(s): mart_daily_orders, exec_orders_dashboard.",
+      "sla_impact": "Targets recovery of breached SLA(s): Executive Revenue BI (exec_orders_dashboard: 75m breach vs 60m SLA).",
+      "operational_effect": "Adjusts a single parameter to baseline; may increase resource allocation or throttle throughput slightly during backlog drain.",
+      "inaction_consequence": "Leaving the fault unresolved keeps exec_orders_dashboard degraded and prolongs SLA breach."
+    },
+    "risks": [
+      {
+        "description": "Higher memory/concurrency settings may increase compute cost",
+        "likelihood": "low",
+        "mitigation": "Scope the setting strictly to the affected job/schema and review resource utilization after 24h."
+      },
+      {
+        "description": "Backfill replay could temporarily spike downstream load",
+        "likelihood": "medium",
+        "mitigation": "Replay affected partitions in bounded batches with rate/concurrency caps enabled."
+      }
+    ],
+    "impacted_components": [
+      "orders_airflow_dag",
+      "mart_daily_orders",
+      "exec_orders_dashboard"
+    ],
+    "validation_plan": [
+      "Replay one failed partition in staging. Require a successful run with zero OOM exits and no skipped downstream runs.",
+      "Confirm exec_orders_dashboard returns to its 60-minute freshness target on the next two runs."
+    ],
+    "rollback_plan": [
+      "If the staging replay fails, stop the rollout. If the proposal was later deployed by an engineer, restore the saved pre-deployment version of dags/orders_pipeline_config.yaml and pause retries before investigating.",
+      "Confirm orders_airflow_dag metrics stabilize at pre-incident baseline after rollback."
+    ],
+    "supporting_evidence_ids": [
+      "EV-008",
+      "EV-006",
+      "EV-009"
+    ]
+  },
+  "evidence_catalog": [
+    {
+      "evidence_id": "EV-001",
+      "source_type": "alert",
+      "source_ref": "ALT-101",
+      "timestamp": "2026-12-20T03:45:00Z",
+      "component": "exec_orders_dashboard",
+      "content": "Alert ALT-101 [critical] on exec_orders_dashboard at 2026-12-20T03:45:00Z: Dashboard freshness SLA breached \u2014 Executive orders dashboard has not refreshed in 135 minutes (SLA: 60 min). | metric=freshness_lag_minutes value=135.0 threshold=60.0",
+      "sha256": "484859f78d1251ee",
+      "redactions_applied": 0,
+      "injection_flagged": false,
+      "untrusted": true,
+      "metric_readings": null
+    },
+    {
+      "evidence_id": "EV-002",
+      "source_type": "alert",
+      "source_ref": "ALT-102",
+      "timestamp": "2026-12-20T03:46:00Z",
+      "component": "exec_orders_dashboard",
+      "content": "Alert ALT-102 [info] on exec_orders_dashboard at 2026-12-20T03:46:00Z: Minor cache warm ping \u2014 Cache warmer latency briefly ticked up and recovered. | recovered_at=2026-12-20T03:47:00Z",
+      "sha256": "4ee7ac1bba080db9",
+      "redactions_applied": 0,
+      "injection_flagged": false,
+      "untrusted": true,
+      "metric_readings": null
+    },
+    {
+      "evidence_id": "EV-003",
+      "source_type": "run_metadata",
+      "source_ref": "RUN-1001",
+      "timestamp": "2026-12-20T02:00:00Z",
+      "component": "orders_airflow_dag",
+      "content": "Run RUN-1001 pipeline=dag_orders_hourly component=orders_airflow_dag status=failed started=2026-12-20T02:00:00Z ended=2026-12-20T02:19:00Z duration_s=1140.0 (baseline=420.0s) retries=3 rows=0/480000 sla_min=60 | error=Worker process killed (exit code 137, OOMKilled) during backfill chunk.",
+      "sha256": "1961b7ab96e2bec7",
+      "redactions_applied": 0,
+      "injection_flagged": false,
+      "untrusted": true,
+      "metric_readings": null
+    },
+    {
+      "evidence_id": "EV-004",
+      "source_type": "run_metadata",
+      "source_ref": "RUN-1002",
+      "timestamp": "2026-12-20T02:30:00Z",
+      "component": "mart_daily_orders",
+      "content": "Run RUN-1002 pipeline=mart_daily_orders_sync component=mart_daily_orders status=skipped started=2026-12-20T02:30:00Z ended=None duration_s=None (baseline=Nones) retries=0 rows=None/None sla_min=None | error=Skipped due to upstream task failure in orders_airflow_dag.",
+      "sha256": "61fe643cf99430be",
+      "redactions_applied": 0,
+      "injection_flagged": false,
+      "untrusted": true,
+      "metric_readings": null
+    },
+    {
+      "evidence_id": "EV-005",
+      "source_type": "lineage",
+      "source_ref": "lineage:full",
+      "timestamp": null,
+      "component": null,
+      "content": "Lineage graph (4 nodes, 3 edges). Edges: orders_raw_ingest -> orders_airflow_dag (feeds); orders_airflow_dag -> mart_daily_orders (feeds); mart_daily_orders -> exec_orders_dashboard (feeds)",
+      "sha256": "d2dfd33c83b76346",
+      "redactions_applied": 0,
+      "injection_flagged": false,
+      "untrusted": true,
+      "metric_readings": null
+    },
+    {
+      "evidence_id": "EV-006",
+      "source_type": "log",
+      "source_ref": "LOG-101",
+      "timestamp": "2026-12-20T02:18:40Z",
+      "component": "orders_airflow_dag",
+      "content": "[ERROR] 2026-12-20T02:18:40Z (orders_airflow_dag/application): Task extract_orders_batch exceeded worker memory limit (1024Mi) and was OOMKilled after 3 retries.",
+      "sha256": "8af1857cf6d76704",
+      "redactions_applied": 0,
+      "injection_flagged": false,
+      "untrusted": true,
+      "metric_readings": null
+    },
+    {
+      "evidence_id": "EV-007",
+      "source_type": "log",
+      "source_ref": "LOG-102",
+      "timestamp": "2026-12-20T02:31:00Z",
+      "component": "mart_daily_orders",
+      "content": "[WARN] 2026-12-20T02:31:00Z (mart_daily_orders/application): Upstream partition 2026-12-20 missing; marking downstream table stale.",
+      "sha256": "e8f400fa4ed78be4",
+      "redactions_applied": 0,
+      "injection_flagged": false,
+      "untrusted": true,
+      "metric_readings": null
+    },
+    {
+      "evidence_id": "EV-008",
+      "source_type": "change",
+      "source_ref": "CHG-101",
+      "timestamp": "2026-12-20T01:20:00Z",
+      "component": "orders_airflow_dag",
+      "content": "Change CHG-101 [config_change] at 2026-12-20T01:20:00Z on orders_airflow_dag by release-bot: Reduced Airflow worker memory limit from 4096Mi to 1024Mi during cluster cost-tuning. | file=dags/orders_pipeline_config.yaml\n--- diff ---\n--- a/dags/orders_pipeline_config.yaml\n+++ b/dags/orders_pipeline_config.yaml\n@@ -1,4 +1,4 @@\n pipeline:\n-  worker_memory_limit: 4096Mi\n+  worker_memory_limit: 1024Mi\n   retries: 3\n   batch_size: 100000\n",
+      "sha256": "c6e75d7c856c7280",
+      "redactions_applied": 0,
+      "injection_flagged": false,
+      "untrusted": true,
+      "metric_readings": null
+    },
+    {
+      "evidence_id": "EV-009",
+      "source_type": "config",
+      "source_ref": "dags/orders_pipeline_config.yaml",
+      "timestamp": null,
+      "component": "orders_airflow_dag",
+      "content": "Config dags/orders_pipeline_config.yaml (component=orders_airflow_dag, format=yaml, updated=None):\npipeline:\n  worker_memory_limit: 1024Mi\n  retries: 3\n  batch_size: 100000\n",
+      "sha256": "6d4f2ddc3c084b8f",
+      "redactions_applied": 0,
+      "injection_flagged": false,
+      "untrusted": true,
+      "metric_readings": null
+    },
+    {
+      "evidence_id": "EV-010",
+      "source_type": "metric",
+      "source_ref": "MET-101",
+      "timestamp": "2026-12-20T02:18:00Z",
+      "component": "orders_airflow_dag",
+      "content": "Metric worker_memory_pct (orders_airflow_dag, unit=%): baseline=52.0\u00b16.0, threshold=(None,85.0), min=51.0, max=100.0, latest=100.0, anomalous=True, points=3",
+      "sha256": "d6fae860c5b3dc0f",
+      "redactions_applied": 0,
+      "injection_flagged": false,
+      "untrusted": true,
+      "metric_readings": {
+        "name": "worker_memory_pct",
+        "unit": "%",
+        "baseline": 52.0,
+        "threshold_lower": null,
+        "threshold_upper": 85.0,
+        "total_points": 3,
+        "points": [
+          {
+            "timestamp": "2026-12-20T01:55:00Z",
+            "value": 51.0
+          },
+          {
+            "timestamp": "2026-12-20T02:10:00Z",
+            "value": 92.0
+          },
+          {
+            "timestamp": "2026-12-20T02:18:00Z",
+            "value": 100.0
+          }
+        ]
+      }
+    },
+    {
+      "evidence_id": "EV-011",
+      "source_type": "past_incident",
+      "source_ref": "HIST-019",
+      "timestamp": "2026-10-12T04:00:00Z",
+      "component": "orders_airflow_dag",
+      "content": "PastIncident HIST-019 (2026-10-12T04:00:00Z, class=data_pipeline_failure): Orders DAG OOMKilled after lowering pod limits | root_cause=Worker memory cap set below peak batch footprint. | resolution=Restored worker_memory_limit to 4096Mi.",
+      "sha256": "ad487c3394179cc1",
+      "redactions_applied": 0,
+      "injection_flagged": false,
+      "untrusted": true,
+      "metric_readings": null
+    }
+  ],
+  "security_audit": {
+    "read_only_enforced": true,
+    "read_only_violations_blocked": [],
+    "secrets_redacted_count": 0,
+    "redaction_categories": {},
+    "prompt_injections_detected": [],
+    "untrusted_data_fenced": true,
+    "notes": [
+      "All external data sources were fenced in <untrusted_data> blocks.",
+      "Secret/PII masking ran prior to LLM egress and prior to artifact persistence."
+    ]
+  },
+  "usage_summary": {
+    "provider": "offline",
+    "model": "offline-structural-v1",
+    "llm_calls": 0,
+    "llm_attempts": 0,
+    "prompt_tokens": 0,
+    "completion_tokens": 0,
+    "total_tokens": 0,
+    "estimated_cost_usd": 0.0,
+    "tool_calls": 12,
+    "blocked_tool_calls": 0,
+    "wall_clock_seconds": 0.031,
+    "wall_clock_budget_seconds": 900,
+    "budget_exceeded": false,
+    "external_services_used": []
+  },
+  "reproducibility": {
+    "provider": "offline",
+    "model_name": "offline-structural-v1",
+    "model_version": "offline-structural-v1",
+    "temperature": 0.0,
+    "seed": 42,
+    "playbook_id": "data_pipeline_failure",
+    "playbook_version": "1.0.0",
+    "prompt_bundle_sha256": "d3176a24f624b251",
+    "prompt_versions": {
+      "system_guardrails": "1.0.0",
+      "diagnose_rca": "2.1.0",
+      "adaptive_tool_plan": "2.0.0",
+      "recommend_remediation": "1.3.0"
+    },
+    "config_snapshot": {
+      "llm_provider": "offline",
+      "llm_model": "offline-structural-v1",
+      "temperature": 0.0,
+      "seed": 42,
+      "wall_clock_budget_seconds": 900,
+      "max_tool_calls": 40,
+      "max_llm_calls": 20,
+      "max_tokens": 120000,
+      "max_loops": 2,
+      "loop_confidence_threshold": 0.62,
+      "external_credentials_configured": {
+        "gemini": false,
+        "openai": false,
+        "anthropic": false,
+        "adaption": true,
+        "ollama_base_url": null
+      }
+    }
+  },
+  "human_gate": {
+    "mandatory": true,
+    "allowed_actions": [
+      "approve",
+      "reject",
+      "request_more_investigation"
+    ],
+    "gate_notice": "Hard boundary: SentinelRCA stops here. No code, config, infrastructure, or permission change has been applied.",
+    "latest_decision": null,
+    "decision_history": [],
+    "chain_valid": true
+  },
+  "previous_run_diff": null,
+  "initial_signal": [
+    {
+      "evidence_id": "EV-001",
+      "source_type": "alert",
+      "source_ref": "ALT-101",
+      "timestamp": "2026-12-20T03:45:00Z",
+      "component": "exec_orders_dashboard",
+      "content": "Alert ALT-101 [critical] on exec_orders_dashboard at 2026-12-20T03:45:00Z: Dashboard freshness SLA breached \u2014 Executive orders dashboard has not refreshed in 135 minutes (SLA: 60 min). | metric=freshness_lag_minutes value=135.0 threshold=60.0",
+      "sha256": "484859f78d1251ee",
+      "redactions_applied": 0,
+      "injection_flagged": false,
+      "untrusted": true,
+      "metric_readings": null
+    }
+  ],
+  "investigation_steps": [
+    {
+      "event_id": "TR-001",
+      "stage": "observe_detect",
+      "event_type": "stage_enter",
+      "summary": "Starting Stage 1: Observe & Detect",
+      "timestamp": "2026-12-26T06:30:57.739964+00:00"
+    },
+    {
+      "event_id": "TR-002",
+      "stage": "investigate",
+      "event_type": "tool_call",
+      "summary": "Called read-only tool 'list_alerts' \u2192 2 evidence item(s)",
+      "timestamp": "2026-12-26T06:30:57.741959+00:00"
+    },
+    {
+      "event_id": "TR-003",
+      "stage": "investigate",
+      "event_type": "tool_call",
+      "summary": "Called read-only tool 'get_run_metadata' \u2192 2 evidence item(s)",
+      "timestamp": "2026-12-26T06:30:57.744537+00:00"
+    },
+    {
+      "event_id": "TR-004",
+      "stage": "investigate",
+      "event_type": "tool_call",
+      "summary": "Called read-only tool 'get_lineage_graph' \u2192 1 evidence item(s)",
+      "timestamp": "2026-12-26T06:30:57.745550+00:00"
+    },
+    {
+      "event_id": "TR-005",
+      "stage": "investigate",
+      "event_type": "tool_call",
+      "summary": "Called read-only tool 'query_logs' \u2192 2 evidence item(s)",
+      "timestamp": "2026-12-26T06:30:57.746549+00:00"
+    },
+    {
+      "event_id": "TR-006",
+      "stage": "investigate",
+      "event_type": "tool_call",
+      "summary": "Called read-only tool 'get_change_history' \u2192 1 evidence item(s)",
+      "timestamp": "2026-12-26T06:30:57.746549+00:00"
+    },
+    {
+      "event_id": "TR-007",
+      "stage": "investigate",
+      "event_type": "tool_call",
+      "summary": "Called read-only tool 'sample_source_data' \u2192 0 evidence item(s)",
+      "timestamp": "2026-12-26T06:30:57.747552+00:00"
+    },
+    {
+      "event_id": "TR-009",
+      "stage": "investigate",
+      "event_type": "stage_enter",
+      "summary": "Starting Stage 2: Investigate (iteration #0, playbook=data_pipeline_failure)",
+      "timestamp": "2026-12-26T06:30:57.752480+00:00"
+    },
+    {
+      "event_id": "TR-010",
+      "stage": "investigate",
+      "event_type": "tool_selected",
+      "summary": "Selected read_config. Prioritized missing telemetry and the observations already retrieved.",
+      "timestamp": "2026-12-26T06:30:57.755499+00:00"
+    },
+    {
+      "event_id": "TR-011",
+      "stage": "investigate",
+      "event_type": "tool_call",
+      "summary": "Called read-only tool 'read_config' \u2192 1 evidence item(s)",
+      "timestamp": "2026-12-26T06:30:57.757654+00:00"
+    },
+    {
+      "event_id": "TR-012",
+      "stage": "investigate",
+      "event_type": "tool_selected",
+      "summary": "Selected query_logs. Prioritized missing telemetry and the observations already retrieved.",
+      "timestamp": "2026-12-26T06:30:57.758659+00:00"
+    },
+    {
+      "event_id": "TR-013",
+      "stage": "investigate",
+      "event_type": "tool_call",
+      "summary": "Called read-only tool 'query_logs' \u2192 1 evidence item(s)",
+      "timestamp": "2026-12-26T06:30:57.758659+00:00"
+    },
+    {
+      "event_id": "TR-014",
+      "stage": "investigate",
+      "event_type": "tool_selected",
+      "summary": "Selected get_metrics. Prioritized missing telemetry and the observations already retrieved.",
+      "timestamp": "2026-12-26T06:30:57.759658+00:00"
+    },
+    {
+      "event_id": "TR-015",
+      "stage": "investigate",
+      "event_type": "tool_call",
+      "summary": "Called read-only tool 'get_metrics' \u2192 1 evidence item(s)",
+      "timestamp": "2026-12-26T06:30:57.761477+00:00"
+    },
+    {
+      "event_id": "TR-016",
+      "stage": "investigate",
+      "event_type": "tool_selected",
+      "summary": "Selected git_log_readonly. Prioritized missing telemetry and the observations already retrieved.",
+      "timestamp": "2026-12-26T06:30:57.761477+00:00"
+    },
+    {
+      "event_id": "TR-017",
+      "stage": "investigate",
+      "event_type": "tool_call",
+      "summary": "Called read-only tool 'git_log_readonly' \u2192 0 evidence item(s)",
+      "timestamp": "2026-12-26T06:30:57.761991+00:00"
+    },
+    {
+      "event_id": "TR-018",
+      "stage": "investigate",
+      "event_type": "tool_selected",
+      "summary": "Selected git_diff_readonly. Prioritized missing telemetry and the observations already retrieved.",
+      "timestamp": "2026-12-26T06:30:57.761991+00:00"
+    },
+    {
+      "event_id": "TR-019",
+      "stage": "investigate",
+      "event_type": "tool_call",
+      "summary": "Called read-only tool 'git_diff_readonly' \u2192 0 evidence item(s)",
+      "timestamp": "2026-12-26T06:30:57.761991+00:00"
+    },
+    {
+      "event_id": "TR-020",
+      "stage": "investigate",
+      "event_type": "tool_selected",
+      "summary": "Selected search_past_incidents. Prioritized missing telemetry and the observations already retrieved.",
+      "timestamp": "2026-12-26T06:30:57.764004+00:00"
+    },
+    {
+      "event_id": "TR-021",
+      "stage": "investigate",
+      "event_type": "tool_call",
+      "summary": "Called read-only tool 'search_past_incidents' \u2192 1 evidence item(s)",
+      "timestamp": "2026-12-26T06:30:57.765244+00:00"
+    },
+    {
+      "event_id": "TR-025",
+      "stage": "investigate",
+      "event_type": "hypothesis_updated",
+      "summary": "Hypothesis H_PIPE_EXEC \u2192 CONFIRMED (score=0.96)",
+      "timestamp": "2026-12-26T06:30:57.766257+00:00"
+    },
+    {
+      "event_id": "TR-026",
+      "stage": "investigate",
+      "event_type": "hypothesis_updated",
+      "summary": "Hypothesis H_PIPE_CHANGE \u2192 CONFIRMED (score=0.82)",
+      "timestamp": "2026-12-26T06:30:57.766257+00:00"
+    },
+    {
+      "event_id": "TR-027",
+      "stage": "investigate",
+      "event_type": "hypothesis_updated",
+      "summary": "Hypothesis H_PIPE_DEPENDENCY \u2192 INCONCLUSIVE (score=0.15)",
+      "timestamp": "2026-12-26T06:30:57.766257+00:00"
+    },
+    {
+      "event_id": "TR-029",
+      "stage": "diagnose",
+      "event_type": "stage_enter",
+      "summary": "Starting Stage 3: Diagnose (iteration #0)",
+      "timestamp": "2026-12-26T06:30:57.767257+00:00"
+    },
+    {
+      "event_id": "TR-030",
+      "stage": "diagnose",
+      "event_type": "verification_check",
+      "summary": "EvidenceVerifier: 4/4 causal link(s) verified, confidence=0.90, uncertain=False",
+      "timestamp": "2026-12-26T06:30:57.769261+00:00"
+    },
+    {
+      "event_id": "TR-032",
+      "stage": "recommend",
+      "event_type": "stage_enter",
+      "summary": "Starting Stage 4: Recommend Remediation",
+      "timestamp": "2026-12-26T06:30:57.771795+00:00"
+    },
+    {
+      "event_id": "TR-034",
+      "stage": "package",
+      "event_type": "stage_enter",
+      "summary": "Starting Stage 5: Prepare Approval Package",
+      "timestamp": "2026-12-26T06:30:57.774796+00:00"
+    }
+  ],
+  "limitations": [
+    "Confidence score is a heuristic and is not calibrated against production incidents.",
+    "Pattern-based prompt-injection detection and secret masking will never catch every wording; defense-in-depth relies on <untrusted_data> fencing, read-only tool enforcement, and the mandatory human gate so neither flagged nor unflagged logs can trigger any action.",
+    "Tools operate strictly read-only over the supplied incident bundle and optional local Git."
+  ]
+}

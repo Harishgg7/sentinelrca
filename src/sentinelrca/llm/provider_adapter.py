@@ -14,7 +14,7 @@ from sentinelrca.llm.prompts import get_prompt
 from sentinelrca.llm.response_models import adaption_response_schema
 
 _ADAPTION_COMPLETION_LIMITS = {
-    "adaptive_tool_plan": 2048,
+    "adaptive_tool_plan": 4096,
     "diagnose_rca": 8192,
     "recommend_remediation": 8192,
 }

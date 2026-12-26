@@ -74,4 +74,5 @@ remediation_patterns:
       - "Run schema-contract compatibility checks against producer and all downstream consumers"
       - "Validate staging load completes with zero rejected records and expected row counts"
     rollback_steps:
-      - "Revert the consumer mapping or contract patch and pin producer schema registry version"
+      - "Pin the producer schema registry version and keep raw staging payloads intact before rollout"
+      - "Revert the consumer mapping or contract patch if rejection errors or schema validation failures recur"

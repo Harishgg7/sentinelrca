@@ -12,11 +12,14 @@ import re
 from collections import deque
 from difflib import unified_diff
 
+from sentinelrca.llm.patch_validation import read_target_snapshot
 from sentinelrca.models.incident import ChangeRecord, GitCommitRecord, IncidentBundle, telemetry_time
 from sentinelrca.models.package import (
     CausalLink,
+    DiagnosisSummary,
     EvidenceItem,
     FixType,
+    ImpactAssessment,
     RemediationProposal,
     RiskAssessment,
 )
@@ -203,6 +206,63 @@ def _regression_candidates(
     return changes, commits
 
 
+def _extract_unified_diff(text: str) -> str:
+    """Extract only the unified diff portion from git show / change content."""
+    lines = text.splitlines()
+    for idx, line in enumerate(lines):
+        if line.startswith(("diff --git ", "--- a/")):
+            return "\n".join(lines[idx:]).rstrip("\r\n") + "\n"
+    return ""
+
+
+def _extract_git_diff_fallback(
+    bundle: IncidentBundle,
+    ledger: EvidenceLedger,
+    component: str,
+    playbook_id: str,
+) -> tuple[EvidenceItem, str, str | None, str | None] | None:
+    """Recover a grounded diff & target file from local-Git git_diff evidence."""
+    if not bundle.git_repo_path:
+        return None
+    comp_corpus = " ".join(
+        ev.content
+        for ev in ledger.items
+        if not ev.injection_flagged and ev.component == component and ev.source_type in {"log", "run_metadata"}
+    )
+    for ev in ledger.items:
+        if ev.injection_flagged or ev.source_type != "git_diff":
+            continue
+        diff_body = _extract_unified_diff(ev.content)
+        if not diff_body:
+            continue
+        touched = [
+            m.group(1).strip()
+            for line in diff_body.splitlines()
+            if (m := re.match(r"^\+\+\+\s+b/(.+)$", line.strip())) and m.group(1) != "/dev/null"
+        ]
+        if playbook_id == "sql_transformation_error":
+            touched = [p for p in touched if p.lower().endswith(".sql")]
+        if not touched:
+            continue
+        matched_file = next((p for p in touched if p in comp_corpus), None)
+        if matched_file is None and ev.component != component:
+            continue
+        target_file = matched_file or touched[0]
+        commit_msg = None
+        lines = ev.content.splitlines()
+        for idx, line in enumerate(lines):
+            if line.startswith("Date:"):
+                for sub in lines[idx + 1 :]:
+                    if sub.startswith(("diff --git ", "--- a/")):
+                        break
+                    if sub.strip():
+                        commit_msg = sub.strip()
+                        break
+                break
+        return ev, diff_body, target_file, commit_msg
+    return None
+
+
 def _truncate_words(text: str, max_len: int = 160) -> str:
     clean = re.sub(r"\s+", " ", text).strip()
     if len(clean) <= max_len:
@@ -250,6 +310,38 @@ def _format_concise_log(log_ev: EvidenceItem | None) -> str | None:
     return _truncate_words(line, 140)
 
 
+_NETWORKING_RE = re.compile(
+    r"\b(?:firewall|vpc|dns|subnet|cidr|security[_ ]group|network(?:ing|\s+policy|\s+rule)?|"
+    r"egress|ingress|iptables|port\s+\d+|connection\s+(?:refused|timed\s+out)|unreachable|timeout\s+connecting)\b",
+    re.I,
+)
+_NETWORK_RISK_RE = re.compile(r"\b(?:firewall|vpc|network\s+rule|egress|ingress)\b", re.I)
+
+
+def involves_networking(
+    diagnosis_text: str,
+    diff_text: str | None = None,
+    target_file: str | None = None,
+) -> bool:
+    """Return True only when the diagnosis or proposed diff implicates networking."""
+    corpus = "\n".join(part for part in (diagnosis_text, diff_text or "", target_file or "") if part)
+    return bool(_NETWORKING_RE.search(corpus))
+
+
+def filter_contextual_risks(
+    risks: list[str],
+    *,
+    diagnosis_text: str,
+    diff_text: str | None,
+    target_file: str | None,
+) -> list[str]:
+    """Exclude firewall/network-rule risks when the incident does not involve networking."""
+    if involves_networking(diagnosis_text, diff_text, target_file):
+        return risks
+    filtered = [r for r in risks if not _NETWORK_RISK_RE.search(r)]
+    return filtered or risks
+
+
 def _build_risk_assessment(text: str, fix_type: str, patch_strategy: str | None) -> RiskAssessment:
     low = text.lower()
     if any(tok in low for tok in ("outage", "widen", "blast radius", "unverified", "data loss")):
@@ -276,6 +368,145 @@ def _build_risk_assessment(text: str, fix_type: str, patch_strategy: str | None)
     return RiskAssessment(description=text, likelihood=likelihood, mitigation=mitigation)
 
 
+def _sla_validation_steps(bundle: IncidentBundle, impacted: list[str]) -> list[str]:
+    return [
+        f"Confirm {sla.component} returns to its {sla.freshness_target_minutes}-minute freshness target on the next two runs."
+        for sla in bundle.slas
+        if sla.freshness_target_minutes and sla.component in impacted
+    ]
+
+
+def _tailor_remediation_plan(
+    *,
+    bundle: IncidentBundle,
+    playbook: Playbook,
+    fix_type: str,
+    patch_strategy: str,
+    first_component: str,
+    impacted: list[str],
+    target_file: str | None,
+    minimal_diff: str | None,
+    change_ref: str | None,
+    title: str,
+    desc: str,
+    validation: list[str],
+    rollback: list[str],
+) -> tuple[str, str, list[str], list[str]]:
+    """Tailor title, description, validation, and rollback to the actual incident target and SLA."""
+    sla_steps = _sla_validation_steps(bundle, impacted)
+    artifact = target_file or first_component
+
+    if patch_strategy == "forward_fix" and (target_file or "").endswith((".avsc", ".json")):
+        title = f"Restore the legacy field in {target_file}"
+        desc = "Keep the renamed field and restore its legacy counterpart. Update the producer to populate both fields before rolling out the schema."
+        validation = [
+            "Publish a staging event with both fields populated and confirm the old and new consumers each read it.",
+            "Replay one affected partition and verify accepted rows match published rows.",
+            *sla_steps,
+        ]
+        rollback = [
+            "Restore the previous schema and producer together. Pause replay until both consumers can read a staging event.",
+            f"Retain raw event payloads before re-attempting rollout on {target_file}.",
+        ]
+        return title, desc, validation, rollback
+
+    if minimal_diff and fix_type == "config_change":
+        setting = re.search(r"^\+\s*([\w.-]+)\s*[:=]\s*(.+)$", minimal_diff, re.MULTILINE)
+        if setting:
+            title = f"Restore {setting[1]} to {setting[2].strip()}"
+            desc = f"Restore the previous setting in {target_file}. Validate one affected partition in staging before proposing rollout."
+            condition = (
+                "zero OOM exits and no skipped downstream runs"
+                if "memory" in setting[1].lower()
+                else "zero 429 throttling spikes and no skipped downstream runs"
+                if playbook.id == "api_ratelimit_dependency"
+                else "zero failures and no skipped downstream runs"
+            )
+            validation = [f"Replay one failed partition in staging. Require a successful run with {condition}.", *sla_steps]
+            rollback = [
+                f"If the staging replay fails, stop the rollout. If the proposal was later deployed by an engineer, restore the saved pre-deployment version of {target_file} and pause retries before investigating.",
+                f"Confirm {first_component} metrics stabilize at pre-incident baseline after rollback.",
+            ]
+            return title, desc, validation, rollback
+
+    if playbook.id == "sql_transformation_error":
+        if target_file:
+            title = (
+                f"Guard unsafe SQL expression in {target_file}"
+                if patch_strategy == "forward_fix"
+                else f"Fix transformation logic in {target_file}"
+            )
+        validation = [
+            f"Run SQL unit tests and dbt/model dry-run on {artifact} covering edge-case partitions (zero/NULL denominators).",
+            f"Reconcile row counts and output metrics on {first_component} against the prior healthy snapshot.",
+            *sla_steps,
+        ]
+        rollback = [
+            f"Snapshot downstream mart tables fed by {first_component} before replaying affected partitions.",
+            f"If reconciliation drifts or SQL errors recur, revert {change_ref or artifact} and restore the last known-good snapshot.",
+        ]
+    elif playbook.id == "app_code_defect":
+        if target_file:
+            title = (
+                f"Restore safe key/exception handling in {target_file}"
+                if patch_strategy == "forward_fix"
+                else f"Patch failing code path in {target_file}"
+            )
+        validation = [
+            f"Execute unit and regression tests on {artifact} reproducing the observed exception from {first_component}.",
+            f"Run a staging batch for {first_component} and verify zero unhandled tracebacks.",
+            *sla_steps,
+        ]
+        rollback = [
+            f"Pin the previous known-good release tag or commit before promoting edits to {artifact}.",
+            f"If tracebacks or output regressions recur in canary/staging, revert {change_ref or artifact} and redeploy the pinned artifact.",
+        ]
+    elif playbook.id == "auth_permissions_connectivity":
+        validation = [
+            f"Run a read-only identity and connectivity smoke check for {first_component} against {artifact}.",
+            f"Confirm zero 401/403 or connection errors on {first_component} during the next scheduled poll.",
+            *sla_steps,
+        ]
+        rollback = [
+            f"Export the current IAM binding or network policy snapshot for {artifact} prior to any change.",
+            f"If unauthorized access or policy violations appear, immediately revert {change_ref or artifact} to the saved snapshot.",
+        ]
+    elif playbook.id == "data_quality_source":
+        validation = [
+            f"Re-profile clean vs quarantined batches in {first_component} to verify null, uniqueness, and range invariants.",
+            "Confirm downstream totals reconcile within expected seasonal bounds after producer backfill.",
+            *sla_steps,
+        ]
+        rollback = [
+            f"Preserve raw landing partitions for {first_component} in an immutable staging zone prior to quarantine filtering.",
+            "If valid records are falsely quarantined, relax the DQ filter rule and replay raw records from landing.",
+        ]
+    elif playbook.id == "gcp_service_degradation":
+        validation = [
+            f"Verify queued jobs in {first_component} drain and quota/slot saturation drops below warning thresholds in staging.",
+            f"Confirm cloud spend/quota guardrails remain within budget for {artifact}.",
+            *sla_steps,
+        ]
+        rollback = [
+            f"Record the existing reservation/concurrency baseline in {artifact} before adjusting capacity.",
+            f"If cost spikes or downstream throttling occurs, revert {change_ref or artifact} to the baseline reservation and stagger replay.",
+        ]
+    elif playbook.id == "api_ratelimit_dependency":
+        validation = [
+            f"Validate {first_component} under throttled staging load and require HTTP 429/5xx rate < 1%.",
+            f"Verify queued backlog on {first_component} drains within SLA buffer without retry storms.",
+            *sla_steps,
+        ]
+        rollback = [
+            f"Save existing concurrency and backoff settings in {artifact} before staging validation.",
+            f"If backlog grows or 429 errors persist, restore {change_ref or artifact} and pause automated retries.",
+        ]
+    elif sla_steps:
+        validation = [*validation, *sla_steps]
+
+    return title, desc, validation, rollback
+
+
 def _expected_downtime_for(fix_type: str, patch_strategy: str | None) -> str:
     if fix_type == "wait_and_monitor":
         return "None (read-only monitoring only)."
@@ -288,6 +519,94 @@ def _expected_downtime_for(fix_type: str, patch_strategy: str | None) -> str:
     if fix_type in {"code_change", "infra_change"}:
         return "None expected during staging validation; brief rolling restart (< 1 min) if deployed."
     return "None expected with staged validation and rolling execution."
+
+
+def build_impact_assessment(
+    *,
+    bundle: IncidentBundle,
+    first_component: str,
+    impacted: list[str],
+    fix_type: str,
+    patch_strategy: str | None,
+    target_file: str | None,
+    is_false_alarm: bool,
+    is_uncertain: bool,
+) -> ImpactAssessment:
+    """Summarize blast radius scope, SLA effect, operational cost, and inaction risk."""
+    downstream = [c for c in impacted if c != first_component]
+    relevant_slas = [
+        s for s in bundle.slas
+        if s.component in impacted or s.criticality in {"critical", "high"}
+    ]
+    breached = [s for s in relevant_slas if (s.breach_minutes or 0) > 0]
+
+    if is_false_alarm:
+        return ImpactAssessment(
+            scope=f"Observation-only on {first_component}; zero production code, config, or downstream components modified.",
+            sla_impact="No active SLA breach; keeps existing alerting thresholds intact while monitoring recovery.",
+            operational_effect="Zero runtime overhead, zero backfill load, and zero deployment downtime.",
+            inaction_consequence="Minimal risk because all alerts auto-recovered; passive monitoring will catch recurrence.",
+        )
+
+    if downstream:
+        scope = (
+            f"Scoped to {first_component}"
+            + (f" ({target_file})" if target_file else "")
+            + f"; stabilizes {len(downstream)} downstream component(s): {', '.join(downstream)}."
+        )
+    else:
+        scope = f"Scoped strictly to {first_component}" + (f" ({target_file})" if target_file else "") + " with no downstream hops recorded."
+
+    if breached:
+        sla_desc = "; ".join(
+            f"{s.business_service} ({s.component}: {s.breach_minutes:.0f}m breach vs {s.freshness_target_minutes}m SLA)"
+            if s.freshness_target_minutes
+            else f"{s.business_service} ({s.component}: {s.breach_minutes:.0f}m breach)"
+            for s in breached
+        )
+        sla_impact = f"Targets recovery of breached SLA(s): {sla_desc}."
+    elif relevant_slas:
+        services = ", ".join(dict.fromkeys(s.business_service for s in relevant_slas))
+        sla_impact = f"Protects downstream SLA continuity for {services} before a breach escalates."
+    else:
+        sla_impact = "Restores healthy execution on the affected component and downstream consumers."
+
+    if is_uncertain or fix_type == "escalate":
+        return ImpactAssessment(
+            scope=scope,
+            sla_impact=sla_impact,
+            operational_effect="No mutation proposed yet; requires engineer investigation and missing telemetry collection first.",
+            inaction_consequence=(
+                f"Root cause remains unconfirmed while {downstream[-1] if downstream else first_component} stays degraded; "
+                "holding patches avoids widening the outage with guesswork."
+            ),
+        )
+
+    op_map = {
+        "forward_fix": "Preserves intentional recent changes while restoring compatibility; requires staged dual-path verification and controlled replay.",
+        "config_tune": "Adjusts a single parameter to baseline; may increase resource allocation or throttle throughput slightly during backlog drain.",
+        "revert": "Restores the last known-good revision; requires staging check and clean replay of missed partitions.",
+        "permission_change": "Restores least-privilege access binding without worker restarts or schema changes.",
+        "data_correction": "Quarantines anomalous records at ingestion boundary; downstream totals remain conservative until producer backfill completes.",
+    }
+    operational_effect = op_map.get(patch_strategy or "", "") or (
+        "Applies least-privilege access update without restarting compute."
+        if fix_type == "permission_change"
+        else "Quarantines anomalous records and gates downstream consumption until clean backfill."
+        if fix_type == "data_correction"
+        else "Applies a single-target change after staging validation with minimal operational disruption."
+    )
+    inaction = (
+        f"Leaving the fault unresolved keeps {downstream[-1] if downstream else first_component} degraded and prolongs SLA breach."
+        if breached
+        else f"Without remediation, failures in {first_component} will persist and risk cascading SLA breaches."
+    )
+    return ImpactAssessment(
+        scope=scope,
+        sla_impact=sla_impact,
+        operational_effect=operational_effect,
+        inaction_consequence=inaction,
+    )
 
 
 class OfflineStructuralAnalyzer:
@@ -334,6 +653,9 @@ class OfflineStructuralAnalyzer:
         candidate_refs += [("git_diff", f"diff:{commit.commit_sha}") for commit in commits]
         by_source = {(ev.source_type, ev.source_ref): ev for ev in ledger.items}
         change_evs = [by_source[ref].evidence_id for ref in candidate_refs[:2]]
+        git_fallback = None if change_evs else _extract_git_diff_fallback(bundle, ledger, first_component, playbook.id)
+        if git_fallback:
+            change_evs = [git_fallback[0].evidence_id]
         source_evs = _pick_evidence_ids(ledger, ["source_data"], first_component, limit=2)
         log_evs = [
             ev.evidence_id
@@ -387,6 +709,8 @@ class OfflineStructuralAnalyzer:
 
         if concise_change and changes:
             root_cause_summary = f"In {first_component}, {concise_change[0].lower() + concise_change[1:]}"
+        elif git_fallback and git_fallback[3]:
+            root_cause_summary = f"In {first_component}, recent Git commit introduced regression: {git_fallback[3]} ({git_fallback[2]})."
         elif concise_dq:
             root_cause_summary = f"In {first_component}: {concise_dq}"
         elif concise_log:
@@ -400,6 +724,8 @@ class OfflineStructuralAnalyzer:
         mech_parts: list[str] = []
         if concise_change and changes:
             mech_parts.append(concise_change.split(" | ", 1)[0].rstrip(".") + ".")
+        elif git_fallback and git_fallback[3]:
+            mech_parts.append(f"Git commit altered {git_fallback[2]}: {git_fallback[3]}.")
         if concise_dq:
             mech_parts.append(concise_dq)
         if concise_log and (root_log_evs or not has_local_root_evidence):
@@ -495,6 +821,7 @@ class OfflineStructuralAnalyzer:
         is_false_alarm: bool,
         is_uncertain: bool,
         missing_evidence: list[str],
+        diagnosis: DiagnosisSummary | None = None,
     ) -> RemediationProposal:
         impacted = list(dict.fromkeys([first_component] + downstream_impacted))
 
@@ -519,6 +846,16 @@ class OfflineStructuralAnalyzer:
                 ),
                 expected_downtime=_expected_downtime_for("wait_and_monitor", "manual_action"),
                 minimal_diff=None,
+                impact_assessment=build_impact_assessment(
+                    bundle=bundle,
+                    first_component=first_component,
+                    impacted=[first_component],
+                    fix_type="wait_and_monitor",
+                    patch_strategy="manual_action",
+                    target_file=None,
+                    is_false_alarm=True,
+                    is_uncertain=False,
+                ),
                 risks=[
                     RiskAssessment(
                         description="The transient symptom may recur during monitoring.",
@@ -556,6 +893,16 @@ class OfflineStructuralAnalyzer:
                 ),
                 expected_downtime=_expected_downtime_for("escalate", "manual_action"),
                 minimal_diff=None,
+                impact_assessment=build_impact_assessment(
+                    bundle=bundle,
+                    first_component=first_component,
+                    impacted=impacted,
+                    fix_type="escalate",
+                    patch_strategy="manual_action",
+                    target_file=None,
+                    is_false_alarm=False,
+                    is_uncertain=True,
+                ),
                 risks=[
                     RiskAssessment(
                         description="A speculative patch without upstream logs/diffs risks widening the outage.",
@@ -598,9 +945,16 @@ class OfflineStructuralAnalyzer:
         upstream_changes, commits = _regression_candidates(bundle, ledger, first_component, playbook.id)
         chosen_change = upstream_changes[0] if upstream_changes else None
         chosen_commit = commits[0] if commits and not chosen_change else None
+        git_fallback = (
+            _extract_git_diff_fallback(bundle, ledger, first_component, playbook.id)
+            if not chosen_change and not chosen_commit
+            else None
+        )
         chosen_ref = (
             ("change", chosen_change.change_id) if chosen_change
-            else ("git_diff", f"diff:{chosen_commit.commit_sha}") if chosen_commit else None
+            else ("git_diff", f"diff:{chosen_commit.commit_sha}") if chosen_commit
+            else (git_fallback[0].source_type, git_fallback[0].source_ref) if git_fallback
+            else None
         )
         supporting_evs = [
             ev.evidence_id for ev in ledger.items
@@ -614,15 +968,20 @@ class OfflineStructuralAnalyzer:
             target_file = chosen_change.file_path
             if chosen_change.diff:
                 redacted_diff, _ = ledger.redactor.redact_text(chosen_change.diff)
-                source = bundle.repo_files.get(target_file or "")
+                source = read_target_snapshot(bundle, target_file)
                 minimal_diff, patch_strategy = _try_forward_minimal_diff(redacted_diff, target_file, playbook.id, source)
         elif chosen_commit:
             target_repo = chosen_commit.repository or target_repo
             target_file = chosen_commit.files_changed[0] if chosen_commit.files_changed else None
             if chosen_commit.diff:
                 redacted_diff, _ = ledger.redactor.redact_text(chosen_commit.diff)
-                source = bundle.repo_files.get(target_file or "")
+                source = read_target_snapshot(bundle, target_file)
                 minimal_diff, patch_strategy = _try_forward_minimal_diff(redacted_diff, target_file, playbook.id, source)
+        elif git_fallback:
+            _, raw_git_diff, target_file, _ = git_fallback
+            redacted_diff, _ = ledger.redactor.redact_text(raw_git_diff)
+            source = read_target_snapshot(bundle, target_file)
+            minimal_diff, patch_strategy = _try_forward_minimal_diff(redacted_diff, target_file, playbook.id, source)
 
         if not target_file and minimal_diff:
             m = re.search(r"^\+\+\+\s+[ab]/(.+)$", minimal_diff, re.MULTILINE)
@@ -637,24 +996,29 @@ class OfflineStructuralAnalyzer:
             desc = f"{desc} Proposed patch is a minimal forward compatibility fix (not a blind revert)."
         elif chosen_change:
             desc = f"{desc} Targets {target_file or first_component} ({chosen_change.change_id})."
-        if patch_strategy == "forward_fix" and (target_file or "").endswith((".avsc", ".json")):
-            title = f"Restore the legacy field in {target_file}"
-            desc = "Keep the renamed field and restore its legacy counterpart. Update the producer to populate both fields before rolling out the schema."
-            validation = ["Publish a staging event with both fields populated and confirm the old and new consumers each read it.",
-                          "Replay one affected partition and verify accepted rows match published rows."]
-            rollback = ["Restore the previous schema and producer together. Pause replay until both consumers can read a staging event."]
-        if minimal_diff and fix_type == "config_change":
-            setting = re.search(r"^\+\s*([\w.-]+)\s*[:=]\s*(.+)$", minimal_diff, re.MULTILINE)
-            if setting:
-                title = f"Restore {setting[1]} to {setting[2].strip()}"
-                desc = f"Restore the previous setting in {target_file}. Validate one affected partition in staging before proposing rollout."
-                condition = "zero OOM exits and no skipped downstream runs" if "memory" in setting[1].lower() else "zero failures and no skipped downstream runs"
-                validation = [f"Replay one failed partition in staging. Require a successful run with {condition}."]
-                validation += [
-                    f"Confirm {sla.component} returns to its {sla.freshness_target_minutes}-minute freshness target on the next two runs."
-                    for sla in bundle.slas if sla.freshness_target_minutes and sla.component in impacted
-                ]
-                rollback = [f"If the staging replay fails, stop the rollout. If the proposal was later deployed by an engineer, restore the saved pre-deployment version of {target_file} and pause retries before investigating."]
+        elif git_fallback and git_fallback[2]:
+            desc = f"{desc} Targets {git_fallback[2]} ({git_fallback[0].source_ref})."
+        change_ref = (
+            chosen_change.change_id if chosen_change
+            else chosen_commit.commit_sha[:10] if chosen_commit
+            else git_fallback[0].source_ref if git_fallback
+            else None
+        )
+        title, desc, validation, rollback = _tailor_remediation_plan(
+            bundle=bundle,
+            playbook=playbook,
+            fix_type=fix_type,
+            patch_strategy=patch_strategy,
+            first_component=first_component,
+            impacted=impacted,
+            target_file=target_file,
+            minimal_diff=minimal_diff,
+            change_ref=change_ref,
+            title=title,
+            desc=desc,
+            validation=validation,
+            rollback=rollback,
+        )
 
         if patch_strategy == "forward_fix":
             justification = (
@@ -682,6 +1046,14 @@ class OfflineStructuralAnalyzer:
             alternative_rejected = (
                 "Rejected bypassing validation checks or modifying downstream consumers, which masks the upstream fault."
             )
+        elif git_fallback and git_fallback[2]:
+            justification = (
+                f"Targets the regression in {first_component} ({git_fallback[2]}) identified from the local Git diff "
+                "with the smallest reversible patch."
+            )
+            alternative_rejected = (
+                "Rejected bypassing error handling downstream or rolling back unrelated repository commits."
+            )
         else:
             justification = (
                 f"Applies the {playbook.name} playbook guidance scoped specifically to {first_component} without modifying unrelated services."
@@ -691,6 +1063,24 @@ class OfflineStructuralAnalyzer:
             )
 
         raw_risks = list(pattern.risks) if pattern and pattern.risks else ["Review impact carefully before applying."]
+        diag_parts = []
+        if diagnosis is not None:
+            diag_parts.append(diagnosis.root_cause_summary)
+            diag_parts.extend(link.description for link in diagnosis.causal_chain)
+        else:
+            diag_parts.extend(
+                ev.content for ev in ledger.items
+                if not ev.injection_flagged and ev.component == first_component
+                and ev.source_type in {"log", "change", "config", "git_diff"}
+            )
+        if chosen_change:
+            diag_parts.append(chosen_change.summary)
+        raw_risks = filter_contextual_risks(
+            raw_risks,
+            diagnosis_text="\n".join(diag_parts),
+            diff_text=minimal_diff,
+            target_file=target_file,
+        )
         risk_items = [_build_risk_assessment(r, fix_type, patch_strategy) for r in raw_risks]
 
         return RemediationProposal(
@@ -706,6 +1096,16 @@ class OfflineStructuralAnalyzer:
             alternative_rejected=alternative_rejected,
             expected_downtime=_expected_downtime_for(fix_type, patch_strategy),
             minimal_diff=minimal_diff,
+            impact_assessment=build_impact_assessment(
+                bundle=bundle,
+                first_component=first_component,
+                impacted=impacted,
+                fix_type=fix_type,
+                patch_strategy=patch_strategy,
+                target_file=target_file,
+                is_false_alarm=False,
+                is_uncertain=False,
+            ),
             risks=risk_items,
             impacted_components=impacted,
             validation_plan=validation,

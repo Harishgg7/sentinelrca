@@ -89,7 +89,9 @@ _SECRET_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
         re.compile(
             r"(?i)(\b(?:password|passphrase|pass[_-]?phrase|passwd|pwd|secret|token|api[_-]?key|access[_-]?token|auth[_-]?token|"
             r"client[_-]?secret|service[_-]?account[_-]?key|aws_secret_access_key)[\"']?"
-            r"(?:\s*[:=]\s*|\s+(?:(?:is|was)\s+set\s+to|is|was|set\s+to)(?:\s*[:=]\s*|\s+)))"
+            r"(?:\s*[:=]\s*|"
+            r"(?:[ \t]+(?!(?:is|was|set)\b)[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*){0,5}"
+            r"[ \t]+(?:(?:is|was)\s+set\s+to|is|was|set\s+to)(?:\s*[:=]\s*|[ \t]+)))"
             r"(?:\"([^\"]{4,})\"|'([^']{4,})'|([^\s\"',;}{)]{4,}))"
         ),
     ),
@@ -122,14 +124,18 @@ _SENSITIVE_FIELD = re.compile(
 # in logs and operational prose without representing an actual secret value.
 _NON_SECRET_PROSE_WORDS: frozenset[str] = frozenset({
     "accepted",
+    "active",
     "already",
     "always",
+    "applied",
     "available",
     "being",
     "blank",
+    "broken",
     "changed",
     "checked",
     "cleared",
+    "completed",
     "compromised",
     "configured",
     "corrupt",
@@ -139,9 +145,11 @@ _NON_SECRET_PROSE_WORDS: frozenset[str] = frozenset({
     "denied",
     "deprecated",
     "disabled",
+    "done",
     "empty",
     "enabled",
     "encrypted",
+    "enforced",
     "expected",
     "expire",
     "expired",
@@ -153,6 +161,7 @@ _NON_SECRET_PROSE_WORDS: frozenset[str] = frozenset({
     "here",
     "hidden",
     "ignored",
+    "inactive",
     "incorrect",
     "invalid",
     "leaked",
@@ -169,11 +178,13 @@ _NON_SECRET_PROSE_WORDS: frozenset[str] = frozenset({
     "only",
     "optional",
     "passed",
+    "pending",
     "present",
     "protected",
     "provided",
     "public",
     "readable",
+    "ready",
     "redacted",
     "rejected",
     "removed",
@@ -184,6 +195,7 @@ _NON_SECRET_PROSE_WORDS: frozenset[str] = frozenset({
     "rotate",
     "rotated",
     "rotating",
+    "set",
     "stale",
     "still",
     "stored",
@@ -201,6 +213,7 @@ _NON_SECRET_PROSE_WORDS: frozenset[str] = frozenset({
     "valid",
     "verified",
     "visible",
+    "working",
     "wrong",
 })
 

@@ -529,6 +529,11 @@
           },
           "title": "Decision History",
           "type": "array"
+        },
+        "chain_valid": {
+          "default": true,
+          "title": "Chain Valid",
+          "type": "boolean"
         }
       },
       "title": "HumanGateInfo",
@@ -609,6 +614,34 @@
         "origin_playbook"
       ],
       "title": "HypothesisRecord",
+      "type": "object"
+    },
+    "ImpactAssessment": {
+      "properties": {
+        "scope": {
+          "title": "Scope",
+          "type": "string"
+        },
+        "sla_impact": {
+          "title": "Sla Impact",
+          "type": "string"
+        },
+        "operational_effect": {
+          "title": "Operational Effect",
+          "type": "string"
+        },
+        "inaction_consequence": {
+          "title": "Inaction Consequence",
+          "type": "string"
+        }
+      },
+      "required": [
+        "scope",
+        "sla_impact",
+        "operational_effect",
+        "inaction_consequence"
+      ],
+      "title": "ImpactAssessment",
       "type": "object"
     },
     "InjectionFlag": {
@@ -1061,6 +1094,17 @@
           ],
           "default": null,
           "title": "Minimal Diff"
+        },
+        "impact_assessment": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ImpactAssessment"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         },
         "risks": {
           "items": {

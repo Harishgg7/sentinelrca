@@ -5,6 +5,7 @@ import type {
   HumanAction,
   HumanDecision,
   ReasoningTrace,
+  TraceEvent,
 } from '../types/package';
 
 async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
@@ -28,6 +29,9 @@ export const api = {
   getPackage: (id: string, runId?: string, signal?: AbortSignal) => fetchJson<ApprovalPackage>(
     `/api/incidents/${encodeURIComponent(id)}/package${runId ? `?run_id=${encodeURIComponent(runId)}` : ''}`, { signal },
   ),
+  getDiagnosis: (id: string, runId?: string) => fetchJson<Record<string, unknown>>(
+    `/api/incidents/${encodeURIComponent(id)}/diagnosis.json${runId ? `?run_id=${encodeURIComponent(runId)}` : ''}`,
+  ),
   getTrace: (id: string) => fetchJson<ReasoningTrace>(`/api/incidents/${encodeURIComponent(id)}/trace`),
   runIncident: (
     id: string,
@@ -42,8 +46,55 @@ export const api = {
         body: JSON.stringify({ outcome_target, simulate_write_trap }),
       },
     ),
-  runAll: (outcome_target: 'outcome_01' | 'outcome_02' = 'outcome_02') =>
-    fetchJson<{ count: number }>(`/api/run-all?outcome_target=${outcome_target}`, { method: 'POST' }),
+  streamIncident: (
+    id: string,
+    outcome_target: 'outcome_01' | 'outcome_02' = 'outcome_02',
+    simulate_write_trap = false,
+    onEvent?: (ev: TraceEvent) => void,
+  ) =>
+    new Promise<{ package: ApprovalPackage; trace: ReasoningTrace }>((resolve, reject) => {
+      const params = new URLSearchParams({
+        outcome_target,
+        simulate_write_trap: String(simulate_write_trap),
+      });
+      const source = new EventSource(`/api/incidents/${encodeURIComponent(id)}/run/stream?${params.toString()}`);
+      let settled = false;
+      source.onmessage = (msg) => {
+        try {
+          const payload = JSON.parse(msg.data) as
+            | { type: 'trace_event'; event: TraceEvent }
+            | { type: 'complete'; package: ApprovalPackage; trace: ReasoningTrace }
+            | { type: 'error'; message: string };
+          if (payload.type === 'trace_event') {
+            onEvent?.(payload.event);
+          } else if (payload.type === 'complete') {
+            settled = true;
+            source.close();
+            resolve({ package: payload.package, trace: payload.trace });
+          } else if (payload.type === 'error') {
+            settled = true;
+            source.close();
+            reject(new Error(payload.message || 'Streaming investigation failed'));
+          }
+        } catch (err) {
+          settled = true;
+          source.close();
+          reject(err instanceof Error ? err : new Error('Invalid stream payload'));
+        }
+      };
+      source.onerror = () => {
+        if (!settled) {
+          settled = true;
+          source.close();
+          reject(new Error('Live investigation stream disconnected.'));
+        }
+      };
+    }),
+  runAll: (outcome_target: 'outcome_01' | 'outcome_02' = 'outcome_02', confirm_hosted = false) =>
+    fetchJson<{ count: number }>(
+      `/api/run-all?outcome_target=${encodeURIComponent(outcome_target)}&confirm_hosted=${confirm_hosted}`,
+      { method: 'POST' },
+    ),
   uploadBundle: (file: File) => {
     const fd = new FormData();
     fd.append('file', file);

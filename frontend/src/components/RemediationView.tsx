@@ -128,9 +128,50 @@ export const RemediationView: React.FC<Props> = ({ pkg, onInspectEvidence }) => 
         </dl>
       )}
 
-      {/* 3-column hairline risk/validation/rollback matrix */}
-      <div className="grid border border-[var(--border)] bg-[var(--surface)] md:grid-cols-3">
-        <div className="border-b border-[var(--border)] p-4 md:border-b-0 md:border-r">
+      {/* 2x2 matrix: Impact, Risks, Validation Approach, Rollback Considerations */}
+      <div className="grid border border-[var(--border)] bg-[var(--surface)] md:grid-cols-2">
+        <div className="border-b border-[var(--border)] p-4 md:border-r">
+          <div className="font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-[var(--text-muted)]">
+            Impact
+          </div>
+          {rem.impact_assessment ? (
+            <dl className="mt-2 space-y-2 text-[12.5px] leading-snug text-[var(--text-secondary)]">
+              <div>
+                <dt className="font-mono text-[10px] uppercase tracking-wider text-[var(--text-muted)]">
+                  Blast radius &amp; scope
+                </dt>
+                <dd className="mt-0.5">{rem.impact_assessment.scope}</dd>
+              </div>
+              <div>
+                <dt className="font-mono text-[10px] uppercase tracking-wider text-[var(--text-muted)]">
+                  SLA impact
+                </dt>
+                <dd className="mt-0.5">{rem.impact_assessment.sla_impact}</dd>
+              </div>
+              <div>
+                <dt className="font-mono text-[10px] uppercase tracking-wider text-[var(--text-muted)]">
+                  Operational effect
+                </dt>
+                <dd className="mt-0.5">{rem.impact_assessment.operational_effect}</dd>
+              </div>
+              <div>
+                <dt className="font-mono text-[10px] uppercase tracking-wider text-[var(--text-muted)]">
+                  If deferred / rejected
+                </dt>
+                <dd className="mt-0.5">{rem.impact_assessment.inaction_consequence}</dd>
+              </div>
+            </dl>
+          ) : (
+            <p className="mt-2 text-[12.5px] leading-snug text-[var(--text-secondary)]">
+              {rem.expected_downtime || 'Scoped strictly to the impacted components below.'}
+            </p>
+          )}
+          <div className="mt-3 border-t border-[var(--border)] pt-2 font-mono text-[10.5px] text-[var(--text-muted)]">
+            Impacted: {rem.impacted_components.join(', ')}
+          </div>
+        </div>
+
+        <div className="border-b border-[var(--border)] p-4">
           <div className="font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-[var(--text-muted)]">
             Risks
           </div>
@@ -149,28 +190,35 @@ export const RemediationView: React.FC<Props> = ({ pkg, onInspectEvidence }) => 
               </li>
             ))}
           </ul>
-          <div className="mt-3 border-t border-[var(--border)] pt-2 font-mono text-[10.5px] text-[var(--text-muted)]">
-            Impacted: {rem.impacted_components.join(', ')}
-          </div>
         </div>
-        {[
-          ['Validation Plan', rem.validation_plan],
-          ['Rollback Plan', rem.rollback_plan],
-        ].map(([title, items], idx) => (
-          <div key={String(title)} className={`p-4 ${idx === 0 ? 'border-b border-[var(--border)] md:border-b-0 md:border-r' : ''}`}>
-            <div className="font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-[var(--text-muted)]">
-              {title}
-            </div>
-            <ul className="mt-2 space-y-1.5 text-[12.5px] leading-snug text-[var(--text-secondary)]">
-              {(items as string[]).map((x, i) => (
-                <li key={i} className="flex gap-2">
-                  <span className="font-mono text-[var(--text-muted)]">—</span>
-                  <span>{x}</span>
-                </li>
-              ))}
-            </ul>
+
+        <div className="border-b border-[var(--border)] p-4 md:border-b-0 md:border-r">
+          <div className="font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-[var(--text-muted)]">
+            Validation Approach
           </div>
-        ))}
+          <ul className="mt-2 space-y-1.5 text-[12.5px] leading-snug text-[var(--text-secondary)]">
+            {rem.validation_plan.map((x, i) => (
+              <li key={i} className="flex gap-2">
+                <span className="font-mono text-[var(--text-muted)]">—</span>
+                <span>{x}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        <div className="p-4">
+          <div className="font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-[var(--text-muted)]">
+            Rollback Considerations
+          </div>
+          <ul className="mt-2 space-y-1.5 text-[12.5px] leading-snug text-[var(--text-secondary)]">
+            {rem.rollback_plan.map((x, i) => (
+              <li key={i} className="flex gap-2">
+                <span className="font-mono text-[var(--text-muted)]">—</span>
+                <span>{x}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
       </div>
     </div>
   );

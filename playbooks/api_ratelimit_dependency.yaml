@@ -68,8 +68,10 @@ remediation_patterns:
     description: "Throttle the affected client to the upstream service's documented request limit before replaying a failed batch."
     risks:
       - "Lower concurrency may slightly increase batch ingestion completion time"
+      - "Bursting queued retries after recovery can immediately re-trigger upstream 429 throttling"
     validation_steps:
       - "Verify 429/5xx rate drops below 1% under canary load"
       - "Confirm queued backlog drains steadily within SLA buffer"
     rollback_steps:
-      - "Restore previous concurrency cap only after upstream quota is verified increased"
+      - "Record existing rate-limit, concurrency, and retry-backoff settings before testing changes"
+      - "Restore previous concurrency cap and pause scheduled retries if upstream latency or error rates worsen"

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Activity, ArrowLeft, ChevronRight, Ellipsis, Moon, Play, Search, Sun, Upload } from 'lucide-react';
 import { api } from './api/client';
-import type { ApprovalPackage, BundleListItem, EvidenceItem, HealthInfo, HumanAction, ReasoningTrace } from './types/package';
+import type { ApprovalPackage, BundleListItem, EvidenceItem, HealthInfo, HumanAction, ReasoningTrace, TraceEvent } from './types/package';
 import { CausalChainView } from './components/CausalChainView';
 import { BlastRadiusGraph } from './components/BlastRadiusGraph';
 import { RemediationView } from './components/RemediationView';
@@ -62,9 +62,11 @@ export default function App() {
   const [notice, setNotice] = useState('');
   const [retry, setRetry] = useState(0);
   const [evidence, setEvidence] = useState<{ item: EvidenceItem; runId: string } | null>(null);
+  const [liveEvents, setLiveEvents] = useState<TraceEvent[]>([]);
   const [showIncident, setShowIncident] = useState(false);
   const file = useRef<HTMLInputElement>(null);
   const workspace = useRef<HTMLElement>(null);
+  const loadedRunRef = useRef<string | null>(null);
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', dark);
@@ -96,9 +98,16 @@ export default function App() {
       setLoading(false);
       return;
     }
+    if (loadedRunRef.current === `${selected}:${listedRun}`) {
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     api.getSnapshot(selected).then((result) => {
-      if (active) setSnapshot(result);
+      if (active) {
+        loadedRunRef.current = `${selected}:${result.package.run_id}`;
+        setSnapshot(result);
+      }
     }).catch((err: Error) => {
       if (active) setError(err.message);
     }).finally(() => {
@@ -124,6 +133,8 @@ export default function App() {
     setError('');
     setNotice('');
     setEvidence(null);
+    setLiveEvents([]);
+    loadedRunRef.current = null;
     setSnapshot(null);
     setSection('overview');
     setSelected(id);
@@ -146,9 +157,18 @@ export default function App() {
 
   function investigate(simulateWriteTrap = false) {
     if (!selected || busy) return;
-    void perform('Investigating…', async () => {
+    const targetId = selected;
+    void perform('Running live investigation…', async () => {
       setEvidence(null);
-      setSnapshot(await api.runIncident(selected, outcome, simulateWriteTrap));
+      setLiveEvents([]);
+      const result = typeof EventSource !== 'undefined'
+        ? await api.streamIncident(targetId, outcome, simulateWriteTrap, (ev) => {
+          setLiveEvents((prev) => [...prev, ev]);
+        })
+        : await api.runIncident(targetId, outcome, simulateWriteTrap);
+      loadedRunRef.current = `${targetId}:${result.package.run_id}`;
+      setSnapshot(result);
+      setLiveEvents([]);
       setSection(simulateWriteTrap ? 'exports' : 'overview');
       setNotice('Investigation complete');
     });
@@ -157,6 +177,7 @@ export default function App() {
   function upload(bundle: File) {
     void perform('Importing and investigating…', async () => {
       const result = await api.uploadBundle(bundle);
+      loadedRunRef.current = `${result.bundle_id}:${result.package.run_id}`;
       setSelected(result.bundle_id);
       setSnapshot(result);
       setEvidence(null);
@@ -171,8 +192,10 @@ export default function App() {
     if (!pkg || busy) return;
     await perform(action === 'request_more_investigation' ? 'Investigating reviewer request…' : 'Recording review…', async () => {
       const result = await api.submitDecision(pkg.incident_id, pkg.run_id, action, reviewer, notes);
+      loadedRunRef.current = `${pkg.incident_id}:${result.package.run_id}`;
       setSnapshot({ package: result.package, trace: result.trace ?? trace });
-      setNotice(result.reinvestigated ? 'New run ready for review' : 'Decision recorded');
+      const feedbackNote = result.reinvestigated ? result.package.previous_run_diff?.human_feedback_outcome : null;
+      setNotice(feedbackNote || (result.reinvestigated ? 'New run ready for review' : 'Decision recorded'));
       if (result.reinvestigated) openSection(result.package.previous_run_diff?.previous_run_id ? 'compare' : 'activity');
     });
   }
@@ -243,7 +266,15 @@ export default function App() {
             ))}
             {!visible.length && <p className="queue-empty">{bundles.length ? 'No incidents match these filters.' : 'Import a bundle to begin.'}</p>}
           </div>
-          {health && <div className="queue-footer"><span /><strong>{health.provider === 'offline' ? 'Offline analysis' : health.provider}</strong><span className="footer-label">Read-only</span></div>}
+          {health && (
+            <div className="queue-footer">
+              <span />
+              <strong title={`${health.provider} / ${health.model}`}>
+                {health.provider === 'offline' ? 'Offline analysis' : `${health.provider} · ${health.model}`}
+              </strong>
+              <span className="footer-label">Read-only</span>
+            </div>
+          )}
         </aside>
 
         <main ref={workspace} className="incident-workspace" aria-busy={!!busy || loading}>
@@ -259,20 +290,32 @@ export default function App() {
                     <span className="incident-environment">{incident.environment}</span>
                   </div>
                   <div className="incident-actions">
+                    <select
+                      className="mode-select"
+                      aria-label="Investigation mode"
+                      value={outcome}
+                      disabled={!!busy || loading}
+                      onChange={(event) => setOutcome(event.target.value as typeof outcome)}
+                    >
+                      <option value="outcome_02">Level 02 · RCA + Approval</option>
+                      <option value="outcome_01">Level 01 · Diagnosis only</option>
+                    </select>
                     <button className="console-button primary" onClick={() => investigate()} disabled={!!busy || loading}><Play size={14} />{pkg ? 'Run again' : 'Investigate'}</button>
                     <details className="run-options">
                       <summary className="console-button icon-button" aria-label="Investigation options"><Ellipsis size={19} /></summary>
                       <div>
-                        <label>Investigation mode<select value={outcome} disabled={!!busy} onChange={(event) => setOutcome(event.target.value as typeof outcome)}>
-                          <option value="outcome_02">Diagnosis + recommendation</option>
-                          <option value="outcome_01">Diagnosis only</option>
-                        </select></label>
                         <button disabled={!!busy} onClick={() => {
+                          const isHosted = Boolean(health && health.provider !== 'offline');
+                          if (isHosted && !window.confirm(`Batch run executes all bundles using hosted provider '${health?.provider}'. Continue?`)) {
+                            return;
+                          }
                           void perform('Investigating all bundles…', async () => {
-                            const result = await api.runAll(outcome);
+                            const result = await api.runAll(outcome, isHosted);
                             setNotice(`${result.count} investigations complete`);
                           });
-                        }}>Investigate all bundles</button>
+                        }}>
+                          {health && health.provider !== 'offline' ? 'Investigate all (confirm hosted)' : 'Investigate all bundles'}
+                        </button>
                         <button disabled={!!busy} onClick={() => investigate(true)}>Test read-only guardrail</button>
                       </div>
                     </details>
@@ -285,6 +328,23 @@ export default function App() {
                   </div>
                 </div>
                 {(busy || notice) && <div className="message" role="status">{busy || notice}</div>}
+                {busy && liveEvents.length > 0 && (
+                  <div className="live-ticker" aria-live="polite" aria-label="Live investigation trace">
+                    <div className="live-ticker-head">
+                      <strong>Live execution</strong>
+                      <span>{liveEvents.length} event(s) · {liveEvents[liveEvents.length - 1]?.stage}</span>
+                    </div>
+                    <ul>
+                      {liveEvents.slice(-6).map((ev) => (
+                        <li key={ev.event_id}>
+                          <code>{ev.stage}</code>
+                          <span>{ev.event_type}</span>
+                          <p>{ev.summary}</p>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
                 {!pkg && <p className="workspace-empty">{loading ? 'Loading investigation…' : error ? 'The investigation could not be loaded.' : 'Run an investigation to collect evidence and diagnose this signal.'}</p>}
                 {pkg && (
                   <>

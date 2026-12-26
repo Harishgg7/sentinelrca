@@ -66,4 +66,5 @@ remediation_patterns:
       - "Gather missing logs/config/metrics listed in honest_uncertainty"
       - "Re-run SentinelRCA after attaching additional telemetry"
     rollback_steps:
-      - "No automated changes were applied; no rollback required"
+      - "No automated changes were applied; preserve current telemetry and logs before manual triage"
+      - "If an engineer later tests a manual fix, snapshot current configuration first so it can be reverted"

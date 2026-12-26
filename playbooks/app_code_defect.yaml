@@ -69,8 +69,10 @@ remediation_patterns:
     description: "Correct the code path implicated by the trace and replay the reported failing input in staging."
     risks:
       - "Partial patch may miss adjacent call sites if not covered by unit tests"
+      - "Replacing missing fields with fallback defaults may mask upstream payload defects silently"
     validation_steps:
       - "Run unit and integration tests reproducing the exact failing input"
       - "Deploy to canary/staging and verify zero recurring tracebacks"
     rollback_steps:
-      - "Revert the release commit to the last known-good artifact tag"
+      - "Pin the last known-good release tag or commit SHA before promoting any patch"
+      - "Revert the release commit and redeploy the pinned artifact if exceptions or data mismatches recur"

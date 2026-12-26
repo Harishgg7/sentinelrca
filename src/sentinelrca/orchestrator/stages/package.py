@@ -22,6 +22,7 @@ from sentinelrca.models.package import (
 )
 from sentinelrca.models.trace import ReasoningTrace, TraceEvent
 from sentinelrca.orchestrator.decision_store import DecisionStore
+from sentinelrca.orchestrator.stages.tool_selection import parse_feedback_requests
 from sentinelrca.orchestrator.state import InvestigationState, utc_now
 from sentinelrca.renderers.html_report import render_approval_package_html
 
@@ -79,6 +80,103 @@ def _confidence_label(score: float) -> ConfidenceLabel:
     if score >= 0.55:
         return "medium"
     return "low"
+
+
+def _summarize_feedback_outcome(
+    state: InvestigationState,
+    prev_ev_keys: set[tuple[str | None, str | None, str | None]] | None,
+) -> str | None:
+    """Explain clearly whether reviewer-requested telemetry was searched, missing, or unchanged."""
+    if not state.human_feedback or not state.human_feedback.strip():
+        return None
+    feedback = state.redactor.redact_text(state.human_feedback.strip())[0]
+    requested, qualifiers = parse_feedback_requests(feedback)
+    bundle = state.bundle
+    source_totals: dict[str, int] = {
+        "alert": len(bundle.alerts),
+        "log": len(bundle.logs),
+        "metric": len(bundle.metrics),
+        "config": len(bundle.configs),
+        "change": len(bundle.changes),
+        "git_diff": len(bundle.git_commits) + (1 if bundle.git_repo_path else 0),
+        "git_log": len(bundle.git_commits) + (1 if bundle.git_repo_path else 0),
+        "run_metadata": len(bundle.pipeline_runs),
+        "lineage": len(bundle.lineage_edges),
+        "source_data": len(bundle.source_data_samples),
+        "past_incident": len(bundle.past_incidents),
+    }
+    requested_sources = [src for _, src in requested]
+    target_sources = requested_sources or sorted({ev.source_type for ev in state.ledger.items})
+
+    if "log" in requested_sources:
+        total_logs = len(bundle.logs)
+        if total_logs == 0:
+            return f"Checked logs for '{feedback}': no logs are available in this incident bundle."
+        if qualifiers:
+            matching_evs = [
+                ev for ev in state.ledger.items
+                if not ev.injection_flagged
+                and ev.source_type == "log"
+                and any(q in ev.content.lower() for q in qualifiers)
+            ]
+            if not matching_evs:
+                label = " ".join(qualifiers)
+                return (
+                    f"Searched all {total_logs} available log record(s) in this bundle for "
+                    f"'{label}' (from '{feedback}'): found 0 matching records — "
+                    f"{label} logs are not available in this incident bundle."
+                )
+            new_matching = [
+                ev for ev in matching_evs
+                if prev_ev_keys is None or (ev.source_type, ev.source_ref, ev.sha256) not in prev_ev_keys
+            ]
+            if new_matching:
+                ids = ", ".join(ev.evidence_id for ev in new_matching[:5])
+                return f"Searched logs for '{' '.join(qualifiers)}' (from '{feedback}'): retrieved {len(new_matching)} new matching record(s) ({ids})."
+            ids = ", ".join(ev.evidence_id for ev in matching_evs[:5])
+            return (
+                f"Searched logs for '{' '.join(qualifiers)}' (from '{feedback}'): found {len(matching_evs)} "
+                f"matching record(s) ({ids}), all already captured in the previous run (0 new evidence)."
+            )
+
+    missing_sources = [src for src in target_sources if source_totals.get(src, 0) == 0]
+    if missing_sources and len(missing_sources) == len(target_sources):
+        missing_str = ", ".join(s.replace("_", " ") for s in missing_sources)
+        return f"Checked requested telemetry for '{feedback}': {missing_str} data is not available in this incident bundle."
+
+    candidate_evs = [
+        ev for ev in state.ledger.items
+        if not ev.injection_flagged and ev.source_type in target_sources
+    ]
+    if qualifiers:
+        matched = [
+            ev for ev in candidate_evs
+            if any(q in ev.content.lower() or (ev.source_ref and q in ev.source_ref.lower()) for q in qualifiers)
+        ]
+        if not matched:
+            total_checked = sum(source_totals.get(src, 0) for src in target_sources)
+            checked_str = ", ".join(s.replace("_", " ") for s in target_sources)
+            return (
+                f"Searched {checked_str} ({total_checked} record(s) in bundle) for "
+                f"'{' '.join(qualifiers)}' (from '{feedback}'): found 0 matching records; "
+                f"no matching {' '.join(qualifiers)} records are available in this incident bundle."
+            )
+        candidate_evs = matched
+
+    new_evs = [
+        ev for ev in candidate_evs
+        if prev_ev_keys is None or (ev.source_type, ev.source_ref, ev.sha256) not in prev_ev_keys
+    ]
+    checked_tools = ", ".join(tool for tool, _ in requested) if requested else "read-only investigation tools"
+    if new_evs:
+        ids = ", ".join(ev.evidence_id for ev in new_evs[:5])
+        return f"Searched {checked_tools} for '{feedback}': retrieved {len(new_evs)} new record(s) ({ids})."
+    if candidate_evs:
+        return (
+            f"Searched {checked_tools} ({len(candidate_evs)} record(s) checked) for '{feedback}': "
+            "all matching bundle telemetry was already captured in the previous run (0 new evidence)."
+        )
+    return f"Ran {checked_tools} for '{feedback}': no matching records are available in this incident bundle."
 
 
 def build_diagnosis_export(package: ApprovalPackage) -> dict[str, object]:
@@ -218,6 +316,7 @@ def run_package(
     human_gate = HumanGateInfo(
         latest_decision=latest_decision,
         decision_history=decisions,
+        chain_valid=decision_store.verify_chain(state.bundle.bundle_id),
     )
 
     investigation = InvestigationSummary(
@@ -233,6 +332,7 @@ def run_package(
 
     # Compute compact run-to-run diff if a previous run exists for this incident
     prev_diff: dict[str, object] | None = None
+    prev_ev_ids: set[tuple[str | None, str | None, str | None]] | None = None
     latest_pointer = state.settings.artifacts_dir / "runs" / state.bundle.bundle_id / "latest.json"
     if comparison_run_id or latest_pointer.exists():
         try:
@@ -258,6 +358,17 @@ def run_package(
                 }
         except Exception:
             prev_diff = None
+
+    feedback_outcome = _summarize_feedback_outcome(state, prev_ev_ids)
+    if feedback_outcome:
+        if prev_diff is not None:
+            prev_diff["human_feedback_outcome"] = feedback_outcome
+        state.emit(
+            "package",
+            "verification_check",
+            feedback_outcome,
+            {"human_feedback": state.human_feedback, "feedback_outcome": feedback_outcome},
+        )
 
     completed_at = utc_now()
     package = ApprovalPackage(

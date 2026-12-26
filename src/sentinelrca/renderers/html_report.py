@@ -80,6 +80,16 @@ def render_approval_package_html(package: ApprovalPackage, trace: ReasoningTrace
             f'<div class="muted-sm" style="margin-top:2px">Mitigation: {_esc(risk.mitigation)}</div></li>'
             for risk in r.risks
         )
+        imp = r.impact_assessment
+        impact_html = (
+            f"""
+            <div><div class="muted-sm">Blast radius &amp; scope</div><div>{_esc(imp.scope)}</div></div>
+            <div style="margin-top:8px"><div class="muted-sm">SLA impact</div><div>{_esc(imp.sla_impact)}</div></div>
+            <div style="margin-top:8px"><div class="muted-sm">Operational effect</div><div>{_esc(imp.operational_effect)}</div></div>
+            <div style="margin-top:8px"><div class="muted-sm">If deferred / rejected</div><div>{_esc(imp.inaction_consequence)}</div></div>"""
+            if imp
+            else f'<div>{_esc(r.expected_downtime or "Scoped to impacted components.")}</div>'
+        )
         remediation_html = f"""
         <section class="section">
           <div class="row-between">
@@ -92,10 +102,11 @@ def render_approval_package_html(package: ApprovalPackage, trace: ReasoningTrace
           {rem_meta_html}
           {rationale_html}
           {diff_block}
-          <div class="grid-3">
-            <div><h3>Risks</h3><ul>{risks_html}</ul></div>
-            <div><h3>Validation</h3><ul>{"".join(f"<li>{_esc(x)}</li>" for x in r.validation_plan)}</ul></div>
-            <div><h3>Rollback</h3><ul>{"".join(f"<li>{_esc(x)}</li>" for x in r.rollback_plan)}</ul></div>
+          <div class="grid-2x2" style="margin-top:16px;margin-bottom:0">
+            <div class="cell"><h3>Impact</h3>{impact_html}</div>
+            <div class="cell"><h3>Risks</h3><ul>{risks_html}</ul></div>
+            <div class="cell"><h3>Validation approach</h3><ul>{"".join(f"<li>{_esc(x)}</li>" for x in r.validation_plan)}</ul></div>
+            <div class="cell"><h3>Rollback considerations</h3><ul>{"".join(f"<li>{_esc(x)}</li>" for x in r.rollback_plan)}</ul></div>
           </div>
         </section>"""
 
@@ -201,11 +212,13 @@ def render_approval_package_html(package: ApprovalPackage, trace: ReasoningTrace
         </div>"""
 
     loops_html = ""
+    feedback_outcome = (p.previous_run_diff or {}).get("human_feedback_outcome") if p.previous_run_diff else None
     if p.investigation.loop_history:
+        feedback_li = f"<li><strong>Reviewer check outcome:</strong> {_esc(feedback_outcome)}</li>" if feedback_outcome else ""
         loops_html = '<div class="notice" style="margin-top:16px"><strong>Recorded feedback loops</strong><ul>' + "".join(
             f"<li><code class='mono'>Loop #{lp.iteration}</code> ({_esc(lp.from_stage)} → {_esc(lp.to_stage)}, {_esc(lp.trigger)}): {_esc(lp.reason)}</li>"
             for lp in p.investigation.loop_history
-        ) + "</ul></div>"
+        ) + feedback_li + "</ul></div>"
 
     evidence_rows = "".join(
         f"""<details class="ev-item"><summary><code class="mono">{_esc(ev.evidence_id)}</code> · {_esc(ev.source_type)} · <span class="muted">{_esc(ev.source_ref)}</span>{" <span class='err-t mono' style='margin-left:8px'>[injection flagged]</span>" if ev.injection_flagged else ""}{f" <span class='muted mono' style='margin-left:8px'>[{ev.redactions_applied} redacted]</span>" if ev.redactions_applied else ""}</summary><pre>{_esc(ev.content)}</pre></details>"""
@@ -240,6 +253,8 @@ def render_approval_package_html(package: ApprovalPackage, trace: ReasoningTrace
   .grid-2x2 {{ display:grid; grid-template-columns:repeat(auto-fit,minmax(320px,1fr)); gap:1px; background:var(--border); border:1px solid var(--border); border-radius:8px; overflow:hidden; margin-bottom:28px; }}
   .cell {{ background:var(--surface); padding:20px; }}
   .cell p {{ margin:8px 0 0; font-size:13.5px; color:var(--sec); }}
+  .cell ul {{ margin:0; padding-left:16px; font-size:12.5px; color:var(--sec); }}
+  .cell li + li {{ margin-top:6px; }}
   .section {{ border-top:1px solid var(--border); padding:28px 0 0; margin-top:28px; }}
   .ledger {{ border:1px solid var(--border); border-radius:8px; background:var(--surface); overflow:hidden; }}
   .ledger-row {{ display:flex; gap:24px; padding:18px 20px; border-bottom:1px solid var(--border); flex-wrap:wrap; }}
@@ -325,7 +340,7 @@ def render_approval_package_html(package: ApprovalPackage, trace: ReasoningTrace
   </section>
 
   {remediation_html}
-  <p class="body-p">Review: {_esc(p.human_gate.latest_decision.action.replace("_", " ") if p.human_gate.latest_decision else "pending")} · Status: <code class="mono">{_esc(p.status)}</code> · No changes applied.</p>
+  <p class="body-p">Review: {_esc(p.human_gate.latest_decision.action.replace("_", " ") if p.human_gate.latest_decision else "pending")} · Status: <code class="mono">{_esc(p.status)}</code>{f' · Audit hash: <code class="mono">{_esc((p.human_gate.latest_decision.entry_hash or "")[:12])}</code> ({"chain verified" if p.human_gate.chain_valid else "chain mismatch"})' if p.human_gate.latest_decision else ""} · No changes applied.</p>
 
   <section class="section">
     <h2>Evidence catalog ({len(p.evidence_catalog)} redacted items)</h2>

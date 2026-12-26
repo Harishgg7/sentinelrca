@@ -26,6 +26,44 @@ _OBSERVE_TOOLS = {"list_alerts", "get_run_metadata", "get_lineage_graph", "get_c
 _MAX_PLANNER_REQUESTS = 3
 ToolChoice = tuple[str, tuple[tuple[str, str | int], ...]]
 
+_FEEDBACK_SOURCE_PATTERNS: tuple[tuple[re.Pattern[str], str, str], ...] = (
+    (re.compile(r"\blogs?\b", re.I), "query_logs", "log"),
+    (re.compile(r"\b(?:metrics?|cpu|memory|latency|throughput)\b", re.I), "get_metrics", "metric"),
+    (re.compile(r"\b(?:configs?|configuration|yaml|env|settings?)\b", re.I), "read_config", "config"),
+    (re.compile(r"\b(?:changes?|deploys?|deployments?|iam)\b", re.I), "get_change_history", "change"),
+    (re.compile(r"\b(?:git|commits?|diffs?)\b", re.I), "git_diff_readonly", "git_diff"),
+    (re.compile(r"\b(?:runs?|jobs?|pipelines?|executions?)\b", re.I), "get_run_metadata", "run_metadata"),
+    (re.compile(r"\b(?:lineage|dependency|dependencies|upstream|downstream)\b", re.I), "get_lineage_graph", "lineage"),
+    (re.compile(r"\b(?:data|source|schemas?|rows?|nulls?)\b", re.I), "sample_source_data", "source_data"),
+    (re.compile(r"\b(?:past|history|historical|previous)\b", re.I), "search_past_incidents", "past_incident"),
+)
+_FEEDBACK_STOPWORDS = frozenset({
+    "about", "additional", "all", "also", "and", "any", "are", "available", "between",
+    "change", "changes", "check", "compare", "config", "configs", "configuration", "confirm",
+    "data", "diff", "diffs", "double", "evidence", "find", "for", "from", "gather", "git",
+    "history", "if", "in", "inspect", "into", "investigate", "job", "jobs", "lineage",
+    "log", "logs", "look", "metric", "metrics", "more", "new", "note", "please", "previous",
+    "record", "records", "review", "run", "runs", "search", "see", "source", "telemetry",
+    "that", "the", "there", "these", "this", "verify", "was", "were", "whether", "with",
+})
+
+
+def parse_feedback_requests(feedback: str | None) -> tuple[list[tuple[str, str]], list[str]]:
+    """Extract requested (tool, source_type) pairs and search qualifiers from reviewer feedback."""
+    if not feedback or not feedback.strip():
+        return [], []
+    requested: list[tuple[str, str]] = []
+    seen_tools: set[str] = set()
+    for pattern, tool_name, source_type in _FEEDBACK_SOURCE_PATTERNS:
+        if pattern.search(feedback) and tool_name not in seen_tools:
+            seen_tools.add(tool_name)
+            requested.append((tool_name, source_type))
+    qualifiers: list[str] = []
+    for tok in re.findall(r"[a-zA-Z0-9_.-]{3,}", feedback.lower()):
+        if tok not in _FEEDBACK_STOPWORDS and tok not in qualifiers:
+            qualifiers.append(tok)
+    return requested, qualifiers[:4]
+
 
 def gather_evidence(state: InvestigationState, missing: list[str]) -> None:
     assert state.playbook is not None and state.detection is not None
@@ -40,9 +78,16 @@ def gather_evidence(state: InvestigationState, missing: list[str]) -> None:
     for tool, source in _TOOL_SOURCES.items():
         if source in targeted_sources:
             tool_names.setdefault(tool)
+    requested_from_feedback, feedback_qualifiers = parse_feedback_requests(state.human_feedback)
+    requested_tools = {tool for tool, _ in requested_from_feedback}
+    for tool, _ in requested_from_feedback:
+        tool_names.setdefault(tool)
     candidates: list[ToolChoice] = []
+    if "query_logs" in requested_tools and "query_logs" in allowed:
+        for qual in feedback_qualifiers[:2]:
+            candidates.append(("query_logs", (("keyword", qual), ("limit", 25))))
     for tool in tool_names:
-        if tool not in allowed or tool in _OBSERVE_TOOLS:
+        if tool not in allowed or (tool in _OBSERVE_TOOLS and tool not in requested_tools):
             continue
         if tool == "query_logs":
             candidates.append(initial_log)
@@ -52,7 +97,7 @@ def gather_evidence(state: InvestigationState, missing: list[str]) -> None:
             candidates.append((tool, (("query", state.playbook.name),)))
         else:
             candidates.append((tool, ()))
-    candidates = [item for item in candidates if item not in state.attempted_investigation_tools]
+    candidates = list(dict.fromkeys(item for item in candidates if item not in state.attempted_investigation_tools))
 
     last_result = None
     plan_online = state.llm.provider != "offline" and not state.detection.is_false_alarm
@@ -80,9 +125,12 @@ def gather_evidence(state: InvestigationState, missing: list[str]) -> None:
             _critical: set[str] = critical,
             _config_needed: bool = config_needed,
             _sources_to_test: set[str] = sources_to_test,
-        ) -> tuple[bool, bool, bool, bool]:
+            _requested_tools: set[str] = requested_tools,
+        ) -> tuple[bool, bool, bool, bool, bool]:
             source = _TOOL_SOURCES.get(candidate[0])
+            is_feedback_kw = candidate[0] == "query_logs" and any(k == "keyword" for k, _ in candidate[1])
             return (
+                is_feedback_kw or candidate[0] in _requested_tools,
                 source in targeted_sources and source not in _present,
                 source in _critical,
                 _config_needed and source == "config",

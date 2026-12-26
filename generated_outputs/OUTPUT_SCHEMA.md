@@ -15,12 +15,12 @@ Each directory is organized by incident ID and run ID. The diagnosis export is a
 
 Resolve evidence IDs against the same run's catalog. Saved proposals remain unapplied. A missing-evidence case can produce an escalation with a null patch. Human review decisions are recorded separately from run snapshots.
 
-> **Snapshot note:** The checked-in saved runs under `generated_outputs/` (especially the live Adaption runs `DEMO-101` and `DEMO-102`) are point-in-time captures from the recorded runs and predate the expanded 15-field `diagnosis.json` export, `detection.duplicate_alert_ids`, structured `remediation` fields (`justification`, `alternative_rejected`, `expected_downtime`, and per-risk `likelihood`/`mitigation`), and decision statuses (`APPROVED_NOT_APPLIED`, `REJECTED`, `MORE_INVESTIGATION_REQUESTED`). Re-running the CLI or API emits the full current schema.
+> **Snapshot note:** All saved **offline** runs under `generated_outputs/` (`INC-001/run-a25fed2b/`, `INC-010/run-54980f0d/`, `INC-013/run-7efd0e89/`, and the Round 2 offline captures) reflect the current schema, including the 15-field `diagnosis.json` export, `detection.duplicate_alert_ids`, structured `remediation` fields (`impact_assessment`, `justification`, `alternative_rejected`, `expected_downtime`, per-risk `likelihood`/`mitigation`), and `human_gate.chain_valid`. The checked-in live Adaption captures (`DEMO-101/run-896ee77b/`, `DEMO-102/run-ab6415a7/`, and `R2-201/run-86a84994/`) are preserved point-in-time snapshots from their recorded API runs. Re-running the CLI or API emits the full current schema.
 
 | Input | Mode and saved run |
 | --- | --- |
-| [INC-001](../sample_inputs/INC-001.json) | [Offline run-9399af7f](INC-001/run-9399af7f/) shown in the recorded demo |
-| [INC-010](../sample_inputs/INC-010.json) | [Offline run-60fb9e6e](INC-010/run-60fb9e6e/) false alarm |
-| [INC-013](../sample_inputs/INC-013.json) | [Offline run-bfac70ee](INC-013/run-bfac70ee/) missing evidence |
+| [INC-001](../sample_inputs/INC-001.json) | [Offline run-a25fed2b](INC-001/run-a25fed2b/) updated offline package |
+| [INC-010](../sample_inputs/INC-010.json) | [Offline run-54980f0d](INC-010/run-54980f0d/) false alarm |
+| [INC-013](../sample_inputs/INC-013.json) | [Offline run-7efd0e89](INC-013/run-7efd0e89/) missing evidence |
 | [DEMO-101](../sample_inputs/DEMO-101.json) | [Adaption run-896ee77b](DEMO-101/run-896ee77b/) cited diagnosis and proposed patch |
 | [DEMO-102](../sample_inputs/DEMO-102.json) | [Adaption run-ab6415a7](DEMO-102/run-ab6415a7/) cited symptom and no patch |

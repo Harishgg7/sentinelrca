@@ -68,8 +68,10 @@ remediation_patterns:
     description: "Guard unsafe division/casts (e.g., NULLIF/SAFE_DIVIDE), restore intended join grain, or revert the regressive SQL commit."
     risks:
       - "Changing NULL/zero handling may slightly shift historical ratios if not documented"
+      - "Re-running downstream marts can temporarily spike warehouse compute or overwrite unarchived table snapshots"
     validation_steps:
       - "Run SQL unit tests and dbt/model dry-run on affected date partitions"
       - "Verify row counts and KPI reconciliation against prior healthy snapshot"
     rollback_steps:
-      - "Revert the model commit and re-run downstream mart from last known-good snapshot"
+      - "Snapshot the target mart table or partition metadata before running a backfill"
+      - "If row counts or KPI reconciliation drift beyond tolerance, revert the model commit and restore the prior snapshot"

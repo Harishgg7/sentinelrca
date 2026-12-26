@@ -111,13 +111,32 @@ def test_malformed_json_upload_returns_400():
 
 def test_sse_stream_and_outcome_01_endpoint():
     client = TestClient(create_app())
-    with client.stream("GET", "/api/incidents/INC-003/run/stream?outcome_target=outcome_01") as resp:
+    with client.stream(
+        "GET",
+        "/api/incidents/INC-003/run/stream?outcome_target=outcome_01&human_feedback=Check+SQL+diff",
+    ) as resp:
         assert resp.status_code == 200
         body = "".join(resp.iter_text())
     assert '"type": "trace_event"' in body
     assert '"type": "complete"' in body
     assert '"outcome_level": "outcome_01"' in body
     assert '"remediation": null' in body
+    assert "human_requested_more_investigation" in body
+
+
+def test_run_all_guards_hosted_providers(tmp_path: Path, monkeypatch):
+    from sentinelrca.api import routes
+
+    hosted = Settings(
+        llm_provider="adaption",
+        artifacts_dir=tmp_path / "artifacts",
+        decisions_dir=tmp_path / "decisions",
+    )
+    monkeypatch.setattr(routes, "_get_settings", lambda: hosted)
+    client = TestClient(create_app())
+    blocked = client.post("/api/run-all")
+    assert blocked.status_code == 409
+    assert "confirm_hosted=true" in blocked.json()["detail"]
 
 
 def test_standalone_html_uses_new_clean_style(tmp_path: Path):

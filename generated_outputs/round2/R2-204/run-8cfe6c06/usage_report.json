@@ -1,0 +1,55 @@
+{
+  "incident_id": "R2-204",
+  "run_id": "run-8cfe6c06",
+  "usage": {
+    "provider": "offline",
+    "model": "offline-structural-v1",
+    "llm_calls": 0,
+    "llm_attempts": 0,
+    "prompt_tokens": 0,
+    "completion_tokens": 0,
+    "total_tokens": 0,
+    "estimated_cost_usd": 0.0,
+    "tool_calls": 14,
+    "blocked_tool_calls": 0,
+    "wall_clock_seconds": 0.031,
+    "wall_clock_budget_seconds": 900,
+    "budget_exceeded": false,
+    "external_services_used": []
+  },
+  "reproducibility": {
+    "provider": "offline",
+    "model_name": "offline-structural-v1",
+    "model_version": "offline-structural-v1",
+    "temperature": 0.0,
+    "seed": 42,
+    "playbook_id": "data_pipeline_failure",
+    "playbook_version": "1.0.0",
+    "prompt_bundle_sha256": "d3176a24f624b251",
+    "prompt_versions": {
+      "system_guardrails": "1.0.0",
+      "diagnose_rca": "2.1.0",
+      "adaptive_tool_plan": "2.0.0",
+      "recommend_remediation": "1.3.0"
+    },
+    "config_snapshot": {
+      "llm_provider": "offline",
+      "llm_model": "offline-structural-v1",
+      "temperature": 0.0,
+      "seed": 42,
+      "wall_clock_budget_seconds": 900,
+      "max_tool_calls": 40,
+      "max_llm_calls": 20,
+      "max_tokens": 120000,
+      "max_loops": 2,
+      "loop_confidence_threshold": 0.62,
+      "external_credentials_configured": {
+        "gemini": false,
+        "openai": false,
+        "anthropic": false,
+        "adaption": true,
+        "ollama_base_url": null
+      }
+    }
+  }
+}

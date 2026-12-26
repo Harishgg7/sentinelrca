@@ -199,6 +199,13 @@ class RiskAssessment(BaseModel):
     mitigation: str
 
 
+class ImpactAssessment(BaseModel):
+    scope: str
+    sla_impact: str
+    operational_effect: str
+    inaction_consequence: str
+
+
 class RemediationProposal(BaseModel):
     applied: Literal[False] = False
     label: str = "PROPOSED — NOT APPLIED"
@@ -212,6 +219,7 @@ class RemediationProposal(BaseModel):
     alternative_rejected: str = ""
     expected_downtime: str = "None expected (staged validation before rollout)."
     minimal_diff: str | None = None
+    impact_assessment: ImpactAssessment | None = None
     risks: list[RiskAssessment] = Field(default_factory=list)
     impacted_components: list[str] = Field(default_factory=list)
     validation_plan: list[str] = Field(default_factory=list)
@@ -291,6 +299,7 @@ class HumanGateInfo(BaseModel):
     )
     latest_decision: HumanDecision | None = None
     decision_history: list[HumanDecision] = Field(default_factory=list)
+    chain_valid: bool = True
 
 
 class ApprovalPackage(BaseModel):

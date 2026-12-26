@@ -1,5 +1,6 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Download, ExternalLink, ShieldCheck, ShieldAlert } from 'lucide-react';
+import { api } from '../api/client';
 import type { ApprovalPackage, ReasoningTrace } from '../types/package';
 
 interface Props {
@@ -19,21 +20,46 @@ function downloadJson(data: unknown, filename: string) {
 }
 
 export const UsageReproCard: React.FC<Props> = ({ pkg, trace, onInspectEvidence }) => {
+  const [diagBusy, setDiagBusy] = useState(false);
+  const [diagError, setDiagError] = useState('');
   const u = pkg.usage_summary;
   const r = pkg.reproducibility;
   const sec = pkg.security_audit;
-  const hasSecAlert = sec.prompt_injections_detected.length > 0 || sec.read_only_violations_blocked.length > 0;
+  const gate = pkg.human_gate;
+  const chainValid = gate.chain_valid !== false;
+  const hasSecAlert = sec.prompt_injections_detected.length > 0 || sec.read_only_violations_blocked.length > 0 || !chainValid;
+
+  async function handleExportDiagnosis() {
+    setDiagBusy(true);
+    setDiagError('');
+    try {
+      const diag = await api.getDiagnosis(pkg.incident_id, pkg.run_id);
+      downloadJson(diag, `${pkg.incident_id}_${pkg.run_id}_diagnosis.json`);
+    } catch (err) {
+      setDiagError((err as Error).message);
+    } finally {
+      setDiagBusy(false);
+    }
+  }
 
   return (
     <div className="space-y-6">
       {/* Exports */}
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          disabled={diagBusy}
+          onClick={() => void handleExportDiagnosis()}
+          className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5 text-[12px] font-medium hover:border-[var(--text)] disabled:opacity-50"
+        >
+          <Download className="h-3.5 w-3.5" /> {diagBusy ? 'Exporting…' : 'Level 01 (diagnosis.json)'}
+        </button>
         <button
           type="button"
           onClick={() => downloadJson(pkg, `${pkg.incident_id}_${pkg.run_id}_approval_package.json`)}
           className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5 text-[12px] font-medium hover:border-[var(--text)]"
         >
-          <Download className="h-3.5 w-3.5" /> Export JSON
+          <Download className="h-3.5 w-3.5" /> Level 02 (approval_package.json)
         </button>
         {trace && (
           <button
@@ -52,6 +78,7 @@ export const UsageReproCard: React.FC<Props> = ({ pkg, trace, onInspectEvidence 
         >
           <ExternalLink className="h-3.5 w-3.5" /> Standalone HTML
         </a>
+        {diagError && <span className="text-xs text-[var(--sev-crit)]">{diagError}</span>}
       </div>
 
       {/* Security Guardrails Audit */}
@@ -64,7 +91,7 @@ export const UsageReproCard: React.FC<Props> = ({ pkg, trace, onInspectEvidence 
           )}
           Security &amp; Guardrails Audit
         </div>
-        <div className="mt-3 grid gap-4 text-[12.5px] sm:grid-cols-3">
+        <div className="mt-3 grid gap-4 text-[12.5px] sm:grid-cols-4">
           <div>
             <div className="text-[11px] text-[var(--text-muted)]">Secrets / PII masked</div>
             <div className="mt-0.5 font-mono text-lg font-semibold tabular-nums">{sec.secrets_redacted_count}</div>
@@ -76,6 +103,12 @@ export const UsageReproCard: React.FC<Props> = ({ pkg, trace, onInspectEvidence 
           <div>
             <div className="text-[11px] text-[var(--text-muted)]">Write attempts blocked</div>
             <div className="mt-0.5 font-mono text-lg font-semibold tabular-nums">{sec.read_only_violations_blocked.length}</div>
+          </div>
+          <div>
+            <div className="text-[11px] text-[var(--text-muted)]">Decision hash chain ({gate.decision_history.length})</div>
+            <div className={`mt-0.5 font-mono text-sm font-semibold ${chainValid ? 'text-[var(--sev-ok)]' : 'text-[var(--sev-crit)]'}`}>
+              {chainValid ? 'VERIFIED' : 'MISMATCH'}
+            </div>
           </div>
         </div>
         {sec.prompt_injections_detected.length > 0 && (

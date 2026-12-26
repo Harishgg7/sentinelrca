@@ -13,17 +13,17 @@ Team Tafuna Yatsura · SHAASTRA 2027 · Harish GG and Harshini Arun
 
 | Incident and run | Mode | Wall time | Model calls | Tool calls | Tokens |
 | --- | --- | --- | --- | --- | --- |
-| INC-001 · run-9399af7f | Offline | 0.015 s | 0 | 12 | 0 |
-| INC-010 · run-60fb9e6e | Offline | 0.000 s | 0 | 11 | 0 |
-| INC-013 · run-bfac70ee | Offline | 0.000 s | 0 | 14 | 0 |
+| INC-001 · run-a25fed2b | Offline | 0.031 s | 0 | 12 | 0 |
+| INC-010 · run-54980f0d | Offline | 0.016 s | 0 | 11 | 0 |
+| INC-013 · run-7efd0e89 | Offline | 0.016 s | 0 | 14 | 0 |
 | DEMO-101 · run-896ee77b | Adaption | 26.766 s | 4 | 12 | 6,966 |
 | DEMO-102 · run-ab6415a7 | Adaption | 12.140 s | 5 | 14 | 4,505 |
 | DEMO-101 · run-fd65d3fa (earlier) | Adaption | 22.781 s | 3 | 20 | 5,028 |
 | DEMO-102 · run-74992877 (earlier) | Adaption | 19.547 s | 4 | 34 | 4,128 |
-| R2-201 · run-f5b43053 | Offline | 0.000 s | 0 | 12 | 0 |
-| R2-202 · run-4d292cc5 | Offline | 0.016 s | 0 | 14 | 0 |
-| R2-203 · run-4afd48ba | Offline | 0.000 s | 0 | 12 | 0 |
-| R2-204 · run-a539c42f | Offline | 0.016 s | 0 | 14 | 0 |
+| R2-201 · run-281b4bbc | Offline | 0.015 s | 0 | 12 | 0 |
+| R2-202 · run-6b1c2613 | Offline | 0.016 s | 0 | 14 | 0 |
+| R2-203 · run-5b853c5f | Offline | 0.016 s | 0 | 12 | 0 |
+| R2-204 · run-8cfe6c06 | Offline | 0.031 s | 0 | 14 | 0 |
 | R2-201 · run-2813f67e | Adaption | 56.750 s | 5 | 12 | 14,135 |
 | R2-201 · run-c1226037 | Adaption | 35.984 s | 3 | 12 | 10,788 |
 | R2-201 · run-86a84994 | Adaption | 91.985 s | 5 | 12 | 15,282 |

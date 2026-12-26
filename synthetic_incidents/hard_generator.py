@@ -22,8 +22,15 @@ def build_real_git_bundle(bundles_dir: Path, labels_path: Path) -> Path:
     inc_dir = bundles_dir / "INC-014"
     repo_dir = inc_dir / "repo"
     if repo_dir.exists():
+        import os
         import shutil
-        shutil.rmtree(repo_dir)
+        import stat
+
+        def _remove_readonly(func: Any, path: str, exc: BaseException) -> None:
+            os.chmod(path, stat.S_IWRITE)
+            func(path)
+
+        shutil.rmtree(repo_dir, onexc=_remove_readonly)
     repo_dir.mkdir(parents=True, exist_ok=True)
     (repo_dir / "etl").mkdir(parents=True, exist_ok=True)
 

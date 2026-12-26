@@ -161,6 +161,38 @@ def hypothesis_checks(
     if facts["change_before_fault"]:
         facts["change_after_fault"].clear()
 
+    if not facts["code_change_at_fault"] and errors:
+        for commit in bundle.git_commits:
+            when = telemetry_time(commit.timestamp)
+            item = evidence.get(("git_diff", f"diff:{commit.commit_sha}", None))
+            if not item or when is None or not in_window(when) or (onset and when >= onset):
+                continue
+            matching_errors = [
+                err.evidence_id
+                for err in errors
+                if any(path in err.content for path in commit.files_changed)
+            ]
+            if matching_errors:
+                facts["code_change_at_fault"].extend([item.evidence_id, *matching_errors])
+                break
+        if not facts["code_change_at_fault"] and bundle.git_repo_path:
+            for item in state.ledger.items:
+                if item.injection_flagged or item.source_type != "git_diff":
+                    continue
+                touched = [
+                    m.group(1).strip()
+                    for line in item.content.splitlines()
+                    if (m := re.match(r"^\+\+\+\s+b/(.+)$", line.strip())) and m.group(1) != "/dev/null"
+                ]
+                matching_errors = [
+                    err.evidence_id
+                    for err in errors
+                    if any(path in err.content for path in touched)
+                ]
+                if matching_errors:
+                    facts["code_change_at_fault"].extend([item.evidence_id, *matching_errors])
+                    break
+
     divide_errors = [item.evidence_id for item in errors if re.search(r"\bdivision by zero\b", item.content, re.I)]
     if divide_errors and onset:
         for commit in bundle.git_commits:

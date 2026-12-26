@@ -68,8 +68,10 @@ remediation_patterns:
     description: "Propose a minimal YAML/env/IaC diff restoring the validated baseline parameter value without touching unrelated resources."
     risks:
       - "Rolling back a config bundle could revert unrelated tuning if not scoped minimally"
+      - "Reloading service configuration may briefly cycle worker connections or reset in-flight tasks"
     validation_steps:
       - "Run config schema validation / terraform plan dry-run before applying"
       - "Monitor saturation and error metrics for 2 baseline intervals post-change"
     rollback_steps:
-      - "Restore the previous committed configuration revision"
+      - "Capture the pre-change config revision or terraform state backup prior to rollout"
+      - "If saturation or error rates fail to recover, restore the previous committed configuration revision"

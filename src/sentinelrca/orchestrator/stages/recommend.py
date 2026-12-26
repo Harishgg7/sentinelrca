@@ -2,8 +2,12 @@
 
 from __future__ import annotations
 
-from sentinelrca.llm.offline_analyzer import OfflineStructuralAnalyzer
-from sentinelrca.llm.patch_validation import validate_proposed_patch
+from sentinelrca.llm.offline_analyzer import (
+    OfflineStructuralAnalyzer,
+    build_impact_assessment,
+    involves_networking,
+)
+from sentinelrca.llm.patch_validation import read_target_snapshot, validate_proposed_patch
 from sentinelrca.models.package import RemediationProposal
 from sentinelrca.orchestrator.state import InvestigationState
 
@@ -23,6 +27,8 @@ def run_recommend(state: InvestigationState) -> None:
         payload = {
             "failure_class": state.detection.failure_class,
             "first_affected_component": state.detection.first_affected_component,
+            "impacted_components": [state.detection.first_affected_component] + state.detection.downstream_impacted,
+            "sla_impact": state.detection.sla_impact,
             "root_cause": state.diagnosis.root_cause_summary,
             "playbook_patterns": [p.model_dump() for p in state.playbook.remediation_patterns],
             "fenced_evidence": state.ledger.format_for_llm(max_items=25),
@@ -51,6 +57,17 @@ def run_recommend(state: InvestigationState) -> None:
                 proposal.risks = [
                     r for r in proposal.risks if r.description.strip() and r.mitigation.strip()
                 ]
+                diag_text = "\n".join([
+                    state.diagnosis.root_cause_summary,
+                    *(link.description for link in state.diagnosis.causal_chain),
+                ])
+                if not involves_networking(diag_text, proposal.minimal_diff, proposal.target_file):
+                    non_net_risks = [
+                        r for r in proposal.risks
+                        if not any(tok in r.description.lower() for tok in ("firewall", "vpc", "network rule"))
+                    ]
+                    if non_net_risks:
+                        proposal.risks = non_net_risks
                 proposal.validation_plan = [item for item in proposal.validation_plan if item.strip()]
                 proposal.rollback_plan = [item for item in proposal.rollback_plan if item.strip()]
                 if not proposal.risks or not proposal.validation_plan or not proposal.rollback_plan:
@@ -66,11 +83,37 @@ def run_recommend(state: InvestigationState) -> None:
                     )
                 if not proposal.expected_downtime.strip():
                     proposal.expected_downtime = "None expected (staged validation before rollout)."
+                fallback_impact = build_impact_assessment(
+                    bundle=state.bundle,
+                    first_component=state.detection.first_affected_component,
+                    impacted=proposal.impacted_components,
+                    fix_type=proposal.fix_type,
+                    patch_strategy=proposal.patch_strategy,
+                    target_file=proposal.target_file,
+                    is_false_alarm=False,
+                    is_uncertain=False,
+                )
+                if proposal.impact_assessment is None:
+                    proposal.impact_assessment = fallback_impact
+                else:
+                    if not proposal.impact_assessment.scope.strip():
+                        proposal.impact_assessment.scope = fallback_impact.scope
+                    if not proposal.impact_assessment.sla_impact.strip():
+                        proposal.impact_assessment.sla_impact = fallback_impact.sla_impact
+                    if not proposal.impact_assessment.operational_effect.strip():
+                        proposal.impact_assessment.operational_effect = fallback_impact.operational_effect
+                    if not proposal.impact_assessment.inaction_consequence.strip():
+                        proposal.impact_assessment.inaction_consequence = fallback_impact.inaction_consequence
                 # Redact any secrets that might appear inside LLM-suggested diff
                 if proposal.minimal_diff:
                     proposal.minimal_diff, _ = state.redactor.redact_text(proposal.minimal_diff)
-                    proposal.minimal_diff = validate_proposed_patch(state.bundle, proposal.target_file, proposal.minimal_diff)
-                else:
+                    try:
+                        proposal.minimal_diff = validate_proposed_patch(state.bundle, proposal.target_file, proposal.minimal_diff)
+                    except ValueError as exc:
+                        proposal.minimal_diff = None
+                        proposal.patch_strategy = "manual_action"
+                        state.emit("recommend", "verification_check", "Withheld model patch preview: " + str(exc))
+                if not proposal.minimal_diff:
                     known_files = (
                         set(state.bundle.repo_files)
                         | {c.file_path for c in state.bundle.changes if c.file_path}
@@ -85,7 +128,11 @@ def run_recommend(state: InvestigationState) -> None:
                         ]
                         if r
                     }
-                    if proposal.target_file and proposal.target_file not in known_files:
+                    if (
+                        proposal.target_file
+                        and proposal.target_file not in known_files
+                        and read_target_snapshot(state.bundle, proposal.target_file) is None
+                    ):
                         state.emit(
                             "recommend",
                             "verification_check",
@@ -113,6 +160,7 @@ def run_recommend(state: InvestigationState) -> None:
             is_false_alarm=state.detection.is_false_alarm,
             is_uncertain=state.diagnosis.honest_uncertainty.is_uncertain,
             missing_evidence=state.diagnosis.honest_uncertainty.missing_evidence,
+            diagnosis=state.diagnosis,
         )
 
     if proposal.minimal_diff:

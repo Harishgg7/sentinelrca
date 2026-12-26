@@ -4,10 +4,10 @@ Four new synthetic cases exercised the behaviors in the [holdout inputs](../../s
 
 | Case | Saved offline run | Observed outcome |
 | --- | --- | --- |
-| R2-201 | [run-f5b43053](R2-201/run-f5b43053/) | Deduplicated the alert and cited the pre-failure memory change. Proposed restoring 2048Mi and excluded the later debug change from the root cause. |
-| R2-202 | [run-4d292cc5](R2-202/run-4d292cc5/) | Missing logs and change history, 21% confidence, symptom only, no patch. |
-| R2-203 | [run-4afd48ba](R2-203/run-4afd48ba/) | False alarm after recovery, 87% confidence, no patch. |
-| R2-204 | [run-a539c42f](R2-204/run-a539c42f/) | The hypothesis records retain supporting and contradicting evidence. The diagnosis shows the symptom at 54% confidence and no patch. |
+| R2-201 | [run-281b4bbc](R2-201/run-281b4bbc/) | Deduplicated the alert and cited the pre-failure memory change. Proposed restoring 2048Mi with Impact/Risks/Validation/Rollback and excluded the later debug change from the root cause. |
+| R2-202 | [run-6b1c2613](R2-202/run-6b1c2613/) | Missing logs and change history, 21% confidence, symptom only, no patch. |
+| R2-203 | [run-5b853c5f](R2-203/run-5b853c5f/) | False alarm after recovery, 87% confidence, no patch. |
+| R2-204 | [run-8cfe6c06](R2-204/run-8cfe6c06/) | The hypothesis records retain supporting and contradicting evidence. The diagnosis shows the symptom at 54% confidence and no patch. |
 
 ## Live Adaption
 

@@ -67,8 +67,10 @@ remediation_patterns:
     description: "Isolate malformed records from downstream marts, enforce a validation/quarantine check, and request corrected replay from the data producer."
     risks:
       - "Quarantining rows temporarily lowers reported totals until corrected source arrives"
+      - "Overly strict DQ rules can block valid boundary records if thresholds are miscalibrated"
     validation_steps:
       - "Re-profile quarantined vs clean partitions for null, uniqueness, and range invariants"
       - "Verify downstream KPI metrics align with historical seasonal band"
     rollback_steps:
       - "Keep original raw snapshot intact in immutable landing zone to allow full replay"
+      - "Disable or relax the new quarantine rule and replay raw records if valid records are falsely rejected"

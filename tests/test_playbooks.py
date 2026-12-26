@@ -14,6 +14,12 @@ def test_all_nine_classes_plus_fallback_loaded():
     assert len(non_fallback) == 9
     assert len(fallbacks) == 1
     assert fallbacks[0].id == "generic_fallback"
+    for pb in pbs:
+        assert pb.remediation_patterns, f"Playbook {pb.id} missing remediation_patterns"
+        pat = pb.remediation_patterns[0]
+        assert len(pat.risks) >= 2, f"Playbook {pb.id} should define >= 2 risks"
+        assert len(pat.validation_steps) >= 2, f"Playbook {pb.id} should define >= 2 validation steps"
+        assert len(pat.rollback_steps) >= 2, f"Playbook {pb.id} should define >= 2 rollback steps"
 
 
 def test_dynamic_new_playbook_without_code_changes(tmp_path: Path):

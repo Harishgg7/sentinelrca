@@ -593,6 +593,11 @@ def test_proposal_includes_rationale_downtime_and_risk_mitigation(tmp_path: Path
         assert rem.justification.strip()
         assert rem.alternative_rejected.strip()
         assert rem.expected_downtime.strip()
+        assert rem.impact_assessment is not None
+        assert rem.impact_assessment.scope.strip()
+        assert rem.impact_assessment.sla_impact.strip()
+        assert rem.impact_assessment.operational_effect.strip()
+        assert rem.impact_assessment.inaction_consequence.strip()
         assert len(rem.risks) >= 1
         for risk in rem.risks:
             assert risk.description.strip()
@@ -603,6 +608,10 @@ def test_proposal_includes_rationale_downtime_and_risk_mitigation(tmp_path: Path
         assert "Justification" in html
         assert "Alternative rejected" in html
         assert "Expected downtime" in html
+        assert "Blast radius &amp; scope" in html
+        assert rem.impact_assessment.scope in html
+        assert "Validation approach" in html
+        assert "Rollback considerations" in html
         assert f"[{rem.risks[0].likelihood.upper()}]" in html
         assert rem.risks[0].mitigation in html
 
@@ -728,6 +737,9 @@ def test_adaption_strict_schema_yaml_py_patch_validation_hash_chain_and_cors(tmp
     assert risk_def["additionalProperties"] is False
     assert set(risk_def["required"]) == {"description", "likelihood", "mitigation"}
     assert "default" not in risk_def["properties"]["likelihood"]
+    impact_def = schema["$defs"]["ImpactAssessment"]
+    assert impact_def["additionalProperties"] is False
+    assert set(impact_def["required"]) == {"scope", "sla_impact", "operational_effect", "inaction_consequence"}
 
     # 2. YAML and Python patch validation reject broken syntax and accept valid diffs
     bundle = BundleAdapter().load("synthetic_incidents/bundles/INC-001.json")
@@ -786,6 +798,164 @@ def test_adaption_strict_schema_yaml_py_patch_validation_hash_chain_and_cors(tmp
     assert r_allowed.headers.get("access-control-allow-origin") == "http://localhost:8000"
     r_denied = client.get("/api/health", headers={"Origin": "https://evil.example"})
     assert "access-control-allow-origin" not in r_denied.headers
+
+
+def test_recommend_preserves_grounded_llm_proposal_when_only_diff_invalid(tmp_path: Path):
+    import time
+
+    from sentinelrca.llm.base import LLMClient
+    from sentinelrca.orchestrator.stages.diagnose import run_diagnose
+    from sentinelrca.orchestrator.stages.investigate import run_investigate
+    from sentinelrca.orchestrator.stages.observe_detect import run_observe_detect
+    from sentinelrca.orchestrator.stages.recommend import run_recommend
+    from sentinelrca.orchestrator.state import InvestigationState, utc_now
+    from sentinelrca.playbooks.loader import PlaybookLoader
+
+    class BadDiffGoodPlanLLM(LLMClient):
+        def __init__(self) -> None:
+            super().__init__(provider="mock", model="mock-v1")
+
+        def complete_json(self, prompt_name: str, user_payload: str) -> dict | None:
+            if prompt_name == "recommend_remediation":
+                return {
+                    "fix_type": "config_change",
+                    "patch_strategy": "config_tune",
+                    "title": "Grounded LLM title preserved",
+                    "target_repository": "acme/data-pipelines",
+                    "target_file": "dags/orders_pipeline_config.yaml",
+                    "change_description": "Restore memory setting in config.",
+                    "justification": "Addresses OOM root cause directly.",
+                    "alternative_rejected": "Rejected full cluster resize.",
+                    "expected_downtime": "None during staging.",
+                    "minimal_diff": "--- a/dags/orders_pipeline_config.yaml\n+++ b/dags/orders_pipeline_config.yaml\n@@ -1,1 +1,1 @@\n-nonexistent_line: 1\n+nonexistent_line: 2\n",
+                    "risks": [{"description": "Higher memory usage", "likelihood": "low", "mitigation": "Monitor worker RSS"}],
+                    "validation_plan": ["Run staging replay"],
+                    "rollback_plan": ["Restore previous YAML"],
+                    "supporting_evidence_ids": ["EV-001"],
+                }
+            return None
+
+    bundle = BundleAdapter().load("synthetic_incidents/bundles/INC-001.json")
+    settings = Settings(artifacts_dir=tmp_path / "artifacts", decisions_dir=tmp_path / "decisions")
+    enforcer = ReadOnlyEnforcer()
+    redactor = SecretRedactor()
+    scanner = PromptInjectionScanner()
+    ledger = EvidenceLedger(redactor=redactor, injection_scanner=scanner)
+    registry = ReadOnlyToolRegistry(enforcer=enforcer, ledger=ledger)
+    register_builtin_tools(registry, bundle)
+    state = InvestigationState(
+        bundle=bundle,
+        settings=settings,
+        outcome_target="outcome_02",
+        run_id="run-bad-diff-only",
+        started_at=utc_now(),
+        start_monotonic=time.monotonic(),
+        llm=BadDiffGoodPlanLLM(),
+        redactor=redactor,
+        injection_scanner=scanner,
+        enforcer=enforcer,
+        ledger=ledger,
+        registry=registry,
+    )
+    run_observe_detect(state, PlaybookLoader(settings.playbooks_dir))
+    run_investigate(state)
+    run_diagnose(state)
+    run_recommend(state)
+
+    assert state.remediation is not None
+    assert state.remediation.title == "Grounded LLM title preserved"
+    assert state.remediation.minimal_diff is None
+    assert state.remediation.patch_strategy == "manual_action"
+    assert state.remediation.target_file == "dags/orders_pipeline_config.yaml"
+    assert state.remediation.applied is False
+    assert any("Withheld model patch preview" in ev.summary for ev in state.events)
+
+
+def test_tailored_validation_rollback_and_risks_across_classes(tmp_path: Path):
+    settings = Settings(artifacts_dir=tmp_path / "artifacts", decisions_dir=tmp_path / "decisions")
+    engine = InvestigationEngine(settings)
+    adapter = BundleAdapter()
+
+    for incident, expected_token in (
+        ("INC-001", "dags/orders_pipeline_config.yaml"),
+        ("INC-002", "schemas/invoice_event.avsc"),
+        ("INC-003", "models/marts/unit_economics.sql"),
+        ("INC-005", "iam/exporter_bindings.yaml"),
+        ("INC-008", "partner_usage_feed"),
+    ):
+        pkg, _, _ = engine.run(adapter.load(f"synthetic_incidents/bundles/{incident}.json"), outcome_target="outcome_02")
+        rem = pkg.remediation
+        assert rem is not None
+        assert len(rem.risks) >= 2, f"{incident} should have >= 2 risks"
+        assert len(rem.validation_plan) >= 2, f"{incident} should have >= 2 validation steps"
+        assert len(rem.rollback_plan) >= 2, f"{incident} should have >= 2 rollback steps"
+        combined = " ".join(rem.validation_plan + rem.rollback_plan)
+        assert expected_token in combined, f"{incident} validation/rollback missing '{expected_token}'"
+
+
+def test_iam_fix_omits_firewall_risk_unless_networking_involved(tmp_path: Path):
+    settings = Settings(artifacts_dir=tmp_path / "artifacts", decisions_dir=tmp_path / "decisions")
+    engine = InvestigationEngine(settings)
+    adapter = BundleAdapter()
+
+    for bundle_path in (
+        "synthetic_incidents/hard_bundles/HARD-001.json",
+        "synthetic_incidents/bundles/INC-005.json",
+    ):
+        pkg, _, _ = engine.run(adapter.load(bundle_path), outcome_target="outcome_02")
+        rem = pkg.remediation
+        assert rem is not None
+        assert rem.fix_type == "permission_change"
+        assert len(rem.risks) >= 2
+        assert all("firewall" not in r.description.lower() for r in rem.risks), (
+            f"Unexpected firewall risk on IAM fix for {pkg.incident_id}: {rem.risks}"
+        )
+
+    # When diagnosis or diff actually involves networking/firewall, keep firewall risk
+    net_bundle = BundleAdapter().from_dict({
+        "bundle_id": "NET-FW-01",
+        "metadata": {
+            "title": "Partner API egress blocked by VPC firewall rule",
+            "triggered_at": "2026-12-21T10:30:00Z",
+            "tags": ["connectivity", "firewall", "vpc", "dns"],
+        },
+        "alerts": [{
+            "alert_id": "NA-1",
+            "timestamp": "2026-12-21T10:30:00Z",
+            "component": "egress_gateway",
+            "severity": "critical",
+            "title": "Connection refused to partner endpoint",
+            "message": "Outbound HTTPS failed after VPC firewall rule update.",
+        }],
+        "logs": [{
+            "log_id": "NL-1",
+            "timestamp": "2026-12-21T10:12:00Z",
+            "component": "egress_gateway",
+            "level": "ERROR",
+            "message": "connection refused to 10.20.0.5:443 (VPC firewall block; access denied by network policy).",
+        }],
+        "configs": [{
+            "path": "infra/firewall.tf",
+            "component": "egress_gateway",
+            "content": "allow_egress = false\n",
+        }],
+        "changes": [{
+            "change_id": "NC-1",
+            "timestamp": "2026-12-21T10:05:00Z",
+            "component": "egress_gateway",
+            "change_type": "infra_change",
+            "summary": "Tightened VPC firewall egress rule.",
+            "file_path": "infra/firewall.tf",
+            "diff": "--- a/infra/firewall.tf\n+++ b/infra/firewall.tf\n@@ -1,1 +1,1 @@\n-  allow_egress = true\n+  allow_egress = false\n",
+        }],
+    })
+    net_pkg, _, _ = engine.run(net_bundle, outcome_target="outcome_02")
+    assert net_pkg.detection.failure_class_id == "auth_permissions_connectivity"
+    assert net_pkg.remediation is not None
+    assert any("firewall" in r.description.lower() for r in net_pkg.remediation.risks)
+
+
+
 
 
 

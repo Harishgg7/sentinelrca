@@ -98,6 +98,13 @@ def test_hard_adversarial_suite_and_real_git_bundle(tmp_path: Path):
     assert pkg14.detection.failure_class_id == "app_code_defect"
     assert any(ev.source_type == "git_log" for ev in pkg14.evidence_catalog)
     assert any(ev.source_type == "git_diff" for ev in pkg14.evidence_catalog)
+    assert any(h.hypothesis_id == "H_CODE_REGRESSION" and h.status == "confirmed" for h in pkg14.investigation.hypotheses)
+    assert pkg14.diagnosis.verification_warnings == []
+    assert pkg14.remediation is not None
+    assert pkg14.remediation.target_file == "etl/tax_calc.py"
+    assert pkg14.remediation.patch_strategy == "forward_fix"
+    assert "+    rate = order.get('tax_rate', 0.0)" in (pkg14.remediation.minimal_diff or "")
+    assert pkg14.remediation.applied is False
 
 
 def test_forward_fix_strategy_on_schema_rename(tmp_path: Path):
