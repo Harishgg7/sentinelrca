@@ -272,6 +272,20 @@
           "title": "Evidence Ids Cited",
           "type": "array"
         },
+        "confirmed_findings": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Confirmed Findings",
+          "type": "array"
+        },
+        "open_assumptions": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Open Assumptions",
+          "type": "array"
+        },
         "verification_warnings": {
           "items": {
             "type": "string"
@@ -1519,6 +1533,16 @@
         "wall_clock_seconds": {
           "default": 0.0,
           "title": "Wall Clock Seconds",
+          "type": "number"
+        },
+        "cpu_time_seconds": {
+          "default": 0.0,
+          "title": "Cpu Time Seconds",
+          "type": "number"
+        },
+        "peak_memory_mb": {
+          "default": 0.0,
+          "title": "Peak Memory Mb",
           "type": "number"
         },
         "wall_clock_budget_seconds": {

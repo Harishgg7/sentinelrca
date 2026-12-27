@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import sys
 import time
 import uuid
 from collections.abc import Callable
@@ -24,13 +25,60 @@ from sentinelrca.models.package import (
     TimelineEvent,
 )
 from sentinelrca.models.playbook import Playbook
-from sentinelrca.models.trace import HypothesisRecord, LoopRecord, TraceEvent
+from sentinelrca.models.trace import ConfidenceCheckpoint, HypothesisRecord, LoopRecord, TraceEvent
 from sentinelrca.tools.evidence_ledger import EvidenceLedger
 from sentinelrca.tools.registry import ReadOnlyToolRegistry
 
 
 def utc_now() -> str:
     return datetime.now(UTC).isoformat()
+
+
+def _process_peak_memory_mb() -> float:
+    """Measure process peak RSS memory in MiB using OS-native stdlib interfaces."""
+    if sys.platform == "win32":
+        try:
+            import ctypes
+            from ctypes import wintypes
+
+            class _ProcessMemoryCounters(ctypes.Structure):
+                _fields_ = [
+                    ("cb", wintypes.DWORD),
+                    ("PageFaultCount", wintypes.DWORD),
+                    ("PeakWorkingSetSize", ctypes.c_size_t),
+                    ("WorkingSetSize", ctypes.c_size_t),
+                    ("QuotaPeakPagedPoolUsage", ctypes.c_size_t),
+                    ("QuotaPagedPoolUsage", ctypes.c_size_t),
+                    ("QuotaPeakNonPagedPoolUsage", ctypes.c_size_t),
+                    ("QuotaNonPagedPoolUsage", ctypes.c_size_t),
+                    ("PagefileUsage", ctypes.c_size_t),
+                    ("PeakPagefileUsage", ctypes.c_size_t),
+                ]
+
+            k32 = ctypes.windll.kernel32
+            k32.GetCurrentProcess.restype = wintypes.HANDLE
+            psapi = ctypes.windll.psapi
+            psapi.GetProcessMemoryInfo.argtypes = [
+                wintypes.HANDLE,
+                ctypes.POINTER(_ProcessMemoryCounters),
+                wintypes.DWORD,
+            ]
+            psapi.GetProcessMemoryInfo.restype = wintypes.BOOL
+            pmc = _ProcessMemoryCounters()
+            pmc.cb = ctypes.sizeof(pmc)
+            if psapi.GetProcessMemoryInfo(k32.GetCurrentProcess(), ctypes.byref(pmc), pmc.cb):
+                return round(pmc.PeakWorkingSetSize / (1024 * 1024), 2)
+        except Exception:
+            return 0.0
+    try:
+        import resource  # type: ignore[import-not-found]
+
+        rss = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+        # macOS reports bytes; Linux reports KiB
+        mb = rss / (1024 * 1024) if sys.platform == "darwin" else rss / 1024.0
+        return round(mb, 2)
+    except Exception:
+        return 0.0
 
 
 @dataclass
@@ -70,6 +118,8 @@ class InvestigationState:
     # Trace & loop history
     events: list[TraceEvent] = field(default_factory=list)
     loops: list[LoopRecord] = field(default_factory=list)
+    confidence_history: list[ConfidenceCheckpoint] = field(default_factory=list)
+    start_cpu: float = field(default_factory=time.process_time)
 
     def consult_model(self, prompt_name: str, payload: dict[str, Any]) -> dict[str, Any] | None:
         if self.budget_exceeded():
@@ -140,6 +190,12 @@ class InvestigationState:
 
     def elapsed_seconds(self) -> float:
         return round(time.monotonic() - self.start_monotonic, 3)
+
+    def cpu_seconds(self) -> float:
+        return round(max(0.0, time.process_time() - self.start_cpu), 4)
+
+    def peak_memory_mb(self) -> float:
+        return _process_peak_memory_mb()
 
     def budget_exceeded(self) -> bool:
         return (

@@ -31,6 +31,17 @@ class LoopRecord(BaseModel):
     timestamp: str
 
 
+class ConfidenceCheckpoint(BaseModel):
+    iteration: int
+    confidence: float = Field(ge=0.0, le=1.0)
+    raw_confidence: float = Field(ge=0.0, le=1.0)
+    delta: float = 0.0
+    is_uncertain: bool = False
+    evidence_count: int = 0
+    new_evidence_ids: list[str] = Field(default_factory=list)
+    note: str = ""
+
+
 class TraceEvent(BaseModel):
     event_id: str
     timestamp: str
@@ -65,3 +76,4 @@ class ReasoningTrace(BaseModel):
     events: list[TraceEvent] = Field(default_factory=list)
     hypotheses: list[HypothesisRecord] = Field(default_factory=list)
     loops: list[LoopRecord] = Field(default_factory=list)
+    confidence_history: list[ConfidenceCheckpoint] = Field(default_factory=list)

@@ -14,7 +14,7 @@ from sentinelrca.guardrails.secret_redactor import SecretRedactor
 from sentinelrca.llm.provider_adapter import create_llm_client
 from sentinelrca.models.incident import IncidentBundle
 from sentinelrca.models.package import ApprovalPackage
-from sentinelrca.models.trace import ReasoningTrace, TraceEvent
+from sentinelrca.models.trace import ConfidenceCheckpoint, ReasoningTrace, TraceEvent
 from sentinelrca.orchestrator.decision_store import DecisionStore
 from sentinelrca.orchestrator.stages import (
     run_diagnose,
@@ -108,11 +108,34 @@ class InvestigationEngine:
         targeted_missing: list[str] = []
         while True:
             evidence_before = len(state.ledger.items)
+            evidence_ids_before = {item.evidence_id for item in state.ledger.items}
             run_investigate(state, targeted_missing=targeted_missing)
             missing = run_diagnose(state)
 
             assert state.diagnosis is not None and state.detection is not None
             conf = state.diagnosis.confidence_breakdown.final_score
+            new_ev_ids = [item.evidence_id for item in state.ledger.items if item.evidence_id not in evidence_ids_before]
+            prev_conf = state.confidence_history[-1].confidence if state.confidence_history else None
+            delta = round(conf - prev_conf, 3) if prev_conf is not None else 0.0
+            checkpoint_note = (
+                f"Initial assessment confidence {conf:.2f}."
+                if prev_conf is None
+                else f"Confidence shifted {delta:+.3f} ({prev_conf:.2f} -> {conf:.2f}) after {len(new_ev_ids)} new evidence item(s)."
+            )
+            checkpoint = ConfidenceCheckpoint(
+                iteration=state.iteration,
+                confidence=conf,
+                raw_confidence=state.diagnosis.confidence_breakdown.raw_score,
+                delta=delta,
+                is_uncertain=state.diagnosis.honest_uncertainty.is_uncertain,
+                evidence_count=len(state.ledger.items),
+                new_evidence_ids=new_ev_ids,
+                note=checkpoint_note,
+            )
+            state.confidence_history.append(checkpoint)
+            if prev_conf is not None:
+                state.emit("diagnose", "verification_check", checkpoint_note, checkpoint.model_dump())
+
             should_loop = (
                 not state.detection.is_false_alarm
                 and (conf < self.settings.loop_confidence_threshold or bool(missing))

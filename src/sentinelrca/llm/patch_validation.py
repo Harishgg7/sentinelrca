@@ -28,7 +28,13 @@ def read_target_snapshot(bundle: IncidentBundle, target: str | None) -> str | No
     return current
 
 
-def validate_proposed_patch(bundle: IncidentBundle, target: str | None, diff: str) -> str:
+def validate_proposed_patch(
+    bundle: IncidentBundle,
+    target: str | None,
+    diff: str,
+    *,
+    max_changed_lines: int = 24,
+) -> str:
     if not target or "\\" in target or ":" in target or ".." in PurePosixPath(target).parts or target.startswith("/"):
         raise ValueError("Patch has no safe, identified target.")
     lines = diff.splitlines()
@@ -36,6 +42,12 @@ def validate_proposed_patch(bundle: IncidentBundle, target: str | None, diff: st
         lines.pop(0)
     if lines[:2] != [f"--- a/{target}", f"+++ b/{target}"]:
         raise ValueError("Patch headers do not match the proposal target.")
+    if any(
+        lines[i].startswith("diff --git ")
+        or (lines[i].startswith("--- a/") and i + 1 < len(lines) and lines[i + 1].startswith("+++ b/"))
+        for i in range(2, len(lines))
+    ):
+        raise ValueError("Multi-file patch rejected: remediation must be a minimal single-file diff.")
     current = read_target_snapshot(bundle, target)
     lower_target = target.lower()
     structured = lower_target.endswith((".json", ".avsc"))
@@ -47,9 +59,12 @@ def validate_proposed_patch(bundle: IncidentBundle, target: str | None, diff: st
     result: list[str] = []
     source_offset = 0
     line_number = 2
+    total_changed = 0
     if line_number == len(lines):
         raise ValueError("Patch has no hunks.")
     while line_number < len(lines):
+        if lines[line_number].startswith(("diff --git ", "--- a/", "--- b/")):
+            raise ValueError("Multi-file patch rejected: remediation must be a minimal single-file diff.")
         match = _HUNK.match(lines[line_number])
         if not match:
             raise ValueError("Patch contains a malformed hunk.")
@@ -65,7 +80,7 @@ def validate_proposed_patch(bundle: IncidentBundle, target: str | None, diff: st
         source_offset = start
         line_number += 1
         consumed = produced = 0
-        while line_number < len(lines) and not lines[line_number].startswith("@@ "):
+        while line_number < len(lines) and (consumed < old_count or produced < new_count):
             line = lines[line_number]
             line_number += 1
             if line == r"\ No newline at end of file":
@@ -80,8 +95,15 @@ def validate_proposed_patch(bundle: IncidentBundle, target: str | None, diff: st
             if line[0] in " +":
                 result.append(line[1:])
                 produced += 1
+        if line_number < len(lines) and lines[line_number] == r"\ No newline at end of file":
+            line_number += 1
         if (consumed, produced) != (old_count, new_count) or not (consumed or produced):
             raise ValueError("Patch hunk counts do not match its edits.")
+        total_changed += sum(1 for ln in lines[max(2, line_number - consumed - produced - 4):line_number] if ln.startswith(("+", "-")))
+    if total_changed > max_changed_lines:
+        raise ValueError(
+            f"Overly broad patch rejected ({total_changed} changed lines exceeds minimal limit of {max_changed_lines})."
+        )
     if source is None:
         return diff.rstrip("\r\n") + "\n"
     updated = result + source[source_offset:]

@@ -266,3 +266,94 @@ def test_real_git_patch_applies_cleanly_in_dry_run_without_touching_disk(tmp_pat
         check=False,
     )
     assert probe.returncode == 0, probe.stderr.decode("utf-8", errors="replace")
+
+
+def test_incorrect_and_overbroad_proposed_patches_are_rejected(tmp_path: Path, monkeypatch):
+    """Multi-file, syntactically invalid, and overly broad rewrite diffs are withheld."""
+    from sentinelrca.llm.patch_validation import validate_proposed_patch
+
+    bundle = BundleAdapter().load("synthetic_incidents/bundles/INC-001.json")
+    # 1. Multi-file patch is rejected
+    multi_file_diff = (
+        "--- a/dags/orders_pipeline_config.yaml\n"
+        "+++ b/dags/orders_pipeline_config.yaml\n"
+        "@@ -1,2 +1,2 @@\n"
+        " pipeline: orders_etl_dag\n"
+        "-worker_memory_limit: 1024Mi\n"
+        "+worker_memory_limit: 4096Mi\n"
+        "--- a/other/file.yaml\n"
+        "+++ b/other/file.yaml\n"
+        "@@ -1,1 +1,1 @@\n"
+        "-a: 1\n"
+        "+a: 2\n"
+    )
+    try:
+        validate_proposed_patch(bundle, "dags/orders_pipeline_config.yaml", multi_file_diff)
+        raise AssertionError("Expected multi-file patch to be rejected")
+    except ValueError as exc:
+        assert "multi-file" in str(exc).lower()
+
+    # 2. Overly broad patch (> 24 changed lines) is rejected by validator AND withheld by recommend stage
+    bundle_big = bundle.model_copy(deep=True)
+    orig_lines = [f"key_{i}: val_{i}" for i in range(18)]
+    bundle_big.configs = [
+        bundle.configs[0].model_copy(
+            update={"content": "pipeline: orders_etl_dag\nworker_memory_limit: 1024Mi\n" + "\n".join(orig_lines) + "\n"}
+        )
+    ]
+    hunk_body = "\n".join(f"-key_{i}: val_{i}\n+key_{i}: rewritten_{i}" for i in range(14))
+    broad_diff = (
+        "--- a/dags/orders_pipeline_config.yaml\n"
+        "+++ b/dags/orders_pipeline_config.yaml\n"
+        "@@ -1,16 +1,16 @@\n"
+        " pipeline: orders_etl_dag\n"
+        "-worker_memory_limit: 1024Mi\n"
+        "+worker_memory_limit: 4096Mi\n"
+        f"{hunk_body}\n"
+    )
+    try:
+        validate_proposed_patch(bundle_big, "dags/orders_pipeline_config.yaml", broad_diff)
+        raise AssertionError("Expected overbroad patch to be rejected")
+    except ValueError as exc:
+        assert "broad" in str(exc).lower()
+
+    def broad_llm(self, prompt_name, payload):
+        if prompt_name == "recommend_remediation":
+            return {
+                "fix_type": "config_change",
+                "patch_strategy": "config_tune",
+                "title": "Rewrite entire config file",
+                "target_repository": "acme/data-pipelines",
+                "target_file": "dags/orders_pipeline_config.yaml",
+                "change_description": "Overbroad rewrite of unrelated keys.",
+                "justification": "Memory cap lowered in EV-008.",
+                "alternative_rejected": "None",
+                "expected_downtime": "None",
+                "minimal_diff": broad_diff,
+                "impact_assessment": {
+                    "scope": "orders_airflow_dag",
+                    "sla_impact": "Restores SLA.",
+                    "operational_effect": "Re-runs DAG.",
+                    "inaction_consequence": "Remains down.",
+                },
+                "risks": [
+                    {
+                        "description": "Higher worker memory footprint",
+                        "likelihood": "low",
+                        "impact": "low",
+                        "mitigation": "Monitor worker memory.",
+                    }
+                ],
+                "validation_plan": ["Replay partition"],
+                "rollback_plan": ["Revert YAML change"],
+                "supporting_evidence_ids": ["EV-008"],
+            }
+        return None
+
+    monkeypatch.setattr(HttpJSONLLMClient, "complete_json", broad_llm)
+    settings = Settings(llm_provider="adaption", artifacts_dir=tmp_path / "a", decisions_dir=tmp_path / "d")
+    pkg, trace, _ = InvestigationEngine(settings).run(bundle_big, outcome_target="outcome_02")
+    assert pkg.remediation is not None
+    assert pkg.remediation.minimal_diff is None
+    assert pkg.remediation.patch_strategy == "manual_action"
+    assert any("overly broad" in ev.summary.lower() or "withheld" in ev.summary.lower() for ev in trace.events)

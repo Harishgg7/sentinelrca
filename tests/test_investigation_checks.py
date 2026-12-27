@@ -59,3 +59,19 @@ def test_model_sees_previous_tool_result_and_never_gets_bundle_title(tmp_path, m
     assert all("TITLE_CANARY" not in payload for payload in prompts)
     assert package.usage_summary.tool_calls == 9
     assert any(event.event_type == "tool_selected" for event in trace.events)
+
+
+def test_tool_selection_records_sources_reasons_and_discovers_cause_without_hints(tmp_path):
+    """Agent queries sources progressively, logs source+reason per call, and discovers cause without hints."""
+    bundle = BundleAdapter().load("synthetic_incidents/bundles/INC-001.json")
+    bundle.metadata.title = "Automated monitor detected anomalous delay"
+    bundle.tickets = []
+    settings = Settings(llm_provider="offline", artifacts_dir=tmp_path)
+
+    pkg, trace, _ = InvestigationEngine(settings).run(bundle)
+    selected_events = [ev for ev in trace.events if ev.event_type == "tool_selected"]
+    assert selected_events
+    assert all(ev.details.get("source_type") and ev.details.get("reason") for ev in selected_events)
+    assert pkg.detection.first_affected_component == "orders_airflow_dag"
+    assert "1024Mi" in pkg.diagnosis.root_cause_summary
+    assert pkg.remediation is not None and "4096Mi" in (pkg.remediation.minimal_diff or "")

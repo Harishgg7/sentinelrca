@@ -138,7 +138,23 @@ def gather_evidence(state: InvestigationState, missing: list[str]) -> None:
             )
 
         selected = max(candidates, key=priority)
-        reason = "Prioritized missing telemetry and the observations already retrieved."
+        selected_source = _TOOL_SOURCES.get(selected[0], "unknown")
+        is_feedback_kw = selected[0] == "query_logs" and any(k == "keyword" for k, _ in selected[1])
+        if is_feedback_kw or selected[0] in requested_tools:
+            reason = f"Reviewer feedback requested inspecting '{selected_source}' telemetry."
+        elif selected_source in targeted_sources and selected_source not in present:
+            reason = f"Targeted loop re-query for missing '{selected_source}' source."
+        elif selected == broader_log:
+            reason = f"Initial log query for '{origin}' returned 0 records; widening '{selected_source}' scope."
+        elif selected_source in critical:
+            reason = f"Playbook requires critical '{selected_source}' evidence before diagnosis."
+        elif config_needed and selected_source == "config":
+            reason = "Observed change/diff telemetry; checking runtime 'config' snapshot."
+        elif selected_source in sources_to_test:
+            reason = f"Untested candidate hypotheses depend on '{selected_source}' observations."
+        else:
+            reason = f"Collecting supplemental '{selected_source}' telemetry."
+
         # Give the model one decision at a time. Its choice is an index into
         # bounded, prebuilt tool arguments rather than an arbitrary tool call.
         remaining_model_calls = state.settings.max_llm_calls - state.llm.usage.attempted_calls
@@ -170,7 +186,8 @@ def gather_evidence(state: InvestigationState, missing: list[str]) -> None:
             choice = plan.get("choice") if plan else None
             if type(choice) is int and 0 <= choice < len(candidates):
                 selected = candidates[choice]
-                reason = "Model selected this read-only check from the available choices."
+                selected_source = _TOOL_SOURCES.get(selected[0], "unknown")
+                reason = f"Model chose '{selected_source}' ({selected[0]}) based on prior evidence."
             else:
                 plan_online = False
         if state.budget_exceeded():
@@ -180,8 +197,11 @@ def gather_evidence(state: InvestigationState, missing: list[str]) -> None:
         tool, args = selected
         candidates.remove(selected)
         state.attempted_investigation_tools.add(selected)
-        state.emit("investigate", "tool_selected", f"Selected {tool}. {reason}", {
+        state.emit("investigate", "tool_selected", f"Selected {tool} ({selected_source}). {reason}", {
             "selected_tool": tool,
+            "source_type": selected_source,
+            "arguments": dict(args),
+            "reason": reason,
             "previous_result": last_result,
         })
         previous_ids = {item.evidence_id for item in state.ledger.items}

@@ -247,6 +247,8 @@ export interface ApprovalPackage {
     root_cause_summary: string;
     causal_chain: CausalLink[];
     evidence_ids_cited: string[];
+    confirmed_findings?: string[];
+    open_assumptions?: string[];
     verification_warnings: string[];
     confidence_breakdown: {
       raw_score: number;
@@ -306,6 +308,8 @@ export interface ApprovalPackage {
     tool_calls: number;
     blocked_tool_calls: number;
     wall_clock_seconds: number;
+    cpu_time_seconds?: number;
+    peak_memory_mb?: number;
     wall_clock_budget_seconds: number;
     budget_exceeded: boolean;
     external_services_used: string[];

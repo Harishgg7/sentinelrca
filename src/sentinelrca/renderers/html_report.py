@@ -334,6 +334,7 @@ def render_approval_package_html(package: ApprovalPackage, trace: ReasoningTrace
   <section class="section">
     <h2>Diagnosis &amp; causal chain</h2>
     <div class="ledger">{causal_html}</div>
+    {f'<div class="grid-2x2" style="margin-top:14px;margin-bottom:0"><div class="cell"><h3>Confirmed findings</h3><ul>{"".join(f"<li>{_esc(x)}</li>" for x in p.diagnosis.confirmed_findings)}</ul></div><div class="cell"><h3>Open assumptions &amp; gaps</h3><ul>{"".join(f"<li>{_esc(x)}</li>" for x in p.diagnosis.open_assumptions) if p.diagnosis.open_assumptions else "<li>None — all active causal claims corroborated.</li>"}</ul></div></div>' if (p.diagnosis.confirmed_findings or p.diagnosis.open_assumptions) else ""}
     {hypotheses_html}
     {timeline_html}
     {loops_html}
@@ -360,7 +361,7 @@ def render_approval_package_html(package: ApprovalPackage, trace: ReasoningTrace
       <div><div class="muted-sm">Playbook</div><div class="mono">{_esc(p.reproducibility.playbook_id)}@{_esc(p.reproducibility.playbook_version)}</div></div>
       <div><div class="muted-sm">Provider / Model</div><div class="mono">{_esc(p.reproducibility.provider)} / {_esc(p.reproducibility.model_name)}</div></div>
       <div><div class="muted-sm">Tokens / Tool calls</div><div class="mono">{p.usage_summary.total_tokens} tokens · {p.usage_summary.tool_calls} tools</div></div>
-      <div><div class="muted-sm">Duration</div><div class="mono">{p.usage_summary.wall_clock_seconds}s / {p.usage_summary.wall_clock_budget_seconds}s</div></div>
+      <div><div class="muted-sm">Duration</div><div class="mono">{p.usage_summary.wall_clock_seconds}s / {p.usage_summary.wall_clock_budget_seconds}s (CPU {p.usage_summary.cpu_time_seconds}s · RAM {p.usage_summary.peak_memory_mb} MiB)</div></div>
       <div><div class="muted-sm">Temperature / Seed</div><div class="mono">{p.reproducibility.temperature} / {p.reproducibility.seed}</div></div>
       <div><div class="muted-sm">Prompt SHA-256</div><div class="mono">{_esc(p.reproducibility.prompt_bundle_sha256)}</div></div>
     </div>

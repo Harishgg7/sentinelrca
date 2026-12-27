@@ -292,6 +292,8 @@ def run_package(
         tool_calls=state.registry.calls_made,
         blocked_tool_calls=state.registry.blocked_calls,
         wall_clock_seconds=state.elapsed_seconds(),
+        cpu_time_seconds=state.cpu_seconds(),
+        peak_memory_mb=state.peak_memory_mb(),
         wall_clock_budget_seconds=state.settings.wall_clock_budget_seconds,
         budget_exceeded=state.budget_exceeded(),
         external_services_used=list(state.llm.usage.external_services),
@@ -413,6 +415,7 @@ def run_package(
         events=list(state.events),
         hypotheses=list(state.hypotheses),
         loops=list(state.loops),
+        confidence_history=list(state.confidence_history),
     )
 
     trace = ReasoningTrace.model_validate(state.redactor.redact_obj(trace.model_dump()))

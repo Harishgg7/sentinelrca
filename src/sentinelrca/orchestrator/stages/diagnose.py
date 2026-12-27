@@ -248,15 +248,38 @@ def run_diagnose(state: InvestigationState) -> list[str]:
         if state.detection.is_false_alarm
         else ("inconclusive" if uncertainty.is_uncertain else "confirmed")
     )
+    ordered_chain = [
+        link.model_copy(update={"step": step})
+        for step, link in enumerate(published_chain, 1)
+    ]
+    confirmed_findings = [
+        f"Step {link.step} ({link.role}, {link.component}): {link.description} [{', '.join(link.evidence_ids)}]"
+        for link in ordered_chain
+        if link.verified and link.evidence_ids
+    ]
+    for hyp in state.hypotheses:
+        if hyp.status == "confirmed" and hyp.supporting_evidence_ids:
+            confirmed_findings.append(f"{hyp.hypothesis_id}: {hyp.rationale}")
+
+    open_assumptions: list[str] = []
+    for link in verified_chain:
+        if not link.verified:
+            open_assumptions.append(f"Unverified causal claim ({link.component}): {link.description}")
+    for hyp in state.hypotheses:
+        if hyp.status in {"open", "inconclusive"}:
+            open_assumptions.append(f"Unproven hypothesis {hyp.hypothesis_id}: {hyp.statement}")
+    for gap in uncertainty.missing_evidence:
+        if gap not in open_assumptions:
+            open_assumptions.append(gap)
+
     state.diagnosis = DiagnosisSummary(
         conclusion=conclusion,
         symptom_summary=symptom_summary or "",
         root_cause_summary=root_cause_summary or "",
-        causal_chain=[
-            link.model_copy(update={"step": step})
-            for step, link in enumerate(published_chain, 1)
-        ],
+        causal_chain=ordered_chain,
         evidence_ids_cited=cited_ids,
+        confirmed_findings=confirmed_findings,
+        open_assumptions=open_assumptions,
         verification_warnings=warnings,
         confidence_breakdown=breakdown,
         honest_uncertainty=uncertainty,

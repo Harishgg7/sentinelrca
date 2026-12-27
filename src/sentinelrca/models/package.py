@@ -191,6 +191,8 @@ class DiagnosisSummary(BaseModel):
     root_cause_summary: str
     causal_chain: list[CausalLink] = Field(default_factory=list)
     evidence_ids_cited: list[str] = Field(default_factory=list)
+    confirmed_findings: list[str] = Field(default_factory=list)
+    open_assumptions: list[str] = Field(default_factory=list)
     verification_warnings: list[str] = Field(default_factory=list)
     confidence_breakdown: ConfidenceBreakdown
     honest_uncertainty: HonestUncertainty = Field(default_factory=HonestUncertainty)
@@ -260,6 +262,8 @@ class UsageSummary(BaseModel):
     tool_calls: int = 0
     blocked_tool_calls: int = 0
     wall_clock_seconds: float = 0.0
+    cpu_time_seconds: float = 0.0
+    peak_memory_mb: float = 0.0
     wall_clock_budget_seconds: int = 900
     budget_exceeded: bool = False
     external_services_used: list[str] = Field(default_factory=list)
