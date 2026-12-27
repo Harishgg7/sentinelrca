@@ -16,7 +16,12 @@ from sentinelrca.adapters.bundle_adapter import BundleAdapter
 from sentinelrca.api.schemas import DecisionRequest, RunRequest
 from sentinelrca.config import Settings
 from sentinelrca.guardrails.secret_redactor import SecretRedactor
-from sentinelrca.models.package import DECISION_STATUS_MAP, ApprovalPackage, HumanGateInfo
+from sentinelrca.models.package import (
+    DECISION_STATUS_MAP,
+    ApprovalPackage,
+    HumanGateInfo,
+    gate_actions_for,
+)
 from sentinelrca.models.trace import ReasoningTrace
 from sentinelrca.orchestrator.decision_store import DecisionStore
 from sentinelrca.orchestrator.engine import InvestigationEngine
@@ -51,6 +56,10 @@ def _attach_decisions(pkg: ApprovalPackage, decision_store: DecisionStore) -> Ap
     decisions = decision_store.list_decisions(pkg.incident_id)
     latest = next((d for d in reversed(decisions) if d.run_id == pkg.run_id), None)
     pkg.human_gate = HumanGateInfo(
+        allowed_actions=gate_actions_for(
+            remediation=pkg.remediation,
+            is_false_alarm=pkg.detection.is_false_alarm,
+        ),
         latest_decision=latest,
         decision_history=decisions,
         chain_valid=decision_store.verify_chain(pkg.incident_id),
@@ -366,8 +375,17 @@ def record_decision(incident_id: str, req: DecisionRequest) -> JSONResponse:
 
     if req.run_id != pkg.run_id:
         raise HTTPException(status_code=409, detail="This run has been superseded. Reload before reviewing.")
-    if req.action == "approve" and (pkg.remediation is None or pkg.detection.is_false_alarm):
-        raise HTTPException(status_code=409, detail="This run has no change proposal to approve.")
+    allowed_actions = gate_actions_for(
+        remediation=pkg.remediation,
+        is_false_alarm=pkg.detection.is_false_alarm,
+    )
+    if req.action not in allowed_actions:
+        detail = (
+            "Escalation proposals cannot be approved; reject or request more investigation."
+            if pkg.remediation is not None and pkg.remediation.fix_type == "escalate"
+            else "This run has no change proposal to approve."
+        )
+        raise HTTPException(status_code=409, detail=detail)
 
     redactor = SecretRedactor()
     reviewer = redactor.redact_text(req.reviewer)[0]

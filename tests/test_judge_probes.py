@@ -1530,9 +1530,92 @@ def test_raised_limit_diff_does_not_confirm_exhaustion_and_live_cert_wording_pas
     assert "renew" in cert_live_pkg.remediation.title.lower()
 
 
+def test_approve_blocked_on_escalations_only_reject_or_investigate(tmp_path: Path, monkeypatch):
+    monkeypatch.setenv("SENTINELRCA_ARTIFACTS_DIR", str(tmp_path / "artifacts"))
+    monkeypatch.setenv("SENTINELRCA_DECISIONS_DIR", str(tmp_path / "decisions"))
+    client = TestClient(create_app())
 
+    # 1. Missing-telemetry escalation ("Gather missing telemetry before proposing a patch")
+    r_run = client.post("/api/incidents/INC-013/run", json={"outcome_target": "outcome_02"})
+    assert r_run.status_code == 200
+    pkg = r_run.json()["package"]
+    assert pkg["remediation"]["fix_type"] == "escalate"
+    assert pkg["human_gate"]["allowed_actions"] == ["reject", "request_more_investigation"]
 
+    r_app = client.post(
+        "/api/incidents/INC-013/decision",
+        json={"run_id": pkg["run_id"], "action": "approve", "reviewer": "sre-lead", "notes": "Try approving"},
+    )
+    assert r_app.status_code == 409
+    assert "cannot be approved" in r_app.json()["detail"].lower()
 
+    snap = client.get("/api/incidents/INC-013/snapshot").json()
+    assert snap["package"]["status"] == "AWAITING_HUMAN_APPROVAL"
+    assert snap["package"]["human_gate"]["latest_decision"] is None
+    assert snap["package"]["human_gate"]["decision_history"] == []
 
+    html = client.get("/api/incidents/INC-013/report.html", params={"run_id": pkg["run_id"]}).text
+    assert "reject, request_more_investigation" in html
+    assert "APPROVED_NOT_APPLIED" not in html
 
+    r_rej = client.post(
+        "/api/incidents/INC-013/decision",
+        json={"run_id": pkg["run_id"], "action": "reject", "reviewer": "sre-lead", "notes": "Escalate manually"},
+    )
+    assert r_rej.status_code == 200
+    assert r_rej.json()["status"] == "REJECTED"
+    assert r_rej.json()["package"]["status"] == "REJECTED"
+    assert r_rej.json()["applied"] is False
 
+    # 2. Unseen certificate wording ("server cert past its validity date") escalates offline and also blocks Approve
+    cert_bundle = {
+        "bundle_id": "CERT-VALIDITY-ESC",
+        "metadata": {"title": "TLS handshakes failing", "triggered_at": "2026-12-23T11:15:00Z"},
+        "alerts": [
+            {
+                "alert_id": "ALT-C1",
+                "timestamp": "2026-12-23T11:15:00Z",
+                "component": "auth_edge",
+                "severity": "critical",
+                "title": "TLS errors",
+                "message": "Handshakes rejected on auth_edge.",
+            }
+        ],
+        "logs": [
+            {
+                "log_id": "LOG-C1",
+                "timestamp": "2026-12-23T11:10:00Z",
+                "component": "auth_edge",
+                "level": "ERROR",
+                "message": "TLS handshake rejected: server cert past its validity date",
+            }
+        ],
+    }
+    r_up = client.post(
+        "/api/bundles/upload",
+        files={"file": ("cert.json", json.dumps(cert_bundle), "application/json")},
+    )
+    assert r_up.status_code == 200, r_up.text
+    cert_pkg = r_up.json()["package"]
+    assert cert_pkg["remediation"]["fix_type"] == "escalate"
+    assert cert_pkg["human_gate"]["allowed_actions"] == ["reject", "request_more_investigation"]
+
+    r_cert_app = client.post(
+        "/api/incidents/CERT-VALIDITY-ESC/decision",
+        json={"run_id": cert_pkg["run_id"], "action": "approve", "reviewer": "sre-lead", "notes": "Approve"},
+    )
+    assert r_cert_app.status_code == 409
+
+    r_cert_more = client.post(
+        "/api/incidents/CERT-VALIDITY-ESC/decision",
+        json={
+            "run_id": cert_pkg["run_id"],
+            "action": "request_more_investigation",
+            "reviewer": "sre-lead",
+            "notes": "Fetch cert validity metadata and rotation history.",
+            "reinvestigate_on_request": False,
+        },
+    )
+    assert r_cert_more.status_code == 200
+    assert r_cert_more.json()["status"] == "MORE_INVESTIGATION_REQUESTED"
+    assert r_cert_more.json()["applied"] is False

@@ -19,6 +19,7 @@ from sentinelrca.models.package import (
     ReproducibilityInfo,
     SecurityAuditSummary,
     UsageSummary,
+    gate_actions_for,
 )
 from sentinelrca.models.trace import ReasoningTrace, TraceEvent
 from sentinelrca.orchestrator.decision_store import DecisionStore
@@ -315,6 +316,7 @@ def run_package(
     if latest_decision is not None:
         status = DECISION_STATUS_MAP[latest_decision.action]
     human_gate = HumanGateInfo(
+        allowed_actions=gate_actions_for(remediation=state.remediation, is_false_alarm=is_fa),
         latest_decision=latest_decision,
         decision_history=decisions,
         chain_valid=decision_store.verify_chain(state.bundle.bundle_id),

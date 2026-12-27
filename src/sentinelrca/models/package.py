@@ -302,6 +302,18 @@ class HumanGateInfo(BaseModel):
     chain_valid: bool = True
 
 
+def gate_actions_for(
+    *,
+    remediation: RemediationProposal | None,
+    is_false_alarm: bool,
+) -> list[HumanAction]:
+    """Return allowed human-gate actions; block 'approve' on escalations, false alarms, and Outcome 01."""
+    if remediation is None or is_false_alarm or remediation.fix_type == "escalate":
+        return ["reject", "request_more_investigation"]
+    return ["approve", "reject", "request_more_investigation"]
+
+
+
 class ApprovalPackage(BaseModel):
     """Canonical decision-ready package emitted for every investigated incident."""
 

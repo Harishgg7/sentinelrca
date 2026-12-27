@@ -4,10 +4,10 @@ Four new synthetic cases exercised the behaviors in the [holdout inputs](../../s
 
 | Case | Saved offline run | Observed outcome |
 | --- | --- | --- |
-| R2-201 | [run-281b4bbc](R2-201/run-281b4bbc/) | Deduplicated the alert and cited the pre-failure memory change. Proposed restoring 2048Mi with Impact/Risks/Validation/Rollback and excluded the later debug change from the root cause. |
-| R2-202 | [run-6b1c2613](R2-202/run-6b1c2613/) | Missing logs and change history, 21% confidence, symptom only, no patch. |
-| R2-203 | [run-5b853c5f](R2-203/run-5b853c5f/) | False alarm after recovery, 87% confidence, no patch. |
-| R2-204 | [run-8cfe6c06](R2-204/run-8cfe6c06/) | The hypothesis records retain supporting and contradicting evidence. The diagnosis shows the symptom at 54% confidence and no patch. |
+| R2-201 | [run-fbaf1499](R2-201/run-fbaf1499/) | Deduplicated the alert and cited the pre-failure memory change. Proposed restoring 2048Mi with Impact/Risks/Validation/Rollback and excluded the later debug change from the root cause. |
+| R2-202 | [run-37276a6c](R2-202/run-37276a6c/) | Missing logs and change history, 39% confidence, symptom only, escalation (`approve` blocked; only `reject` or `request_more_investigation`), no patch. |
+| R2-203 | [run-1bbd5fdd](R2-203/run-1bbd5fdd/) | False alarm after recovery, 87% confidence, no patch. |
+| R2-204 | [run-917fdd5f](R2-204/run-917fdd5f/) | The hypothesis records retain supporting and contradicting evidence. The diagnosis shows the symptom at 54% confidence and escalates (`approve` blocked) without a patch. |
 
 ## Live Adaption
 

@@ -340,7 +340,7 @@ def render_approval_package_html(package: ApprovalPackage, trace: ReasoningTrace
   </section>
 
   {remediation_html}
-  <p class="body-p">Review: {_esc(p.human_gate.latest_decision.action.replace("_", " ") if p.human_gate.latest_decision else "pending")} · Status: <code class="mono">{_esc(p.status)}</code>{f' · Audit hash: <code class="mono">{_esc((p.human_gate.latest_decision.entry_hash or "")[:12])}</code> ({"chain verified" if p.human_gate.chain_valid else "chain mismatch"})' if p.human_gate.latest_decision else ""} · No changes applied.</p>
+  <p class="body-p">Review: {_esc(p.human_gate.latest_decision.action.replace("_", " ") if p.human_gate.latest_decision else "pending")} · Status: <code class="mono">{_esc(p.status)}</code> · Allowed actions: <code class="mono">{_esc(", ".join(p.human_gate.allowed_actions))}</code>{f' · Audit hash: <code class="mono">{_esc((p.human_gate.latest_decision.entry_hash or "")[:12])}</code> ({"chain verified" if p.human_gate.chain_valid else "chain mismatch"})' if p.human_gate.latest_decision else ""} · No changes applied.</p>
 
   <section class="section">
     <h2>Evidence catalog ({len(p.evidence_catalog)} redacted items)</h2>

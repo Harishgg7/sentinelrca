@@ -13,24 +13,24 @@ Team Tafuna Yatsura · SHAASTRA 2027 · Harish GG and Harshini Arun
 
 | Incident and run | Mode | Wall time | Model calls | Tool calls | Tokens |
 | --- | --- | --- | --- | --- | --- |
-| INC-001 · run-a25fed2b | Offline | 0.031 s | 0 | 12 | 0 |
-| INC-010 · run-54980f0d | Offline | 0.016 s | 0 | 11 | 0 |
-| INC-013 · run-7efd0e89 | Offline | 0.016 s | 0 | 14 | 0 |
+| INC-001 · run-d2f0f5c2 | Offline | 0.035 s | 0 | 12 | 0 |
+| INC-010 · run-146e3ae8 | Offline | 0.009 s | 0 | 11 | 0 |
+| INC-013 · run-1c157ac8 | Offline | 0.013 s | 0 | 14 | 0 |
 | DEMO-101 · run-896ee77b | Adaption | 26.766 s | 4 | 12 | 6,966 |
 | DEMO-102 · run-ab6415a7 | Adaption | 12.140 s | 5 | 14 | 4,505 |
 | DEMO-101 · run-fd65d3fa (earlier) | Adaption | 22.781 s | 3 | 20 | 5,028 |
 | DEMO-102 · run-74992877 (earlier) | Adaption | 19.547 s | 4 | 34 | 4,128 |
-| R2-201 · run-281b4bbc | Offline | 0.015 s | 0 | 12 | 0 |
-| R2-202 · run-6b1c2613 | Offline | 0.016 s | 0 | 14 | 0 |
-| R2-203 · run-5b853c5f | Offline | 0.016 s | 0 | 12 | 0 |
-| R2-204 · run-8cfe6c06 | Offline | 0.031 s | 0 | 14 | 0 |
+| R2-201 · run-fbaf1499 | Offline | 0.017 s | 0 | 12 | 0 |
+| R2-202 · run-37276a6c | Offline | 0.024 s | 0 | 14 | 0 |
+| R2-203 · run-1bbd5fdd | Offline | 0.009 s | 0 | 12 | 0 |
+| R2-204 · run-917fdd5f | Offline | 0.016 s | 0 | 14 | 0 |
 | R2-201 · run-2813f67e | Adaption | 56.750 s | 5 | 12 | 14,135 |
 | R2-201 · run-c1226037 | Adaption | 35.984 s | 3 | 12 | 10,788 |
 | R2-201 · run-86a84994 | Adaption | 91.985 s | 5 | 12 | 15,282 |
 
-The two earlier DEMO rehearsals are historical measurements without saved output snapshots.
+The seven offline rows reflect runs regenerated on the current codebase (`0.009`–`0.035 s`, `0` model calls, `0` tokens). The two earlier DEMO rehearsals are historical measurements without saved output snapshots, and the saved Adaption snapshots remain earlier captures pending live `.env` replay.
 
-Times are recorded wall clock. A reported 0.000 s reflects timer resolution. Model calls count completed requests, including capped responses. The first two R2-201 rehearsals fell back for diagnosis and remediation. In run-86a84994, three model findings passed the evidence checks. One planner request still reached its separate cap. The saved usage reports split input and completion tokens. All cases use synthetic data.
+Times are recorded wall clock. Model calls count completed requests, including capped responses. The first two R2-201 rehearsals fell back for diagnosis and remediation. In run-86a84994, three model findings passed the evidence checks. One planner request still reached its separate cap. The saved usage reports split input and completion tokens. All cases use synthetic data.
 
 ## Originality and attribution
 

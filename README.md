@@ -71,7 +71,7 @@ uv sync --locked --python 3.12
 SENTINELRCA_LLM_PROVIDER=offline SENTINELRCA_LLM_MODEL=offline-structural-v1 uv run sentinelrca run sample_inputs/INC-001.json
 ```
 
-Add `--stop-after diagnose` for Outcome 01. The CLI prints the new run directory under `artifacts/runs/INC-001/`. Compare the diagnosis and proposal with the [saved demo run](generated_outputs/INC-001/run-a25fed2b/). Run IDs and timestamps are generated at execution time. For a live Adaption replay, set the provider, model and local key as described below, then run `uv run sentinelrca run sample_inputs/DEMO-101.json` and `uv run sentinelrca run sample_inputs/DEMO-102.json`.
+Add `--stop-after diagnose` for Outcome 01. The CLI prints the new run directory under `artifacts/runs/INC-001/`. Compare the diagnosis and proposal with the [saved demo run](generated_outputs/INC-001/run-d2f0f5c2/) (`0.035 s` wall time, `0` model calls, `12` tool calls, `0` tokens). Run IDs and timestamps are generated at execution time. For a live Adaption replay, set the provider, model and local key as described below, then run `uv run sentinelrca run sample_inputs/DEMO-101.json`, `uv run sentinelrca run sample_inputs/DEMO-102.json`, and `uv run sentinelrca run synthetic_incidents/bundles/INC-006.json`.
 
 ## Manual CLI Usage
 
@@ -162,7 +162,7 @@ On our own labeled synthetic fixtures, offline classification matched **14/14 st
 - Tools read the supplied bundle and, when configured, local Git. Live production telemetry ingestion and remediation execution are outside the current scope.
 - Evidence checks cover the fields and predicates defined by the playbook. Thin or conflicting observations can leave a hypothesis inconclusive.
 - Evidence IDs, line numbers, and component matches help ground a finding. A reviewer still needs to judge whether the cited records support the claim.
-- The confidence score has no calibration against production incidents. Pattern-based redaction and prompt-injection detection will always miss some phrasings and will never catch every wording (e.g., novel prose formats or unlabeled values); defense-in-depth relies on `<untrusted_data>` fencing, read-only tool enforcement, citation checks, and the human approval gate (`APPROVED_NOT_APPLIED`, `REJECTED`, `MORE_INVESTIGATION_REQUESTED`) so neither flagged nor unflagged logs can trigger any action.
+- The confidence score has no calibration against production incidents. Pattern-based redaction and prompt-injection detection will always miss some phrasings and will never catch every wording (e.g., novel prose formats or unlabeled values); defense-in-depth relies on `<untrusted_data>` fencing, read-only tool enforcement, citation checks, and the human approval gate (`APPROVED_NOT_APPLIED`, `REJECTED`, `MORE_INVESTIGATION_REQUESTED`, with `approve` blocked on escalations, false alarms, and Outcome 01 runs) so neither flagged nor unflagged logs can trigger any action.
 
 ## Demo Walkthrough
 

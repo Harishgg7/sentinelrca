@@ -52,7 +52,7 @@ The loader discovers the file automatically. Existing tools and checks can be re
 | Prompt injection | Pattern-based flagging and untrusted-data fencing. Flagged evidence is excluded from hypothesis checks and diagnosis citations. |
 | Evidence checks | Citations resolve to retrieved evidence. Model findings use nonempty numbered lines. Root and symptom links are checked for component relevance (including touched Git paths), and later changes cannot explain earlier faults. |
 | Patch validation | Proposed diffs are applied in memory only and syntax-checked (JSON/Avro, YAML, Python AST) against captured snapshots or read-only local Git paths. |
-| Human review | A reviewer can approve (`APPROVED_NOT_APPLIED`), reject (`REJECTED`) or send back (`MORE_INVESTIGATION_REQUESTED`). Decisions are SHA-256 hash-chained and verified; proposals stay unapplied after approval. |
+| Human review | A reviewer can approve (`APPROVED_NOT_APPLIED`), reject (`REJECTED`) or send back (`MORE_INVESTIGATION_REQUESTED`). Decisions are SHA-256 hash-chained and verified; proposals stay unapplied after approval, while escalations (`fix_type == "escalate"`), false alarms and Outcome 01 runs block `approve` and allow only `reject` or `request_more_investigation`. |
 | Budgets | Defaults are 40 tool calls, 20 model requests, 120,000 tokens and 900 seconds. Automatic re-investigation is bounded. |
 
 ## Confidence and limitations
