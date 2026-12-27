@@ -349,39 +349,146 @@ def filter_contextual_risks(
 
 def _build_risk_assessment(text: str, fix_type: str, patch_strategy: str | None) -> RiskAssessment:
     low = text.lower()
-    if any(tok in low for tok in ("outage", "widen", "blast radius", "unverified", "data loss", "violate", "unauthorized", "policy", "corrupt")):
-        likelihood = "low" if fix_type == "permission_change" else "medium"
-        impact = "high"
-        mitigation = (
-            "Verify least-privilege scope in staging before promoting the policy binding."
-            if fix_type == "permission_change"
-            else "Validate on a single staging partition or canary target first and halt immediately on error."
-        )
-    elif any(tok in low for tok in ("cost", "compute", "storage", "overhead", "spend")):
-        likelihood = "low"
-        impact = "low"
-        mitigation = "Scope the setting strictly to the affected job/schema and review resource utilization after 24h."
-    elif any(tok in low for tok in ("spike", "load", "backfill", "throttle", "rate", "ttl", "cache")):
-        likelihood = "medium"
-        impact = "medium"
-        mitigation = "Replay affected partitions in bounded batches with rate/concurrency caps enabled."
-    elif any(tok in low for tok in ("partial", "stale", "delay", "handoff", "quarantin", "miss")):
-        likelihood = "medium"
-        impact = "medium"
-        mitigation = "Notify downstream owners and verify SLA freshness recovery across two consecutive runs."
-    elif fix_type == "permission_change":
-        likelihood = "low"
-        impact = "high"
-        mitigation = "Verify least-privilege scope in staging before promoting the policy binding."
-    elif patch_strategy == "forward_fix":
-        likelihood = "low"
-        impact = "medium"
-        mitigation = "Test both legacy and new consumers against a staging payload before rollout."
+    if any(tok in low for tok in ("ca chain", "ca certificates", "intermediate", "key pair", "trust validation")):
+        likelihood, impact = "medium", "high"
+        mitigation = "Verify the complete intermediate CA chain and key pair match against a staging TLS endpoint before rotating."
+    elif any(tok in low for tok in ("cached tls", "secret handle", "old credential", "graceful reload", "reloaded cleanly")):
+        likelihood, impact = "medium", "medium"
+        mitigation = "Perform a controlled rolling worker reload after credential rotation and confirm fresh TLS/auth handshakes succeed."
+    elif any(tok in low for tok in ("unverified files", "wal,", "wal ", "checkpoint data", "deleting")):
+        likelihood, impact = "medium", "high"
+        mitigation = "Archive candidate files to temporary backup storage and confirm no open WAL or checkpoint handle uses them before deletion."
+    elif any(tok in low for tok in ("persistent storage", "volume reconciliation", "disk", "filesystem", "volume")):
+        likelihood, impact = "low", "low"
+        mitigation = "Verify host volume quotas, storage budget alerts, and filesystem mount health before expanding disk capacity."
+    elif any(tok in low for tok in ("dns ttl", "resolver cache", "failover delay")):
+        likelihood, impact = "medium", "medium"
+        mitigation = "Flush or lower resolver cache entries during cutover and verify host lookup resolution from worker nodes."
+    elif any(tok in low for tok in ("firewall", "endpoint routing", "network policy", "vpc")):
+        likelihood, impact = "low", "high"
+        mitigation = "Have a network/security owner review the minimal ingress or egress rule change and test connectivity in staging first."
+    elif any(tok in low for tok in ("speculative", "unverified fix", "widening the outage")):
+        likelihood, impact = "high", "high"
+        mitigation = "Hold production mutations until missing logs, configs, or diffs are collected and re-investigated."
+    elif any(tok in low for tok in ("handoff", "slow to acknowledge")):
+        likelihood, impact = "medium", "low"
+        mitigation = "Attach the evidence ledger and targeted diagnostic checklist directly to the escalation."
+    elif fix_type == "permission_change" or any(tok in low for tok in ("least-privilege", "iam", "policy", "unauthorized")):
+        likelihood, impact = "low", "high"
+        mitigation = "Verify least-privilege IAM scope in staging before promoting the policy binding."
+    elif any(tok in low for tok in ("rate-limit", "429", "throttl", "queued retries", "concurrency")):
+        likelihood, impact = "medium", "medium"
+        mitigation = "Stagger backlog replay in bounded batches with concurrency caps and exponential backoff enabled."
+    elif any(tok in low for tok in ("cost", "compute", "spend", "slot", "reservation")):
+        likelihood, impact = "low", "low"
+        mitigation = "Scope capacity adjustments strictly to the affected workload and monitor utilization and cloud spend for 24 hours."
+    elif any(tok in low for tok in ("outage", "widen", "blast radius", "unverified", "data loss", "violate", "corrupt")):
+        likelihood, impact = "medium", "high"
+        mitigation = "Validate on a single staging workload or canary target first and halt immediately on error."
+    elif patch_strategy == "forward_fix" or any(tok in low for tok in ("partial", "legacy", "consumer")):
+        likelihood, impact = ("low" if patch_strategy == "forward_fix" else "medium"), "medium"
+        mitigation = "Test both legacy and updated consumers against staging payloads and notify downstream owners before rollout."
+    elif any(tok in low for tok in ("spike", "load", "backfill", "stale", "delay", "quarantin", "miss")):
+        likelihood, impact = "medium", "medium"
+        mitigation = "Replay affected batches cleanly in bounded windows and verify SLA recovery across two consecutive runs."
     else:
-        likelihood = "medium"
-        impact = "medium"
-        mitigation = "Verify the change in staging first and execute the rollback plan if metrics regress."
+        likelihood, impact = "medium", "medium"
+        mitigation = "Verify the change in staging first and execute the rollback plan immediately if metrics regress."
     return RiskAssessment(description=text, likelihood=likelihood, impact=impact, mitigation=mitigation)
+
+
+def _tailor_uncertain_diagnostic_plan(
+    *,
+    bundle: IncidentBundle,
+    fault_corpus: str,
+    first_component: str,
+    impacted: list[str],
+) -> tuple[str, str, list[str]] | None:
+    """Provide error-specific host/port/schema/lock/pool/heap checks when telemetry is incomplete."""
+    sla_steps = _sla_validation_steps(bundle, impacted)
+    if re.search(
+        r"\b(?:connection[\s_-]?refused|econnrefused|connection[\s_-]?timed[\s_-]?out|etimedout|"
+        r"network[\s_-]?unreachable|host[\s_-]?unreachable)\b",
+        fault_corpus,
+        re.I,
+    ):
+        return (
+            f"Check host, port, listener health, and firewall rules for {first_component}",
+            (
+                f"Connectivity errors on {first_component} lack change or configuration history to confirm a patch. "
+                "Verify the target host and port, confirm the destination service is listening, check DNS resolution, "
+                "and inspect firewall or security-group rules while gathering missing telemetry."
+            ),
+            [
+                f"Verify target host, port TCP reachability, DNS resolution, and firewall/security-group rules for {first_component}.",
+                "Confirm the destination service process is running and attach recent config/network change logs.",
+                *sla_steps,
+            ],
+        )
+    if re.search(
+        r"\b(?:(?:column|relation|table|field)\b[^\n]{0,80}\b(?:does not exist|not found|missing|unknown|undefined)|"
+        r"no such (?:column|table|field)|(?:unknown|undefined|missing|dropped)\s+(?:column|field|relation)|"
+        r"(?:a\s+)?renamed\s+(?:field|column))\b",
+        fault_corpus,
+        re.I,
+    ):
+        return (
+            f"Check table/column schema, DDL migrations, and field mappings on {first_component}",
+            (
+                f"Missing column/relation or renamed-field errors on {first_component} lack source schema profiles and migration diffs. "
+                "Inspect the destination table schema, recent DDL migrations, and producer-consumer column mappings before modifying queries."
+            ),
+            [
+                f"Inspect target table/column definitions and recent DDL migrations referenced by {first_component}.",
+                "Compare producer schema fields against consumer SQL queries for dropped or renamed columns.",
+                *sla_steps,
+            ],
+        )
+    if re.search(r"\b(?:deadlock(?:\s+detected)?|lock[\s_-]?wait\s+timeout|serialization\s+failure)\b", fault_corpus, re.I):
+        return (
+            f"Inspect concurrent transactions, lock-wait graphs, and query order on {first_component}",
+            (
+                f"Database deadlock or lock-wait errors on {first_component} indicate competing concurrent transactions without change/run context. "
+                "Inspect database lock-wait graphs, conflicting lock acquisition order, and overlapping job schedules."
+            ),
+            [
+                f"Inspect database lock-wait traces and active concurrent queries overlapping with {first_component}.",
+                "Check lock acquisition ordering, batch schedule overlap, and deadlock retry settings.",
+                *sla_steps,
+            ],
+        )
+    if re.search(
+        r"\b(?:too\s+many\s+(?:connections|clients)|remaining\s+connection\s+slots|"
+        r"connection\s+pool\s+(?:exhausted|full|timeout|starved))\b",
+        fault_corpus,
+        re.I,
+    ):
+        return (
+            f"Check active connections, max_connections, and pool settings on {first_component}",
+            (
+                f"Connection saturation errors on {first_component} lack config diffs or connection metrics. "
+                "Inspect active and idle connection counts against server max_connections and client pool_size limits, and audit connection leaks."
+            ),
+            [
+                f"Inspect active/idle DB sessions vs max_connections and client pool_size limits for {first_component}.",
+                "Audit unclosed connections, worker fanout, and any undocumented config changes.",
+                *sla_steps,
+            ],
+        )
+    if re.search(r"\b(?:outofmemoryerror|java\s+heap\s+space|heap\s+space)\b", fault_corpus, re.I):
+        return (
+            f"Check JVM heap limit (-Xmx), container memory cap, and batch size on {first_component}",
+            (
+                f"Java heap exhaustion on {first_component} lacks JVM config snapshots or batch run metrics. "
+                "Inspect JVM -Xmx/-Xms settings, worker container memory limits, GC logs or heap dumps, and input partition sizes."
+            ),
+            [
+                f"Inspect JVM -Xmx/-Xms settings, container memory caps, and GC/heap diagnostics on {first_component}.",
+                "Compare current input batch size and data volume against healthy historical runs.",
+                *sla_steps,
+            ],
+        )
+    return None
 
 
 def _sla_validation_steps(bundle: IncidentBundle, impacted: list[str]) -> list[str]:
@@ -1200,17 +1307,38 @@ class OfflineStructuralAnalyzer:
             )
 
         if is_uncertain:
-            return RemediationProposal(
-                fix_type="escalate",
-                patch_strategy="manual_action",
-                title="Gather missing telemetry before proposing a patch",
-                target_repository=bundle.metadata.repository,
-                target_file=None,
-                change_description=(
+            fault_corpus = "\n".join(
+                ev.content
+                for ev in ledger.items
+                if not ev.injection_flagged and ev.source_type in {"log", "run_metadata", "alert"}
+            )
+            tailored = _tailor_uncertain_diagnostic_plan(
+                bundle=bundle,
+                fault_corpus=fault_corpus,
+                first_component=first_component,
+                impacted=impacted,
+            )
+            esc_title, esc_desc, esc_validation = tailored or (
+                "Gather missing telemetry before proposing a patch",
+                (
                     "Evidence is incomplete, so proposing a code or config change would be guesswork. "
                     "Escalate to the owning engineer and request corroborating evidence."
                     + (" Missing: " + "; ".join(missing_evidence[:3]) if missing_evidence else "")
                 ),
+                [
+                    "Attach missing upstream logs, config snapshots, or diffs.",
+                    "Re-run SentinelRCA to verify root cause before changing anything.",
+                ],
+            )
+            if tailored and missing_evidence:
+                esc_desc = f"{esc_desc} Missing: {'; '.join(missing_evidence[:3])}"
+            return RemediationProposal(
+                fix_type="escalate",
+                patch_strategy="manual_action",
+                title=esc_title,
+                target_repository=bundle.metadata.repository,
+                target_file=None,
+                change_description=esc_desc,
                 justification=(
                     "Critical telemetry is missing or contradictory, so escalating to the owning team protects production "
                     "from an unverified change."
@@ -1231,24 +1359,19 @@ class OfflineStructuralAnalyzer:
                     is_uncertain=True,
                 ),
                 risks=[
-                    RiskAssessment(
-                        description="A speculative patch without upstream logs/diffs risks widening the outage.",
-                        likelihood="high",
-                        impact="high",
-                        mitigation="Hold any mutation until missing logs/diffs are collected and re-investigated.",
+                    _build_risk_assessment(
+                        "A speculative patch without upstream logs/diffs risks widening the outage.",
+                        "escalate",
+                        "manual_action",
                     ),
-                    RiskAssessment(
-                        description="Escalation adds brief handoff time.",
-                        likelihood="medium",
-                        impact="low",
-                        mitigation="Attach the collected evidence ledger and recommended checks directly to the escalation.",
+                    _build_risk_assessment(
+                        "Escalation adds brief handoff time.",
+                        "escalate",
+                        "manual_action",
                     ),
                 ],
                 impacted_components=impacted,
-                validation_plan=[
-                    "Attach missing upstream logs, config snapshots, or diffs.",
-                    "Re-run SentinelRCA to verify root cause before changing anything.",
-                ],
+                validation_plan=esc_validation,
                 rollback_plan=["No change proposed or applied."],
                 supporting_evidence_ids=[ev.evidence_id for ev in ledger.items[:3]],
             )

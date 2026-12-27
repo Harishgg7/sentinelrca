@@ -66,7 +66,7 @@ def run_incident(
         simulate_write_trap=simulate_write_trap,
     )
     console.print(f"[bold cyan]{pkg.summary.headline}[/bold cyan]")
-    console.print(f"  Status: [yellow]{pkg.status}[/yellow] | Outcome: {pkg.outcome_level}")
+    console.print(f"  Status: [yellow]{pkg.status}[/yellow] | Scope: {'Level 1' if pkg.outcome_level == 'outcome_01' else 'Level 2'}")
     console.print(f"  Class: {pkg.detection.failure_class} ({pkg.detection.playbook_used})")
     console.print(f"  Confidence: {pkg.summary.confidence:.2f} ({pkg.summary.confidence_label})")
     console.print(f"  Loops recorded: {len(pkg.investigation.loop_history)} | Trace events: {len(trace.events)}")

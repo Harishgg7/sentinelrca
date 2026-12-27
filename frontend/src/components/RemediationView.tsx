@@ -13,10 +13,10 @@ export const RemediationView: React.FC<Props> = ({ pkg, onInspectEvidence }) => 
     return (
       <div className="border-l-2 border-[var(--border-strong)] bg-[var(--bg-subtle)] p-5 text-sm">
         <div className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[var(--text)]">
-          Outcome 01 Scope — Stopped After Diagnosis
+          Level 1 Scope — Stopped After Diagnosis
         </div>
         <p className="mt-1.5 text-xs text-[var(--text-secondary)]">
-          This run used <code>--stop-after diagnose</code>. Switch the mode selector in the top bar to Outcome 02 and re-run to inspect the proposed non-applied remediation patch.
+          This run used <code>--stop-after diagnose</code>. Switch the mode selector in the top bar to Level 2 and re-run to inspect the proposed non-applied remediation patch.
         </p>
       </div>
     );

@@ -27,6 +27,10 @@ domain_keywords:
   - deployment
   - rollout
   - parameter
+  - too many connections
+  - too many clients
+  - connection limit
+  - max_connections
 signal_indicators:
   - Config or infrastructure change directly precedes onset of errors or resource saturation
   - Effective configuration snapshot contains risky/mismatched parameter value vs baseline

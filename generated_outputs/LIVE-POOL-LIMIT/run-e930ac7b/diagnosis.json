@@ -1,0 +1,477 @@
+{
+  "schema_version": "1.0.0",
+  "incident_id": "LIVE-POOL-LIMIT",
+  "run_id": "run-e930ac7b",
+  "status": "AWAITING_HUMAN_APPROVAL",
+  "summary": {
+    "headline": "[SEV2] Infrastructure or Configuration Changes in db_pool_service",
+    "what_went_wrong": "checkout_api fired critical alert ALT-L1 at 10:15Z reporting request failures after losing its upstream feed.",
+    "where_it_happened": "Origin: db_pool_service \u2192 Alerted: checkout_api (1 downstream impacted)",
+    "why_it_happened": "Change CHG-L1 at 10:00Z cut db_pool_service pool_size from 40 to 2 in config/db.yaml, shrinking connection capacity far below demand.",
+    "recommended_action": "Restore db_pool_service pool_size to validated baseline (40) in config/db.yaml (PROPOSED \u2014 NOT APPLIED)",
+    "confidence": 0.646,
+    "confidence_label": "medium",
+    "is_false_alarm": false
+  },
+  "initial_signal": [
+    {
+      "evidence_id": "EV-001",
+      "source_type": "alert",
+      "source_ref": "ALT-L1",
+      "timestamp": "2026-12-23T10:15:00Z",
+      "component": "checkout_api",
+      "content": "Alert ALT-L1 [critical] on checkout_api at 2026-12-23T10:15:00Z: Service degraded \u2014 Requests failing on checkout_api.",
+      "sha256": "2e80306f3090240b",
+      "redactions_applied": 0,
+      "injection_flagged": false,
+      "untrusted": true,
+      "metric_readings": null
+    }
+  ],
+  "detection": {
+    "is_real_incident": true,
+    "is_false_alarm": false,
+    "false_alarm_reason": null,
+    "grouped_alert_ids": [
+      "ALT-L1"
+    ],
+    "duplicate_alert_ids": [],
+    "suppressed_noise_ids": [],
+    "failure_class": "Infrastructure or Configuration Changes",
+    "failure_class_id": "infra_config_change",
+    "playbook_used": "infra_config_change",
+    "is_fallback_playbook": false,
+    "classification_score": 0.88,
+    "classification_rationale": "Selected 'Infrastructure or Configuration Changes' (score 0.88): keyword hits (3): config, pool, connection pool; config_change/infra_change record present; connection pool / max_connections exhaustion detected",
+    "severity": "SEV2",
+    "severity_justification": "Assigned SEV2 based on SLA impact (at risk/none), 1 downstream impacted component(s), and 1 correlated alert(s).",
+    "sla_impact": "No SLA breach recorded in bundle.",
+    "first_affected_component": "db_pool_service",
+    "alerted_components": [
+      "checkout_api"
+    ],
+    "downstream_impacted": [
+      "checkout_api"
+    ]
+  },
+  "dependencies": {
+    "upstream_nodes": [],
+    "first_affected_node": "db_pool_service",
+    "alerted_nodes": [
+      "checkout_api"
+    ],
+    "downstream_nodes": [
+      "checkout_api"
+    ],
+    "blast_radius_score": 1.0
+  },
+  "timeline": [
+    {
+      "timestamp": "2026-12-23T10:00:00Z",
+      "component": "db_pool_service",
+      "category": "change",
+      "summary": "Change CHG-L1 [config_change] at 2026-12-23T10:00:00Z on db_pool_service by ci-bot: Adjusted resource limit | file=config/db.yaml",
+      "evidence_id": "EV-005",
+      "is_key_event": true
+    },
+    {
+      "timestamp": "2026-12-23T10:08:00Z",
+      "component": "db_pool_service",
+      "category": "run",
+      "summary": "Run RUN-POOL-1 pipeline=db_pool_service component=db_pool_service status=failed started=2026-12-23T10:08:00Z ended=2026-12-23T10:10:00Z duration_s=None (baseline=Nones) retries=0 r",
+      "evidence_id": "EV-002",
+      "is_key_event": true
+    },
+    {
+      "timestamp": "2026-12-23T10:10:00Z",
+      "component": "db_pool_service",
+      "category": "log",
+      "summary": "[ERROR] 2026-12-23T10:10:00Z (db_pool_service/application): FATAL: connection pool exhausted after 5000ms wait",
+      "evidence_id": "EV-004",
+      "is_key_event": true
+    },
+    {
+      "timestamp": "2026-12-23T10:15:00Z",
+      "component": "checkout_api",
+      "category": "alert",
+      "summary": "Alert ALT-L1 [critical] on checkout_api at 2026-12-23T10:15:00Z: Service degraded \u2014 Requests failing on checkout_api.",
+      "evidence_id": "EV-001",
+      "is_key_event": true
+    }
+  ],
+  "investigation_steps": [
+    {
+      "event_id": "TR-001",
+      "stage": "observe_detect",
+      "event_type": "stage_enter",
+      "summary": "Starting Stage 1: Observe & Detect",
+      "timestamp": "2026-12-27T17:12:12.579486+00:00"
+    },
+    {
+      "event_id": "TR-002",
+      "stage": "investigate",
+      "event_type": "tool_call",
+      "summary": "Called read-only tool 'list_alerts' \u2192 1 evidence item(s)",
+      "timestamp": "2026-12-27T17:12:12.579486+00:00"
+    },
+    {
+      "event_id": "TR-003",
+      "stage": "investigate",
+      "event_type": "tool_call",
+      "summary": "Called read-only tool 'get_run_metadata' \u2192 1 evidence item(s)",
+      "timestamp": "2026-12-27T17:12:12.580498+00:00"
+    },
+    {
+      "event_id": "TR-004",
+      "stage": "investigate",
+      "event_type": "tool_call",
+      "summary": "Called read-only tool 'get_lineage_graph' \u2192 1 evidence item(s)",
+      "timestamp": "2026-12-27T17:12:12.580498+00:00"
+    },
+    {
+      "event_id": "TR-005",
+      "stage": "investigate",
+      "event_type": "tool_call",
+      "summary": "Called read-only tool 'query_logs' \u2192 1 evidence item(s)",
+      "timestamp": "2026-12-27T17:12:12.580498+00:00"
+    },
+    {
+      "event_id": "TR-006",
+      "stage": "investigate",
+      "event_type": "tool_call",
+      "summary": "Called read-only tool 'get_change_history' \u2192 1 evidence item(s)",
+      "timestamp": "2026-12-27T17:12:12.581503+00:00"
+    },
+    {
+      "event_id": "TR-007",
+      "stage": "investigate",
+      "event_type": "tool_call",
+      "summary": "Called read-only tool 'sample_source_data' \u2192 0 evidence item(s)",
+      "timestamp": "2026-12-27T17:12:12.581503+00:00"
+    },
+    {
+      "event_id": "TR-009",
+      "stage": "investigate",
+      "event_type": "stage_enter",
+      "summary": "Starting Stage 2: Investigate (iteration #0, playbook=infra_config_change)",
+      "timestamp": "2026-12-27T17:12:12.582503+00:00"
+    },
+    {
+      "event_id": "TR-010",
+      "stage": "investigate",
+      "event_type": "tool_selected",
+      "summary": "Selected read_config (config). Model chose 'config' (read_config) based on prior evidence.",
+      "timestamp": "2026-12-27T17:12:28.703711+00:00"
+    },
+    {
+      "event_id": "TR-011",
+      "stage": "investigate",
+      "event_type": "tool_call",
+      "summary": "Called read-only tool 'read_config' \u2192 0 evidence item(s)",
+      "timestamp": "2026-12-27T17:12:28.703711+00:00"
+    },
+    {
+      "event_id": "TR-012",
+      "stage": "investigate",
+      "event_type": "tool_selected",
+      "summary": "Selected git_diff_readonly (git_diff). Model chose 'git_diff' (git_diff_readonly) based on prior evidence.",
+      "timestamp": "2026-12-27T17:12:43.186472+00:00"
+    },
+    {
+      "event_id": "TR-013",
+      "stage": "investigate",
+      "event_type": "tool_call",
+      "summary": "Called read-only tool 'git_diff_readonly' \u2192 0 evidence item(s)",
+      "timestamp": "2026-12-27T17:12:43.186472+00:00"
+    },
+    {
+      "event_id": "TR-014",
+      "stage": "investigate",
+      "event_type": "tool_selected",
+      "summary": "Selected query_logs (log). Model chose 'log' (query_logs) based on prior evidence.",
+      "timestamp": "2026-12-27T17:12:53.319900+00:00"
+    },
+    {
+      "event_id": "TR-015",
+      "stage": "investigate",
+      "event_type": "tool_call",
+      "summary": "Called read-only tool 'query_logs' \u2192 1 evidence item(s)",
+      "timestamp": "2026-12-27T17:12:53.320899+00:00"
+    },
+    {
+      "event_id": "TR-016",
+      "stage": "investigate",
+      "event_type": "tool_selected",
+      "summary": "Selected git_log_readonly (git_log). Collecting supplemental 'git_log' telemetry.",
+      "timestamp": "2026-12-27T17:12:53.321899+00:00"
+    },
+    {
+      "event_id": "TR-017",
+      "stage": "investigate",
+      "event_type": "tool_call",
+      "summary": "Called read-only tool 'git_log_readonly' \u2192 0 evidence item(s)",
+      "timestamp": "2026-12-27T17:12:53.321899+00:00"
+    },
+    {
+      "event_id": "TR-018",
+      "stage": "investigate",
+      "event_type": "tool_selected",
+      "summary": "Selected get_metrics (metric). Collecting supplemental 'metric' telemetry.",
+      "timestamp": "2026-12-27T17:12:53.325900+00:00"
+    },
+    {
+      "event_id": "TR-019",
+      "stage": "investigate",
+      "event_type": "tool_call",
+      "summary": "Called read-only tool 'get_metrics' \u2192 0 evidence item(s)",
+      "timestamp": "2026-12-27T17:12:53.326895+00:00"
+    },
+    {
+      "event_id": "TR-020",
+      "stage": "investigate",
+      "event_type": "tool_selected",
+      "summary": "Selected search_past_incidents (past_incident). Collecting supplemental 'past_incident' telemetry.",
+      "timestamp": "2026-12-27T17:12:53.327899+00:00"
+    },
+    {
+      "event_id": "TR-021",
+      "stage": "investigate",
+      "event_type": "tool_call",
+      "summary": "Called read-only tool 'search_past_incidents' \u2192 0 evidence item(s)",
+      "timestamp": "2026-12-27T17:12:53.327899+00:00"
+    },
+    {
+      "event_id": "TR-024",
+      "stage": "investigate",
+      "event_type": "hypothesis_updated",
+      "summary": "Hypothesis H_CFG_PARAM \u2192 CONFIRMED (score=0.78)",
+      "timestamp": "2026-12-27T17:12:53.330899+00:00"
+    },
+    {
+      "event_id": "TR-025",
+      "stage": "investigate",
+      "event_type": "hypothesis_updated",
+      "summary": "Hypothesis H_CFG_DRIFT \u2192 INCONCLUSIVE (score=0.15)",
+      "timestamp": "2026-12-27T17:12:53.331898+00:00"
+    },
+    {
+      "event_id": "TR-027",
+      "stage": "diagnose",
+      "event_type": "stage_enter",
+      "summary": "Starting Stage 3: Diagnose (iteration #0)",
+      "timestamp": "2026-12-27T17:12:53.332895+00:00"
+    },
+    {
+      "event_id": "TR-029",
+      "stage": "diagnose",
+      "event_type": "verification_check",
+      "summary": "Accepted 3 model finding(s) with numbered evidence citations.",
+      "timestamp": "2026-12-27T17:13:14.316138+00:00"
+    },
+    {
+      "event_id": "TR-030",
+      "stage": "diagnose",
+      "event_type": "verification_check",
+      "summary": "EvidenceVerifier: 3/3 causal link(s) verified, confidence=0.65, uncertain=False",
+      "timestamp": "2026-12-27T17:13:14.317134+00:00"
+    },
+    {
+      "event_id": "TR-032",
+      "stage": "recommend",
+      "event_type": "stage_enter",
+      "summary": "Starting Stage 4: Recommend Remediation",
+      "timestamp": "2026-12-27T17:13:14.318141+00:00"
+    },
+    {
+      "event_id": "TR-035",
+      "stage": "package",
+      "event_type": "stage_enter",
+      "summary": "Starting Stage 5: Prepare Approval Package",
+      "timestamp": "2026-12-27T17:13:47.805476+00:00"
+    }
+  ],
+  "sources_consulted": [
+    "alert",
+    "change",
+    "lineage",
+    "log",
+    "run_metadata"
+  ],
+  "hypotheses": [
+    {
+      "hypothesis_id": "H_CFG_PARAM",
+      "statement": "A configuration or infrastructure parameter change in db_pool_service constrained capacity, altered routing, or broke runtime behavior.",
+      "origin_playbook": "infra_config_change",
+      "status": "confirmed",
+      "score": 0.775,
+      "supporting_evidence_ids": [
+        "EV-005",
+        "EV-004",
+        "EV-002"
+      ],
+      "refuting_evidence_ids": [],
+      "rationale": "Supporting observations: config matches change (EV-005, EV-004, EV-002).",
+      "opened_in_iteration": 0,
+      "closed_in_iteration": 0
+    },
+    {
+      "hypothesis_id": "H_CFG_DRIFT",
+      "statement": "Environment configuration drifted between deployment target and application expectations.",
+      "origin_playbook": "infra_config_change",
+      "status": "inconclusive",
+      "score": 0.15,
+      "supporting_evidence_ids": [],
+      "refuting_evidence_ids": [],
+      "rationale": "No retrieved observation supports or contradicts this hypothesis.",
+      "opened_in_iteration": 0,
+      "closed_in_iteration": null
+    }
+  ],
+  "diagnosis": {
+    "conclusion": "confirmed",
+    "symptom_summary": "checkout_api fired critical alert ALT-L1 at 10:15Z reporting request failures after losing its upstream feed.",
+    "root_cause_summary": "Change CHG-L1 at 10:00Z cut db_pool_service pool_size from 40 to 2 in config/db.yaml, shrinking connection capacity far below demand.",
+    "causal_chain": [
+      {
+        "step": 1,
+        "role": "root_cause",
+        "component": "db_pool_service",
+        "description": "Change CHG-L1 at 10:00Z cut db_pool_service pool_size from 40 to 2 in config/db.yaml, shrinking connection capacity far below demand.",
+        "evidence_ids": [
+          "EV-005"
+        ],
+        "verified": true,
+        "verification_note": "Citation and component checked."
+      },
+      {
+        "step": 2,
+        "role": "propagation",
+        "component": "checkout_api",
+        "description": "With only 2 pool slots, db_pool_service could not obtain connections within the wait timeout and its run failed, breaking the feed into checkout_api.",
+        "evidence_ids": [
+          "EV-003"
+        ],
+        "verified": true,
+        "verification_note": "Unrelated citations removed: EV-004, EV-002"
+      },
+      {
+        "step": 3,
+        "role": "symptom",
+        "component": "checkout_api",
+        "description": "checkout_api fired critical alert ALT-L1 at 10:15Z reporting request failures after losing its upstream feed.",
+        "evidence_ids": [
+          "EV-001"
+        ],
+        "verified": true,
+        "verification_note": "Citation and component checked."
+      }
+    ],
+    "evidence_ids_cited": [
+      "EV-001",
+      "EV-003",
+      "EV-005"
+    ],
+    "confirmed_findings": [
+      "Step 1 (root_cause, db_pool_service): Change CHG-L1 at 10:00Z cut db_pool_service pool_size from 40 to 2 in config/db.yaml, shrinking connection capacity far below demand. [EV-005]",
+      "Step 2 (propagation, checkout_api): With only 2 pool slots, db_pool_service could not obtain connections within the wait timeout and its run failed, breaking the feed into checkout_api. [EV-003]",
+      "Step 3 (symptom, checkout_api): checkout_api fired critical alert ALT-L1 at 10:15Z reporting request failures after losing its upstream feed. [EV-001]",
+      "H_CFG_PARAM: Supporting observations: config matches change (EV-005, EV-004, EV-002)."
+    ],
+    "open_assumptions": [
+      "Unproven hypothesis H_CFG_DRIFT: Environment configuration drifted between deployment target and application expectations."
+    ],
+    "verification_warnings": [
+      "Causal step 2 cited unrelated evidence ID 'EV-004'.",
+      "Causal step 2 cited unrelated evidence ID 'EV-002'."
+    ],
+    "confidence_breakdown": {
+      "raw_score": 0.806,
+      "final_score": 0.646,
+      "evidence_coverage": 0.833,
+      "source_diversity": 1.0,
+      "hypothesis_separation": 0.825,
+      "verification_pass_rate": 0.6,
+      "penalties": [
+        "Verification warnings (2): -0.16"
+      ]
+    },
+    "honest_uncertainty": {
+      "is_uncertain": false,
+      "reason": null,
+      "missing_evidence": [],
+      "recommended_next_checks": []
+    }
+  },
+  "limitations": [
+    "Confidence score is a heuristic and is not calibrated against production incidents.",
+    "Pattern-based redaction and prompt-injection detection will always miss some phrasings and will never catch every wording (e.g., novel prose formats or unlabeled secret values); defense-in-depth relies on <untrusted_data> fencing, read-only tool enforcement, and the mandatory human gate so neither flagged nor unflagged logs can trigger any action.",
+    "Tools operate strictly read-only over the supplied incident bundle and optional local Git."
+  ],
+  "evidence_catalog": [
+    {
+      "evidence_id": "EV-001",
+      "source_type": "alert",
+      "source_ref": "ALT-L1",
+      "timestamp": "2026-12-23T10:15:00Z",
+      "component": "checkout_api",
+      "content": "Alert ALT-L1 [critical] on checkout_api at 2026-12-23T10:15:00Z: Service degraded \u2014 Requests failing on checkout_api.",
+      "sha256": "2e80306f3090240b",
+      "redactions_applied": 0,
+      "injection_flagged": false,
+      "untrusted": true,
+      "metric_readings": null
+    },
+    {
+      "evidence_id": "EV-002",
+      "source_type": "run_metadata",
+      "source_ref": "RUN-POOL-1",
+      "timestamp": "2026-12-23T10:08:00Z",
+      "component": "db_pool_service",
+      "content": "Run RUN-POOL-1 pipeline=db_pool_service component=db_pool_service status=failed started=2026-12-23T10:08:00Z ended=2026-12-23T10:10:00Z duration_s=None (baseline=Nones) retries=0 rows=None/None sla_min=None | error=FATAL: connection pool exhausted after 5000ms wait",
+      "sha256": "3fe3e2521373c48a",
+      "redactions_applied": 0,
+      "injection_flagged": false,
+      "untrusted": true,
+      "metric_readings": null
+    },
+    {
+      "evidence_id": "EV-003",
+      "source_type": "lineage",
+      "source_ref": "lineage:full",
+      "timestamp": null,
+      "component": null,
+      "content": "Lineage graph (2 nodes, 1 edges). Edges: db_pool_service -> checkout_api (feeds)",
+      "sha256": "6170868dd8c1979c",
+      "redactions_applied": 0,
+      "injection_flagged": false,
+      "untrusted": true,
+      "metric_readings": null
+    },
+    {
+      "evidence_id": "EV-004",
+      "source_type": "log",
+      "source_ref": "LOG-L1",
+      "timestamp": "2026-12-23T10:10:00Z",
+      "component": "db_pool_service",
+      "content": "[ERROR] 2026-12-23T10:10:00Z (db_pool_service/application): FATAL: connection pool exhausted after 5000ms wait",
+      "sha256": "98bcfa2c83c9c146",
+      "redactions_applied": 0,
+      "injection_flagged": false,
+      "untrusted": true,
+      "metric_readings": null
+    },
+    {
+      "evidence_id": "EV-005",
+      "source_type": "change",
+      "source_ref": "CHG-L1",
+      "timestamp": "2026-12-23T10:00:00Z",
+      "component": "db_pool_service",
+      "content": "Change CHG-L1 [config_change] at 2026-12-23T10:00:00Z on db_pool_service by ci-bot: Adjusted resource limit | file=config/db.yaml\n--- diff ---\n--- a/config/db.yaml\n+++ b/config/db.yaml\n@@ -1,1 +1,1 @@\n-pool_size: 40\n+pool_size: 2\n",
+      "sha256": "c72934be7b7976bd",
+      "redactions_applied": 0,
+      "injection_flagged": false,
+      "untrusted": true,
+      "metric_readings": null
+    }
+  ]
+}

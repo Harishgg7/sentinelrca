@@ -52,14 +52,14 @@ export const UsageReproCard: React.FC<Props> = ({ pkg, trace, onInspectEvidence 
           onClick={() => void handleExportDiagnosis()}
           className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5 text-[12px] font-medium hover:border-[var(--text)] disabled:opacity-50"
         >
-          <Download className="h-3.5 w-3.5" /> {diagBusy ? 'Exporting…' : 'Level 01 (diagnosis.json)'}
+          <Download className="h-3.5 w-3.5" /> {diagBusy ? 'Exporting…' : 'Level 1 (diagnosis.json)'}
         </button>
         <button
           type="button"
           onClick={() => downloadJson(pkg, `${pkg.incident_id}_${pkg.run_id}_approval_package.json`)}
           className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5 text-[12px] font-medium hover:border-[var(--text)]"
         >
-          <Download className="h-3.5 w-3.5" /> Level 02 (approval_package.json)
+          <Download className="h-3.5 w-3.5" /> Level 2 (approval_package.json)
         </button>
         {trace && (
           <button

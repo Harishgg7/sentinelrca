@@ -1,0 +1,570 @@
+{
+  "schema_version": "1.0.0",
+  "package_id": "PKG-5218C5AD",
+  "incident_id": "LIVE-CERT-VALIDITY",
+  "run_id": "run-2e95c758",
+  "title": "TLS handshakes failing",
+  "generated_at": "2026-12-27T17:12:12.421654+00:00",
+  "outcome_level": "outcome_02",
+  "status": "AWAITING_HUMAN_APPROVAL",
+  "summary": {
+    "headline": "[SEV1] Authentication, Permissions, and Connectivity in auth_edge",
+    "what_went_wrong": "A critical alert fired on auth_edge reporting TLS handshake rejections.",
+    "where_it_happened": "Origin: auth_edge \u2192 Alerted: auth_edge",
+    "why_it_happened": "The service logged that TLS handshakes were being rejected because its server certificate was no longer within its validity window, a concrete certificate validity failure.",
+    "recommended_action": "Renew and rotate the expired TLS server certificate on auth_edge (PROPOSED \u2014 NOT APPLIED) (PROPOSED \u2014 NOT APPLIED)",
+    "confidence": 0.7,
+    "confidence_label": "medium",
+    "is_false_alarm": false
+  },
+  "detection": {
+    "is_real_incident": true,
+    "is_false_alarm": false,
+    "false_alarm_reason": null,
+    "grouped_alert_ids": [
+      "ALT-C1"
+    ],
+    "duplicate_alert_ids": [],
+    "suppressed_noise_ids": [],
+    "failure_class": "Authentication, Permissions, and Connectivity",
+    "failure_class_id": "auth_permissions_connectivity",
+    "playbook_used": "auth_permissions_connectivity",
+    "is_fallback_playbook": false,
+    "classification_score": 0.68,
+    "classification_rationale": "Selected 'Authentication, Permissions, and Connectivity' (score 0.68): keyword hits (4): auth, tls, cert, handshake; auth/permission/TLS certificate signal",
+    "severity": "SEV1",
+    "severity_justification": "Assigned SEV1 based on SLA impact (at risk/none), 0 downstream impacted component(s), and 1 correlated alert(s).",
+    "sla_impact": "No SLA breach recorded in bundle.",
+    "first_affected_component": "auth_edge",
+    "alerted_components": [
+      "auth_edge"
+    ],
+    "downstream_impacted": []
+  },
+  "investigation": {
+    "iterations_completed": 1,
+    "hypotheses": [
+      {
+        "hypothesis_id": "H_AUTH_IAM",
+        "statement": "An IAM policy, role binding, or ACL change revoked required access for auth_edge.",
+        "origin_playbook": "auth_permissions_connectivity",
+        "status": "inconclusive",
+        "score": 0.15,
+        "supporting_evidence_ids": [],
+        "refuting_evidence_ids": [],
+        "rationale": "No retrieved observation supports or contradicts this hypothesis.",
+        "opened_in_iteration": 0,
+        "closed_in_iteration": null
+      },
+      {
+        "hypothesis_id": "H_AUTH_CRED",
+        "statement": "Authentication credentials, token, or TLS certificate used by auth_edge expired or failed rotation.",
+        "origin_playbook": "auth_permissions_connectivity",
+        "status": "inconclusive",
+        "score": 0.15,
+        "supporting_evidence_ids": [],
+        "refuting_evidence_ids": [],
+        "rationale": "No retrieved observation supports or contradicts this hypothesis.",
+        "opened_in_iteration": 0,
+        "closed_in_iteration": null
+      },
+      {
+        "hypothesis_id": "H_AUTH_NET",
+        "statement": "A VPC/firewall rule or DNS/host configuration change blocked connectivity from auth_edge to its target endpoint.",
+        "origin_playbook": "auth_permissions_connectivity",
+        "status": "inconclusive",
+        "score": 0.15,
+        "supporting_evidence_ids": [],
+        "refuting_evidence_ids": [],
+        "rationale": "No retrieved observation supports or contradicts this hypothesis.",
+        "opened_in_iteration": 0,
+        "closed_in_iteration": null
+      }
+    ],
+    "timeline": [
+      {
+        "timestamp": "2026-12-23T11:10:00Z",
+        "component": "auth_edge",
+        "category": "log",
+        "summary": "[ERROR] 2026-12-23T11:10:00Z (auth_edge/application): TLS handshake rejected: server cert past its validity date",
+        "evidence_id": "EV-002",
+        "is_key_event": true
+      },
+      {
+        "timestamp": "2026-12-23T11:15:00Z",
+        "component": "auth_edge",
+        "category": "alert",
+        "summary": "Alert ALT-C1 [critical] on auth_edge at 2026-12-23T11:15:00Z: TLS errors \u2014 Handshakes rejected on auth_edge.",
+        "evidence_id": "EV-001",
+        "is_key_event": true
+      }
+    ],
+    "lineage_subgraph": {
+      "nodes": [
+        {
+          "id": "auth_edge",
+          "label": "auth_edge",
+          "role": "first_affected"
+        }
+      ],
+      "edges": [],
+      "upstream_nodes": [],
+      "first_affected_node": "auth_edge",
+      "alerted_nodes": [
+        "auth_edge"
+      ],
+      "downstream_nodes": [],
+      "blast_radius_score": 0.0
+    },
+    "correlated_changes": [],
+    "past_incident_matches": [],
+    "sources_consulted": [
+      "alert",
+      "log"
+    ],
+    "loop_history": []
+  },
+  "diagnosis": {
+    "conclusion": "confirmed",
+    "symptom_summary": "A critical alert fired on auth_edge reporting TLS handshake rejections.",
+    "root_cause_summary": "The service logged that TLS handshakes were being rejected because its server certificate was no longer within its validity window, a concrete certificate validity failure.",
+    "causal_chain": [
+      {
+        "step": 1,
+        "role": "root_cause",
+        "component": "auth_edge",
+        "description": "The service logged that TLS handshakes were being rejected because its server certificate was no longer within its validity window, a concrete certificate validity failure.",
+        "evidence_ids": [
+          "EV-002"
+        ],
+        "verified": true,
+        "verification_note": "Citation and component checked."
+      },
+      {
+        "step": 2,
+        "role": "symptom",
+        "component": "auth_edge",
+        "description": "A critical alert fired on auth_edge reporting TLS handshake rejections.",
+        "evidence_ids": [
+          "EV-001"
+        ],
+        "verified": true,
+        "verification_note": "Citation and component checked."
+      }
+    ],
+    "evidence_ids_cited": [
+      "EV-001",
+      "EV-002"
+    ],
+    "confirmed_findings": [
+      "Step 1 (root_cause, auth_edge): The service logged that TLS handshakes were being rejected because its server certificate was no longer within its validity window, a concrete certificate validity failure. [EV-002]",
+      "Step 2 (symptom, auth_edge): A critical alert fired on auth_edge reporting TLS handshake rejections. [EV-001]"
+    ],
+    "open_assumptions": [
+      "Unproven hypothesis H_AUTH_IAM: An IAM policy, role binding, or ACL change revoked required access for auth_edge.",
+      "Unproven hypothesis H_AUTH_CRED: Authentication credentials, token, or TLS certificate used by auth_edge expired or failed rotation.",
+      "Unproven hypothesis H_AUTH_NET: A VPC/firewall rule or DNS/host configuration change blocked connectivity from auth_edge to its target endpoint."
+    ],
+    "verification_warnings": [],
+    "confidence_breakdown": {
+      "raw_score": 0.7,
+      "final_score": 0.7,
+      "evidence_coverage": 0.5,
+      "source_diversity": 0.5,
+      "hypothesis_separation": 0.75,
+      "verification_pass_rate": 1.0,
+      "penalties": []
+    },
+    "honest_uncertainty": {
+      "is_uncertain": false,
+      "reason": null,
+      "missing_evidence": [],
+      "recommended_next_checks": []
+    }
+  },
+  "remediation": {
+    "applied": false,
+    "label": "PROPOSED \u2014 NOT APPLIED",
+    "fix_type": "infra_change",
+    "patch_strategy": "manual_action",
+    "title": "Renew and rotate the expired TLS server certificate on auth_edge (PROPOSED \u2014 NOT APPLIED)",
+    "target_repository": null,
+    "target_file": null,
+    "change_description": "PROPOSED operational action: (1) Renew auth_edge's TLS server certificate with the issuing CA so the new certificate's validity window covers the current date; (2) verify the new leaf certificate, full chain (leaf\u2192intermediate\u2192root), SAN/hostname match, and key pairing before installation; (3) install the renewed certificate into auth_edge's TLS termination configuration and perform a graceful reload of the TLS listener per the standard certificate-rotation runbook; (4) confirm successful handshakes post-reload. No code, config-file, or IAM change is proposed, and nothing has been applied.",
+    "justification": "The verified root cause is a certificate validity failure: EV-002 logs 'TLS handshake rejected: server cert past its validity date' on auth_edge at 2026-12-23T11:10:00Z, and EV-001 confirms the resulting critical TLS handshake-rejection alert at 11:15:00Z. Renewing and rotating the expired certificate directly restores the validity window that the service is enforcing, which is the minimal action that addresses the exact failure mode in the evidence.",
+    "alternative_rejected": "Rejected: (a) the playbook's permission_change pattern (verifying the failing identity's IAM access configuration) \u2014 it does not match the evidence, which shows a certificate validity failure, not a 401/403 or identity error; (b) any revert/restore of a setting, parameter, or commit \u2014 has_change_evidence is false, so no change evidence exists to revert against; (c) disabling or weakening TLS verification to restore handshakes \u2014 insecure and masks the root cause; (d) a bare service restart without renewing the certificate \u2014 the certificate would remain outside its validity window per EV-002 and handshakes would continue to be rejected.",
+    "expected_downtime": "No additional downtime expected beyond a brief TLS listener reload (seconds) during a low-traffic maintenance window; handshakes on auth_edge are already failing (EV-001, EV-002), so net availability improves immediately once the renewed certificate is active.",
+    "minimal_diff": null,
+    "impact_assessment": {
+      "scope": "TLS termination on auth_edge only; no application code, data, or adjacent services are modified.",
+      "sla_impact": "No SLA breach recorded in the incident bundle (incident context); restoring successful handshakes removes the ongoing breach risk from the critical TLS alert EV-001.",
+      "operational_effect": "auth_edge resumes accepting TLS handshakes once the renewed certificate is installed and the listener reloaded; authenticated connectivity for dependent clients is restored.",
+      "inaction_consequence": "All TLS handshakes to auth_edge continue to be rejected because the server certificate remains past its validity date (EV-002), sustaining the critical alerting state (EV-001) and prolonging the authentication/connectivity outage for any client that depends on auth_edge."
+    },
+    "risks": [
+      {
+        "description": "Renewed certificate is issued with wrong SAN/hostname, wrong key pairing, or an incomplete chain, so handshakes still fail after rotation.",
+        "likelihood": "low",
+        "impact": "high",
+        "mitigation": "Before install, verify notBefore/notAfter covers the current date, SANs match the auth_edge serving hostname, leaf key matches the certificate, and the full chain validates; run a canary handshake (e.g., openssl s_client) against the endpoint before declaring success."
+      },
+      {
+        "description": "Listener reload briefly drops in-flight TLS connections.",
+        "likelihood": "low",
+        "impact": "low",
+        "mitigation": "Use a graceful reload during a low-traffic window; drain established connections and schedule the rotation with dependent-service owners."
+      },
+      {
+        "description": "Clients fail validation if the renewed certificate uses a different intermediate/root chain that clients do not trust.",
+        "likelihood": "low",
+        "impact": "medium",
+        "mitigation": "Renew from the same CA/chain where possible; if the chain changes, publish the new chain to clients and validate with a representative client before full cutover."
+      },
+      {
+        "description": "Private key exposure during the renewal/rotation handling.",
+        "likelihood": "low",
+        "impact": "high",
+        "mitigation": "Follow key-handling policy: generate keys on the host or via approved secret transfer, restrict file permissions, and never transmit the key over unencrypted channels."
+      }
+    ],
+    "impacted_components": [
+      "auth_edge"
+    ],
+    "validation_plan": [
+      "Verify the renewed certificate's validity window (notBefore/notAfter) includes the current time, directly addressing the failure in EV-002 ('server cert past its validity date').",
+      "Verify SAN/hostname match for auth_edge, leaf-to-key pairing, and full chain validation (leaf\u2192intermediate\u2192root) before installation.",
+      "After install and graceful reload, run a TLS handshake smoke test against the auth_edge endpoint and confirm the served certificate is the renewed one and the handshake completes.",
+      "Monitor auth_edge logs for absence of new occurrences of the EV-002 error signature ('TLS handshake rejected: server cert past its validity date') over the next polling interval.",
+      "Confirm the critical TLS alert condition described in EV-001 (ALT-C1, handshakes rejected on auth_edge) clears and dependent clients reconnect successfully."
+    ],
+    "rollback_plan": [
+      "Retain a snapshot of the current TLS certificate/configuration on auth_edge before rotation.",
+      "If the renewed certificate causes unexpected failures (e.g., wrong chain), restore the prior TLS configuration snapshot and reload \u2014 noting the prior certificate is expired per EV-002, so this is an interim state only while a corrected certificate is issued.",
+      "If renewal cannot be completed promptly, escalate to the certificate/PKI owning team with EV-001 and EV-002 attached; do not weaken or bypass TLS verification as a workaround."
+    ],
+    "supporting_evidence_ids": [
+      "EV-001",
+      "EV-002"
+    ]
+  },
+  "evidence_catalog": [
+    {
+      "evidence_id": "EV-001",
+      "source_type": "alert",
+      "source_ref": "ALT-C1",
+      "timestamp": "2026-12-23T11:15:00Z",
+      "component": "auth_edge",
+      "content": "Alert ALT-C1 [critical] on auth_edge at 2026-12-23T11:15:00Z: TLS errors \u2014 Handshakes rejected on auth_edge.",
+      "sha256": "50011fbf2709c5d2",
+      "redactions_applied": 0,
+      "injection_flagged": false,
+      "untrusted": true,
+      "metric_readings": null
+    },
+    {
+      "evidence_id": "EV-002",
+      "source_type": "log",
+      "source_ref": "LOG-C1",
+      "timestamp": "2026-12-23T11:10:00Z",
+      "component": "auth_edge",
+      "content": "[ERROR] 2026-12-23T11:10:00Z (auth_edge/application): TLS handshake rejected: server cert past its validity date",
+      "sha256": "a64a363e6a425b0f",
+      "redactions_applied": 0,
+      "injection_flagged": false,
+      "untrusted": true,
+      "metric_readings": null
+    }
+  ],
+  "security_audit": {
+    "read_only_enforced": true,
+    "read_only_violations_blocked": [],
+    "secrets_redacted_count": 0,
+    "redaction_categories": {},
+    "prompt_injections_detected": [],
+    "untrusted_data_fenced": true,
+    "notes": [
+      "All external data sources were fenced in <untrusted_data> blocks.",
+      "Secret/PII masking ran prior to LLM egress and prior to artifact persistence."
+    ]
+  },
+  "usage_summary": {
+    "provider": "adaption",
+    "model": "glm-5.3-flash",
+    "llm_calls": 5,
+    "llm_attempts": 5,
+    "prompt_tokens": 3961,
+    "completion_tokens": 6572,
+    "total_tokens": 10533,
+    "estimated_cost_usd": 0.0,
+    "tool_calls": 11,
+    "blocked_tool_calls": 0,
+    "wall_clock_seconds": 69.797,
+    "cpu_time_seconds": 2.5156,
+    "peak_memory_mb": 55.72,
+    "wall_clock_budget_seconds": 900,
+    "budget_exceeded": false,
+    "external_services_used": [
+      "llm:adaption"
+    ]
+  },
+  "reproducibility": {
+    "provider": "adaption",
+    "model_name": "glm-5.3-flash",
+    "model_version": "glm-5.3-flash",
+    "temperature": 0.0,
+    "seed": 42,
+    "playbook_id": "auth_permissions_connectivity",
+    "playbook_version": "1.0.0",
+    "prompt_bundle_sha256": "5f7dbeb19d76ca02",
+    "prompt_versions": {
+      "system_guardrails": "1.0.0",
+      "diagnose_rca": "2.3.0",
+      "adaptive_tool_plan": "2.0.0",
+      "recommend_remediation": "1.5.0"
+    },
+    "config_snapshot": {
+      "llm_provider": "adaption",
+      "llm_model": "glm-5.3-flash",
+      "temperature": 0.0,
+      "seed": 42,
+      "wall_clock_budget_seconds": 900,
+      "max_tool_calls": 40,
+      "max_llm_calls": 20,
+      "max_tokens": 120000,
+      "max_loops": 2,
+      "loop_confidence_threshold": 0.62,
+      "external_credentials_configured": {
+        "gemini": false,
+        "openai": false,
+        "anthropic": false,
+        "adaption": true,
+        "ollama_base_url": null
+      }
+    }
+  },
+  "human_gate": {
+    "mandatory": true,
+    "allowed_actions": [
+      "approve",
+      "reject",
+      "request_more_investigation"
+    ],
+    "remediation_digest": "612e00c319a1ace2",
+    "bound_evidence_ids": [
+      "EV-001",
+      "EV-002"
+    ],
+    "evidence_digest": "5a52b9b93fedde53",
+    "gate_notice": "Hard boundary: SentinelRCA stops here. No code, config, infrastructure, or permission change has been applied.",
+    "latest_decision": null,
+    "invalidated_decision": null,
+    "invalidation_reason": null,
+    "decision_history": [],
+    "chain_valid": true
+  },
+  "previous_run_diff": null,
+  "initial_signal": [
+    {
+      "evidence_id": "EV-001",
+      "source_type": "alert",
+      "source_ref": "ALT-C1",
+      "timestamp": "2026-12-23T11:15:00Z",
+      "component": "auth_edge",
+      "content": "Alert ALT-C1 [critical] on auth_edge at 2026-12-23T11:15:00Z: TLS errors \u2014 Handshakes rejected on auth_edge.",
+      "sha256": "50011fbf2709c5d2",
+      "redactions_applied": 0,
+      "injection_flagged": false,
+      "untrusted": true,
+      "metric_readings": null
+    }
+  ],
+  "investigation_steps": [
+    {
+      "event_id": "TR-001",
+      "stage": "observe_detect",
+      "event_type": "stage_enter",
+      "summary": "Starting Stage 1: Observe & Detect",
+      "timestamp": "2026-12-27T17:11:02.613798+00:00"
+    },
+    {
+      "event_id": "TR-002",
+      "stage": "investigate",
+      "event_type": "tool_call",
+      "summary": "Called read-only tool 'list_alerts' \u2192 1 evidence item(s)",
+      "timestamp": "2026-12-27T17:11:02.613798+00:00"
+    },
+    {
+      "event_id": "TR-003",
+      "stage": "investigate",
+      "event_type": "tool_call",
+      "summary": "Called read-only tool 'get_run_metadata' \u2192 0 evidence item(s)",
+      "timestamp": "2026-12-27T17:11:02.613798+00:00"
+    },
+    {
+      "event_id": "TR-004",
+      "stage": "investigate",
+      "event_type": "tool_call",
+      "summary": "Called read-only tool 'get_lineage_graph' \u2192 0 evidence item(s)",
+      "timestamp": "2026-12-27T17:11:02.613798+00:00"
+    },
+    {
+      "event_id": "TR-005",
+      "stage": "investigate",
+      "event_type": "tool_call",
+      "summary": "Called read-only tool 'query_logs' \u2192 1 evidence item(s)",
+      "timestamp": "2026-12-27T17:11:02.614802+00:00"
+    },
+    {
+      "event_id": "TR-006",
+      "stage": "investigate",
+      "event_type": "tool_call",
+      "summary": "Called read-only tool 'get_change_history' \u2192 0 evidence item(s)",
+      "timestamp": "2026-12-27T17:11:02.614802+00:00"
+    },
+    {
+      "event_id": "TR-007",
+      "stage": "investigate",
+      "event_type": "tool_call",
+      "summary": "Called read-only tool 'sample_source_data' \u2192 0 evidence item(s)",
+      "timestamp": "2026-12-27T17:11:02.614802+00:00"
+    },
+    {
+      "event_id": "TR-009",
+      "stage": "investigate",
+      "event_type": "stage_enter",
+      "summary": "Starting Stage 2: Investigate (iteration #0, playbook=auth_permissions_connectivity)",
+      "timestamp": "2026-12-27T17:11:02.615720+00:00"
+    },
+    {
+      "event_id": "TR-010",
+      "stage": "investigate",
+      "event_type": "tool_selected",
+      "summary": "Selected read_config (config). Model chose 'config' (read_config) based on prior evidence.",
+      "timestamp": "2026-12-27T17:11:15.359257+00:00"
+    },
+    {
+      "event_id": "TR-011",
+      "stage": "investigate",
+      "event_type": "tool_call",
+      "summary": "Called read-only tool 'read_config' \u2192 0 evidence item(s)",
+      "timestamp": "2026-12-27T17:11:15.360270+00:00"
+    },
+    {
+      "event_id": "TR-012",
+      "stage": "investigate",
+      "event_type": "tool_selected",
+      "summary": "Selected query_logs (log). Model chose 'log' (query_logs) based on prior evidence.",
+      "timestamp": "2026-12-27T17:11:22.905646+00:00"
+    },
+    {
+      "event_id": "TR-013",
+      "stage": "investigate",
+      "event_type": "tool_call",
+      "summary": "Called read-only tool 'query_logs' \u2192 1 evidence item(s)",
+      "timestamp": "2026-12-27T17:11:22.906656+00:00"
+    },
+    {
+      "event_id": "TR-014",
+      "stage": "investigate",
+      "event_type": "tool_selected",
+      "summary": "Selected git_log_readonly (git_log). Model chose 'git_log' (git_log_readonly) based on prior evidence.",
+      "timestamp": "2026-12-27T17:11:28.618438+00:00"
+    },
+    {
+      "event_id": "TR-015",
+      "stage": "investigate",
+      "event_type": "tool_call",
+      "summary": "Called read-only tool 'git_log_readonly' \u2192 0 evidence item(s)",
+      "timestamp": "2026-12-27T17:11:28.618438+00:00"
+    },
+    {
+      "event_id": "TR-016",
+      "stage": "investigate",
+      "event_type": "tool_selected",
+      "summary": "Selected git_diff_readonly (git_diff). Collecting supplemental 'git_diff' telemetry.",
+      "timestamp": "2026-12-27T17:11:28.619439+00:00"
+    },
+    {
+      "event_id": "TR-017",
+      "stage": "investigate",
+      "event_type": "tool_call",
+      "summary": "Called read-only tool 'git_diff_readonly' \u2192 0 evidence item(s)",
+      "timestamp": "2026-12-27T17:11:28.619439+00:00"
+    },
+    {
+      "event_id": "TR-018",
+      "stage": "investigate",
+      "event_type": "tool_selected",
+      "summary": "Selected search_past_incidents (past_incident). Collecting supplemental 'past_incident' telemetry.",
+      "timestamp": "2026-12-27T17:11:28.619439+00:00"
+    },
+    {
+      "event_id": "TR-019",
+      "stage": "investigate",
+      "event_type": "tool_call",
+      "summary": "Called read-only tool 'search_past_incidents' \u2192 0 evidence item(s)",
+      "timestamp": "2026-12-27T17:11:28.620444+00:00"
+    },
+    {
+      "event_id": "TR-023",
+      "stage": "investigate",
+      "event_type": "hypothesis_updated",
+      "summary": "Hypothesis H_AUTH_IAM \u2192 INCONCLUSIVE (score=0.15)",
+      "timestamp": "2026-12-27T17:11:28.621735+00:00"
+    },
+    {
+      "event_id": "TR-024",
+      "stage": "investigate",
+      "event_type": "hypothesis_updated",
+      "summary": "Hypothesis H_AUTH_CRED \u2192 INCONCLUSIVE (score=0.15)",
+      "timestamp": "2026-12-27T17:11:28.621735+00:00"
+    },
+    {
+      "event_id": "TR-025",
+      "stage": "investigate",
+      "event_type": "hypothesis_updated",
+      "summary": "Hypothesis H_AUTH_NET \u2192 INCONCLUSIVE (score=0.15)",
+      "timestamp": "2026-12-27T17:11:28.621735+00:00"
+    },
+    {
+      "event_id": "TR-027",
+      "stage": "diagnose",
+      "event_type": "stage_enter",
+      "summary": "Starting Stage 3: Diagnose (iteration #0)",
+      "timestamp": "2026-12-27T17:11:28.622758+00:00"
+    },
+    {
+      "event_id": "TR-029",
+      "stage": "diagnose",
+      "event_type": "verification_check",
+      "summary": "Accepted 2 model finding(s) with numbered evidence citations.",
+      "timestamp": "2026-12-27T17:11:33.871347+00:00"
+    },
+    {
+      "event_id": "TR-030",
+      "stage": "diagnose",
+      "event_type": "verification_check",
+      "summary": "EvidenceVerifier: 2/2 causal link(s) verified, confidence=0.70, uncertain=False",
+      "timestamp": "2026-12-27T17:11:33.871347+00:00"
+    },
+    {
+      "event_id": "TR-032",
+      "stage": "recommend",
+      "event_type": "stage_enter",
+      "summary": "Starting Stage 4: Recommend Remediation",
+      "timestamp": "2026-12-27T17:11:33.871855+00:00"
+    },
+    {
+      "event_id": "TR-035",
+      "stage": "package",
+      "event_type": "stage_enter",
+      "summary": "Starting Stage 5: Prepare Approval Package",
+      "timestamp": "2026-12-27T17:12:12.421654+00:00"
+    }
+  ],
+  "limitations": [
+    "Confidence score is a heuristic and is not calibrated against production incidents.",
+    "Pattern-based redaction and prompt-injection detection will always miss some phrasings and will never catch every wording (e.g., novel prose formats or unlabeled secret values); defense-in-depth relies on <untrusted_data> fencing, read-only tool enforcement, and the mandatory human gate so neither flagged nor unflagged logs can trigger any action.",
+    "Tools operate strictly read-only over the supplied incident bundle and optional local Git."
+  ]
+}

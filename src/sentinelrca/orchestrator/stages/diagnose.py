@@ -217,9 +217,11 @@ def run_diagnose(state: InvestigationState) -> list[str]:
     )
 
     if uncertainty.is_uncertain:
+        first_check = uncertainty.recommended_next_checks[0] if uncertainty.recommended_next_checks else ""
         root_cause_summary = (
             f"Inconclusive (root cause remains unconfirmed). "
             f"Investigate {state.detection.first_affected_component} first."
+            + (f" Recommended check: {first_check}" if first_check else "")
         )
 
     disconnected_alerts = [

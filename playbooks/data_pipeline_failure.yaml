@@ -29,6 +29,11 @@ domain_keywords:
   - exit code
   - checkpoint
   - lag
+  - outofmemoryerror
+  - java heap space
+  - heap space
+  - out of memory
+  - cannot allocate memory
 signal_indicators:
   - Pipeline run status is failed or timed_out with exhausted retries
   - Duration or lag significantly exceeds baseline SLA target

@@ -23,7 +23,7 @@ The [Round 2 holdout inputs](sample_inputs/round2/) and [saved rehearsal results
 
 - **5-Stage Stateful Agent with Recorded Loops**: Explicit typed state machine (`src/sentinelrca/orchestrator/`) supporting automatic `Diagnose → Investigate` loops when evidence is thin and human-triggered `Human Gate → Investigate` loops.
 - **Evidence-Driven Investigation**: The agent selects and runs one read-only tool at a time. Offline selection prioritizes missing telemetry and untested hypotheses. Online mode has up to three sequential planning requests and provides the latest result before requesting another choice.
-- **Outcome 01 & Outcome 02 Support**: Pass `--stop-after diagnose` for **Outcome 01** (`Observe → Detect → Diagnose`), or run the full pipeline for **Outcome 02** (adds non-applied remediation proposal + approval gate).
+- **Level 1 & Level 2 Support**: Pass `--stop-after diagnose` for **Level 1** (`Observe → Detect → Diagnose`), or run the full pipeline for **Level 2** (adds non-applied remediation proposal + approval gate).
 - **Extensible Playbook Framework (9 Classes + Fallback)**: Declarative YAML playbooks in `playbooks/` for all 9 hackathon failure classes plus `_generic_fallback.yaml`. Add a new failure class with zero Python edits—see [`docs/ADDING_A_FAILURE_CLASS.md`](docs/ADDING_A_FAILURE_CLASS.md).
 - **Hard Security & Integrity Guardrails**:
   - Read-only tool enforcement with write-attempt trap logging
@@ -75,7 +75,7 @@ The [Round 2 holdout inputs](sample_inputs/round2/) and [saved rehearsal results
    uv run sentinelrca serve
    ```
    Then open **http://127.0.0.1:8000** (or run `docker compose up --build` for Dockerized launch).
-   To run a standalone CLI demo with Outcome 01, Outcome 02, and the write-attempt trap:
+   To run a standalone CLI demo with Level 1, Level 2, and the write-attempt trap:
    ```bash
    uv run sentinelrca run sample_inputs/INC-001.json --stop-after diagnose
    uv run sentinelrca run sample_inputs/INC-001.json --simulate-write-trap
@@ -97,24 +97,24 @@ uv sync --locked --python 3.12
 SENTINELRCA_LLM_PROVIDER=offline SENTINELRCA_LLM_MODEL=offline-structural-v1 uv run sentinelrca run sample_inputs/INC-001.json
 ```
 
-Add `--stop-after diagnose` for Outcome 01. The CLI prints the new run directory under `artifacts/runs/INC-001/`. Compare the diagnosis and proposal with the [saved demo run](generated_outputs/INC-001/run-6928670a/) (`0.016 s` wall time, `0` model calls, `12` tool calls, `0` tokens). Run IDs and timestamps are generated at execution time. For a live Adaption replay, set the provider, model and local key as described below, then run `uv run sentinelrca run sample_inputs/DEMO-101.json`, `uv run sentinelrca run sample_inputs/DEMO-102.json`, and `uv run sentinelrca run synthetic_incidents/bundles/INC-006.json`.
+Add `--stop-after diagnose` for Level 1. The CLI prints the new run directory under `artifacts/runs/INC-001/`. Compare the diagnosis and proposal with the [saved demo run](generated_outputs/INC-001/run-16b39f84/) (`0.047 s` wall time, `0.0469 s` CPU, `46.72 MiB` peak RSS, `0` model calls, `12` tool calls, `0` tokens). Run IDs and timestamps are generated at execution time. For a live Adaption replay, set the provider, model and local key as described below, then run `uv run sentinelrca run sample_inputs/DEMO-101.json`, `uv run sentinelrca run sample_inputs/DEMO-102.json`, and `uv run sentinelrca run synthetic_incidents/bundles/INC-006.json`.
 
 ### Recorded Sample Run Telemetry
 
 | Incident & saved run | Mode | Wall time | Model calls | Tool calls | Tokens |
 | --- | --- | --- | --- | --- | --- |
-| `INC-001` · [`run-6928670a`](generated_outputs/INC-001/run-6928670a/) | Offline | 0.016 s | 0 | 12 | 0 |
-| `INC-010` · [`run-230eb295`](generated_outputs/INC-010/run-230eb295/) | Offline | 0.000 s | 0 | 11 | 0 |
-| `INC-013` · [`run-aed687a7`](generated_outputs/INC-013/run-aed687a7/) | Offline | 0.000 s | 0 | 14 | 0 |
-| `R2-201` · [`run-e60841fe`](generated_outputs/round2/R2-201/run-e60841fe/) | Offline | 0.015 s | 0 | 12 | 0 |
-| `R2-202` · [`run-832531ff`](generated_outputs/round2/R2-202/run-832531ff/) | Offline | 0.000 s | 0 | 14 | 0 |
-| `R2-203` · [`run-2bc68abc`](generated_outputs/round2/R2-203/run-2bc68abc/) | Offline | 0.016 s | 0 | 12 | 0 |
-| `R2-204` · [`run-52460969`](generated_outputs/round2/R2-204/run-52460969/) | Offline | 0.000 s | 0 | 14 | 0 |
-| `DEMO-101` · [`run-969a0bb3`](generated_outputs/DEMO-101/run-969a0bb3/) | Adaption | 137.750 s | 5 | 12 | 21,060 |
-| `DEMO-102` · [`run-fc90d843`](generated_outputs/DEMO-102/run-fc90d843/) | Adaption | 55.938 s | 5 | 14 | 10,273 |
-| `R2-201` · [`run-c2549bd4`](generated_outputs/round2/R2-201/run-c2549bd4/) | Adaption | 115.485 s | 5 | 12 | 19,189 |
-| `LIVE-CERT-VALIDITY` · [`run-9c620f85`](generated_outputs/LIVE-CERT-VALIDITY/run-9c620f85/) | Adaption | 58.985 s | 5 | 11 | 10,149 |
-| `LIVE-POOL-LIMIT` · `run-926f60ea` (unsaved rehearsal) | Adaption | 86.188 s | 5 | 12 | 12,006 |
+| `INC-001` · [`run-16b39f84`](generated_outputs/INC-001/run-16b39f84/) | Offline | 0.047 s | 0 | 12 | 0 |
+| `INC-010` · [`run-52cf905f`](generated_outputs/INC-010/run-52cf905f/) | Offline | 0.000 s | 0 | 11 | 0 |
+| `INC-013` · [`run-8cf12598`](generated_outputs/INC-013/run-8cf12598/) | Offline | 0.016 s | 0 | 14 | 0 |
+| `R2-201` · [`run-a2522821`](generated_outputs/round2/R2-201/run-a2522821/) | Offline | 0.016 s | 0 | 12 | 0 |
+| `R2-202` · [`run-89bb1ade`](generated_outputs/round2/R2-202/run-89bb1ade/) | Offline | 0.016 s | 0 | 14 | 0 |
+| `R2-203` · [`run-5c40a092`](generated_outputs/round2/R2-203/run-5c40a092/) | Offline | 0.016 s | 0 | 12 | 0 |
+| `R2-204` · [`run-d44c989b`](generated_outputs/round2/R2-204/run-d44c989b/) | Offline | 0.016 s | 0 | 14 | 0 |
+| `DEMO-101` · [`run-7aa626e8`](generated_outputs/DEMO-101/run-7aa626e8/) | Adaption | 135.844 s | 5 | 12 | 19,056 |
+| `DEMO-102` · [`run-293f28b5`](generated_outputs/DEMO-102/run-293f28b5/) | Adaption | 102.156 s | 5 | 14 | 12,516 |
+| `R2-201` · [`run-b34ad0dc`](generated_outputs/round2/R2-201/run-b34ad0dc/) | Adaption | 116.063 s | 5 | 12 | 17,987 |
+| `LIVE-CERT-VALIDITY` · [`run-2e95c758`](generated_outputs/LIVE-CERT-VALIDITY/run-2e95c758/) | Adaption | 69.797 s | 5 | 11 | 10,533 |
+| `LIVE-POOL-LIMIT` · [`run-e930ac7b`](generated_outputs/LIVE-POOL-LIMIT/run-e930ac7b/) | Adaption | 95.219 s | 5 | 12 | 14,344 |
 
 ## Manual CLI Usage
 
@@ -129,7 +129,7 @@ uv run python synthetic_incidents/hard_generator.py
 # 3. Validate all declarative YAML playbooks (9 classes + fallback)
 uv run sentinelrca validate-playbooks
 
-# 4. Run on any single incident bundle (Outcome 01 vs Outcome 02)
+# 4. Run on any single incident bundle (Level 1 vs Level 2)
 uv run sentinelrca run synthetic_incidents/bundles/INC-002.json --stop-after diagnose
 uv run sentinelrca run synthetic_incidents/bundles/INC-002.json
 
@@ -205,16 +205,16 @@ On our own labeled synthetic fixtures, offline classification matched **14/14 st
 - Tools read the supplied bundle and, when configured, local Git. Live production telemetry ingestion and remediation execution are outside the current scope.
 - Evidence checks cover the fields and predicates defined by the playbook. Thin or conflicting observations can leave a hypothesis inconclusive.
 - Evidence IDs, line numbers, and component matches help ground a finding. A reviewer still needs to judge whether the cited records support the claim.
-- The confidence score has no calibration against production incidents. Pattern-based redaction and prompt-injection detection will always miss some phrasings and will never catch every wording (e.g., novel prose formats or unlabeled values); defense-in-depth relies on `<untrusted_data>` fencing, read-only tool enforcement, citation checks, and the human approval gate (`APPROVED_NOT_APPLIED`, `REJECTED`, `MORE_INVESTIGATION_REQUESTED`, with `approve` blocked on escalations, false alarms, and Outcome 01 runs) so neither flagged nor unflagged logs can trigger any action.
+- The confidence score has no calibration against production incidents. Pattern-based redaction and prompt-injection detection will always miss some phrasings and will never catch every wording (e.g., novel prose formats or unlabeled values); defense-in-depth relies on `<untrusted_data>` fencing, read-only tool enforcement, citation checks, and the human approval gate (`APPROVED_NOT_APPLIED`, `REJECTED`, `MORE_INVESTIGATION_REQUESTED`, with `approve` blocked on escalations, false alarms, and Level 1 runs) so neither flagged nor unflagged logs can trigger any action.
 
 ## Demo Walkthrough
 
 Every approval is cryptographically hash-chained and bound to the exact **`incident_id`**, **`run_id`**, **`package_id`**, **`remediation_digest`**, and **`bound_evidence_ids` / `evidence_digest`** of the snapshot the human reviewed. If the proposed fix or supporting evidence changes after review, any prior approval is automatically invalidated (`AWAITING_HUMAN_APPROVAL`), and stale approval submissions are rejected with HTTP `409`.
 
-See [`docs/DEMO_SCRIPT.md`](docs/DEMO_SCRIPT.md) for the full Level 01 + Level 02 live demo runbook. Exact quick-start demo commands:
+See [`docs/DEMO_SCRIPT.md`](docs/DEMO_SCRIPT.md) for the full Level 1 + Level 2 live demo runbook. Exact quick-start demo commands:
 
 ```powershell
-# Terminal demo (Level 01 diagnosis only, then Level 02 with write-trap proof)
+# Terminal demo (Level 1 diagnosis only, then Level 2 with write-trap proof)
 $env:SENTINELRCA_LLM_PROVIDER = 'offline'; $env:SENTINELRCA_LLM_MODEL = 'offline-structural-v1'
 uv run sentinelrca run sample_inputs/INC-001.json --stop-after diagnose
 uv run sentinelrca run sample_inputs/INC-001.json --simulate-write-trap
@@ -226,11 +226,12 @@ uv run sentinelrca serve
 
 In brief:
 
-1. Run **INC-001** in **Level 01 (`Outcome 01`)** to show detection, causal chain, and `diagnosis.json` export; switch to **Level 02 (`Outcome 02`)** to inspect the unapplied diff plus Impact, Risks, Validation Approach, and Rollback Considerations, send it back via **Compare runs**, and record `APPROVED_NOT_APPLIED` with verified audit hash (`applied: false`).
+1. Run **INC-001** in **Level 1** to show detection, causal chain, and `diagnosis.json` export; switch to **Level 2** to inspect the unapplied diff plus Impact, Risks, Validation Approach, and Rollback Considerations, send it back via **Compare runs**, and record `APPROVED_NOT_APPLIED` with verified audit hash (`applied: false`).
 2. Run **INC-014** to demonstrate real local `.git` analysis and AST-validated Python diff generation.
 3. Run **INC-010** to show the false-alarm verdict, then **INC-013** / **R2-204** to show missing or contradictory telemetry, low confidence, and the absence of a patch.
 4. Run **INC-011** and trigger **Test read-only guardrail** to show blocked prompt injections and blocked write attempts in the security audit.
 5. Run `uv run pytest -q tests/test_no_hardcoding.py` to show the existing regression check that renames incident IDs, components, and fields before running the same engine.
+6. Optional live PostgreSQL + separate failure injector + automatic webhook demo (`POST /api/webhooks/alerts`, read-only `sentinelrca_readonly` role): see [`examples/live_db_demo/README.md`](examples/live_db_demo/README.md).
 
 ## Optional Real LLM Configuration
 
@@ -259,7 +260,7 @@ Choose a hosted model that your [Adaption account can access](https://docs.adapt
 ## Documentation & Deliverables
 
 - [Technical design document](docs/TECHNICAL_DESIGN_DOCUMENT.pdf) — Architecture, playbooks, guardrails, tools, and known limits
-- [`docs/DEMO_SCRIPT.md`](docs/DEMO_SCRIPT.md) — Step-by-step live demo walkthrough covering Level 01, Level 02, and guardrails
+- [`docs/DEMO_SCRIPT.md`](docs/DEMO_SCRIPT.md) — Step-by-step live demo walkthrough covering Level 1, Level 2, and guardrails
 - [`docs/ADDING_A_FAILURE_CLASS.md`](docs/ADDING_A_FAILURE_CLASS.md) — Guide to adding a new failure class without rewriting the agent
 - [`docs/USAGE_DECLARATION.md`](docs/USAGE_DECLARATION.md) — Models, versions, token/tool totals, external services, OSS licenses
 - [`schemas/incident_bundle.schema.json`](schemas/incident_bundle.schema.json) — Canonical input schema

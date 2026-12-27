@@ -307,8 +307,8 @@ export default function App() {
                       disabled={!!busy || loading}
                       onChange={(event) => setOutcome(event.target.value as typeof outcome)}
                     >
-                      <option value="outcome_02">Level 02 · RCA + Approval</option>
-                      <option value="outcome_01">Level 01 · Diagnosis only</option>
+                      <option value="outcome_02">Level 2 · RCA + Approval</option>
+                      <option value="outcome_01">Level 1 · Diagnosis only</option>
                     </select>
                     <button className="console-button primary" onClick={() => investigate()} disabled={!!busy || loading}><Play size={14} />{pkg ? 'Run again' : 'Investigate'}</button>
                     <details className="run-options">

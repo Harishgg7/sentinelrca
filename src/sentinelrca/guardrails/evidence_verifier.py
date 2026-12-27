@@ -453,6 +453,51 @@ class EvidenceVerifier:
             final_score = min(final_score, 0.54)
         next_checks: list[str] = []
         if is_uncertain:
+            fault_blob = "\n".join(
+                ev.content
+                for ev in evidence_catalog
+                if not ev.injection_flagged and ev.source_type in {"log", "run_metadata", "alert"}
+            )
+            if re.search(
+                r"\b(?:connection[\s_-]?refused|econnrefused|connection[\s_-]?timed[\s_-]?out|etimedout|"
+                r"network[\s_-]?unreachable|host[\s_-]?unreachable)\b",
+                fault_blob,
+                re.I,
+            ):
+                next_checks.append(
+                    "Check target host, port, destination service listener status, DNS resolution, and firewall or security-group rules."
+                )
+            if re.search(
+                r"\b(?:(?:column|relation|table|field)\b[^\n]{0,80}\b(?:does not exist|not found|missing|unknown|undefined)|"
+                r"no such (?:column|table|field)|(?:unknown|undefined|missing|dropped)\s+(?:column|field|relation)|"
+                r"(?:a\s+)?renamed\s+(?:field|column))\b",
+                fault_blob,
+                re.I,
+            ):
+                next_checks.append(
+                    "Verify target table/relation and column names, recent DDL migrations, and producer-consumer renamed field mappings."
+                )
+            if re.search(
+                r"\b(?:deadlock(?:\s+detected)?|lock[\s_-]?wait\s+timeout|serialization\s+failure)\b",
+                fault_blob,
+                re.I,
+            ):
+                next_checks.append(
+                    "Inspect concurrent transactions, database lock-wait graphs, lock acquisition order, and overlapping schedules."
+                )
+            if re.search(
+                r"\b(?:too\s+many\s+(?:connections|clients)|remaining\s+connection\s+slots|"
+                r"connection\s+pool\s+(?:exhausted|full|timeout|starved))\b",
+                fault_blob,
+                re.I,
+            ):
+                next_checks.append(
+                    "Check active vs idle database connections against server max_connections and client pool_size, and audit connection leaks."
+                )
+            if re.search(r"\b(?:outofmemoryerror|java\s+heap\s+space|heap\s+space)\b", fault_blob, re.I):
+                next_checks.append(
+                    "Inspect JVM heap flags (-Xmx/-Xms), worker container memory limits, GC/heap dumps, and input batch sizes."
+                )
             if unresolved_contradiction:
                 next_checks.append("Reconcile conflicting telemetry (compare timestamps, sampling windows, and raw records).")
             if has_tied_confirmed:
@@ -474,6 +519,51 @@ class EvidenceVerifier:
 
         uncertainty_reason = None
         if is_uncertain:
+            fault_blob = "\n".join(
+                ev.content
+                for ev in evidence_catalog
+                if not ev.injection_flagged and ev.source_type in {"log", "run_metadata", "alert"}
+            )
+            if re.search(
+                r"\b(?:connection[\s_-]?refused|econnrefused|connection[\s_-]?timed[\s_-]?out|etimedout|"
+                r"network[\s_-]?unreachable|host[\s_-]?unreachable)\b",
+                fault_blob,
+                re.I,
+            ):
+                next_checks.append(
+                    "Check target host, port, destination service listener status, DNS resolution, and firewall or security-group rules."
+                )
+            if re.search(
+                r"\b(?:(?:column|relation|table|field)\b[^\n]{0,80}\b(?:does not exist|not found|missing|unknown|undefined)|"
+                r"no such (?:column|table|field)|(?:unknown|undefined|missing|dropped)\s+(?:column|field|relation)|"
+                r"(?:a\s+)?renamed\s+(?:field|column))\b",
+                fault_blob,
+                re.I,
+            ):
+                next_checks.append(
+                    "Verify target table/relation and column names, recent DDL migrations, and producer-consumer renamed field mappings."
+                )
+            if re.search(
+                r"\b(?:deadlock(?:\s+detected)?|lock[\s_-]?wait\s+timeout|serialization\s+failure)\b",
+                fault_blob,
+                re.I,
+            ):
+                next_checks.append(
+                    "Inspect concurrent transactions, database lock-wait graphs, lock acquisition order, and overlapping schedules."
+                )
+            if re.search(
+                r"\b(?:too\s+many\s+(?:connections|clients)|remaining\s+connection\s+slots|"
+                r"connection\s+pool\s+(?:exhausted|full|timeout|starved))\b",
+                fault_blob,
+                re.I,
+            ):
+                next_checks.append(
+                    "Check active vs idle database connections against server max_connections and client pool_size, and audit connection leaks."
+                )
+            if re.search(r"\b(?:outofmemoryerror|java\s+heap\s+space|heap\s+space)\b", fault_blob, re.I):
+                next_checks.append(
+                    "Inspect JVM heap flags (-Xmx/-Xms), worker container memory limits, GC/heap dumps, and input batch sizes."
+                )
             if unresolved_contradiction:
                 uncertainty_reason = (
                     "Inconclusive: retrieved telemetry contains contradictory evidence, so no high-confidence root cause can be claimed."

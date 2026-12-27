@@ -27,6 +27,10 @@ domain_keywords:
   - double count
   - reconciliation
   - warehouse
+  - deadlock
+  - deadlock detected
+  - lock wait timeout
+  - serialization failure
 signal_indicators:
   - SQL execution error or unexpected numeric/row-count spike after transformation step
   - Recent diff in SQL/dbt model alters join keys, filters, casts, or denominators

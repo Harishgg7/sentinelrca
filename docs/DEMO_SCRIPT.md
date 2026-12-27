@@ -1,6 +1,6 @@
-# SentinelRCA Live Demo Runbook (Level 01 & Level 02)
+# SentinelRCA Live Demo Runbook (Level 1 & Level 2)
 
-This 4–5 minute walkthrough demonstrates both **Level 01** (detection & root cause diagnosis) and **Level 02** (remediation recommendation with Impact, Risks, Validation Approach, Rollback Considerations, and the mandatory non-applied Human Approval Gate).
+This 4–5 minute walkthrough demonstrates both **Level 1** (detection & root cause diagnosis) and **Level 2** (remediation recommendation with Impact, Risks, Validation Approach, Rollback Considerations, and the mandatory non-applied Human Approval Gate).
 
 ## Pre-Demo Launch
 
@@ -22,19 +22,19 @@ Open **http://127.0.0.1:8000**. Verify the sidebar footer displays `Read-only` a
 
 ## Live Demo Flow
 
-### 1. Level 01 — Detection & Root Cause Diagnosis (`INC-001`)
+### 1. Level 1 — Detection & Root Cause Diagnosis (`INC-001`)
 1. Select **INC-001** (`Orders analytics dashboard stale`) in the incident queue.
-2. In the top toolbar, set the mode selector to **`Level 01 · Diagnosis only`** and click **Investigate** (or **Run again**).
+2. In the top toolbar, set the mode selector to **`Level 1 · Diagnosis only`** and click **Investigate** (or **Run again**).
    - Point out the **Live execution** SSE ticker streaming `observe_detect`, read-only tool calls, `investigate`, `diagnose`, and `package`.
 3. Show **Overview** & **Findings**:
    - Alert grouping + suppressed noise (`ALT-102` excluded).
    - Origin identification (`orders_airflow_dag`) vs alerted symptom (`exec_orders_dashboard`) and SLA breach (`75 min` on `Executive Revenue BI`).
    - Causal chain with clickable evidence badges (`EV-XXX`) opening the redacted **Evidence Drawer**, plus hypothesis evaluation and confidence breakdown.
 4. Show **Timeline & lineage**: chronological timeline and SVG blast-radius DAG (`first_affected` -> `downstream` -> `alerted_symptom`).
-5. Open **Exports** and click **`Level 01 (diagnosis.json)`** to show the 15-field `diagnosis.json` deliverable (`remediation: null`, `status: DIAGNOSIS_COMPLETE`).
+5. Open **Exports** and click **`Level 1 (diagnosis.json)`** to show the 15-field `diagnosis.json` deliverable (`remediation: null`, `status: DIAGNOSIS_COMPLETE`).
 
-### 2. Level 02 — Remediation Recommendation & Human Approval Gate (`INC-001`)
-1. Switch the mode selector in the toolbar to **`Level 02 · RCA + Approval`** and click **Run again**.
+### 2. Level 2 — Remediation Recommendation & Human Approval Gate (`INC-001`)
+1. Switch the mode selector in the toolbar to **`Level 2 · RCA + Approval`** and click **Run again**.
 2. Open **Proposed change**:
    - Point out the **`PROPOSED — NOT APPLIED`** banner and read-only unified diff (`dags/orders_pipeline_config.yaml` restoring `worker_memory_limit: 4096Mi`).
    - Walk through **Justification**, **Alternative rejected**, **Expected downtime**, and the 2×2 matrix:

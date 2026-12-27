@@ -219,3 +219,50 @@ def test_verify_cli_produces_consolidated_report(tmp_path: Path):
     assert summary["evidence_grounding"]["ok"] is True
     assert summary["security_and_zero_write"]["ok"] is True
     assert summary["security_and_zero_write"]["zero_write_probe"]["audit_file_verified"] is True
+
+
+def test_alert_webhook_starts_investigation_automatically(tmp_path: Path, monkeypatch):
+    """Alert webhook converts incoming alert payload into a bundle, masks secrets, and runs Level 2 automatically."""
+    from fastapi.testclient import TestClient
+
+    from sentinelrca.api import routes
+    from sentinelrca.api.app import create_app
+
+    settings = Settings(
+        llm_provider="offline",
+        artifacts_dir=tmp_path / "artifacts",
+        decisions_dir=tmp_path / "decisions",
+    )
+    monkeypatch.setattr(routes, "_get_settings", lambda: settings)
+    client = TestClient(create_app())
+
+    resp = client.post(
+        "/api/webhooks/alerts",
+        json={
+            "incident_id": "WH-DB-501",
+            "title": "Orders ETL failed on missing column",
+            "component": "orders_daily_etl",
+            "severity": "critical",
+            "message": 'ERROR: column "discount_rate" does not exist; pwd Hunter2Winter',
+            "logs": [
+                {
+                    "log_id": "LOG-WH-1",
+                    "timestamp": "2026-12-27T12:00:00Z",
+                    "component": "orders_daily_etl",
+                    "level": "ERROR",
+                    "message": 'ERROR: column "discount_rate" does not exist in relation orders_raw',
+                }
+            ],
+        },
+    )
+    assert resp.status_code == 200, resp.text
+    data = resp.json()
+    assert data["accepted"] is True
+    assert data["incident_id"] == "WH-DB-501"
+    assert data["applied"] is False
+    pkg = data["package"]
+    assert pkg["detection"]["failure_class_id"] == "schema_contract_change"
+    assert pkg["remediation"]["applied"] is False
+    assert "Hunter2Winter" not in json.dumps(pkg)
+    snap = client.get("/api/incidents/WH-DB-501/snapshot").json()
+    assert snap["package"]["run_id"] == data["run_id"]

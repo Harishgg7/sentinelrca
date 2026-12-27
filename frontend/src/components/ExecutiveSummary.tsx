@@ -49,7 +49,7 @@ export const ExecutiveSummary: React.FC<Props> = ({ pkg, onJumpToDetails, onInsp
           {pkg.outcome_level === 'outcome_01' && (
             <>
               <span>·</span>
-              <span>Outcome 01</span>
+              <span>Level 1</span>
             </>
           )}
         </div>

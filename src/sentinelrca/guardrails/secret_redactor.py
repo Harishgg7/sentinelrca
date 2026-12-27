@@ -97,6 +97,14 @@ _SECRET_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
         ),
     ),
     (
+        "kv_secret",
+        re.compile(
+            r"(?i)(\b(?:passwd|pwd)[ \t]+)"
+            r"(?!(?:is|was|set|for|to|from|in|on|at|by|of|and|or|the|a|an|not|no|has|have)\b)"
+            r"(?:\"([^\"]{4,})\"|'([^']{4,})'|([^\s\"',;}{)/-][^\s\"',;}{)]{3,}))"
+        ),
+    ),
+    (
         "pii_ssn",
         re.compile(r"\b(?!000|666|9\d\d)\d{3}-(?!00)\d{2}-(?!0000)\d{4}\b"),
     ),
@@ -290,12 +298,29 @@ class SecretRedactor:
                     is_prose_sep = bool(
                         re.search(r"(?i)\b(?:is|was|set\s+to)\b", prefix)
                         or (":" in prefix and len(prefix.split()) > 1)
+                        or re.match(r"(?i)^(?:passwd|pwd)[ \t]+$", prefix)
                     )
                     normalized_bare = val.rstrip(".,:;!?").lower()
+                    prose_guard_words = _NON_SECRET_PROSE_WORDS | {
+                        "file",
+                        "files",
+                        "entry",
+                        "entries",
+                        "format",
+                        "policy",
+                        "rotation",
+                        "mismatch",
+                        "length",
+                        "field",
+                        "hash",
+                        "dir",
+                        "directory",
+                        "path",
+                    }
                     if (
                         _is_known_placeholder(val)
                         or val.lower() in {"true", "false", "null", "none", "env"}
-                        or (not quote and is_prose_sep and normalized_bare in _NON_SECRET_PROSE_WORDS)
+                        or (not quote and is_prose_sep and normalized_bare in prose_guard_words)
                     ):
                         return m.group(0)
                     _bump(cat)

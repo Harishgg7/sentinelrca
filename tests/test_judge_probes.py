@@ -1628,3 +1628,84 @@ def test_approve_blocked_on_escalations_only_reject_or_investigate(tmp_path: Pat
     assert r_cert_more.status_code == 200
     assert r_cert_more.json()["status"] == "MORE_INVESTIGATION_REQUESTED"
     assert r_cert_more.json()["applied"] is False
+
+
+@pytest.mark.parametrize(("msg", "expected_class", "expected_check_terms"), [
+    ('ERROR: column "discount_rate" does not exist in table orders', "schema_contract_change", ("column", "schema")),
+    ('ERROR: relation "analytics.daily_orders" does not exist', "schema_contract_change", ("table", "schema")),
+    ("Job failed while reading a renamed field legacy_amount", "schema_contract_change", ("renamed", "column")),
+    ("ERROR: deadlock detected while updating inventory_items", "sql_transformation_error", ("deadlock", "transaction")),
+    ("FATAL: remaining connection slots are reserved; too many connections", "infra_config_change", ("max_connections", "pool")),
+    ("java.lang.OutOfMemoryError: Java heap space at com.acme.BatchJob.run", "data_pipeline_failure", ("-xmx", "heap")),
+    ("OperationalError: connection to server at db.internal port 5432 failed: connection refused", "auth_permissions_connectivity", ("host", "port", "firewall")),
+])
+def test_common_single_log_errors_classify_and_give_specific_guidance(
+    msg: str,
+    expected_class: str,
+    expected_check_terms: tuple[str, ...],
+    tmp_path: Path,
+):
+    """Common single-log errors must not fall to generic fallback and must name specific checks."""
+    bundle = BundleAdapter().from_dict({
+        "bundle_id": f"UNSEEN-SINGLE-{expected_class}",
+        "metadata": {"title": "Service health alert", "triggered_at": "2026-12-27T08:10:00Z"},
+        "alerts": [{
+            "alert_id": "ALT-S1",
+            "timestamp": "2026-12-27T08:10:00Z",
+            "component": "billing_sync_worker",
+            "severity": "critical",
+            "title": "Job failing",
+            "message": "Worker reported an execution error.",
+        }],
+        "logs": [{
+            "log_id": "LOG-S1",
+            "timestamp": "2026-12-27T08:08:00Z",
+            "component": "billing_sync_worker",
+            "level": "ERROR",
+            "message": msg,
+        }],
+    })
+    settings = Settings(llm_provider="offline", artifacts_dir=tmp_path / "a", decisions_dir=tmp_path / "d")
+    pkg, _, _ = InvestigationEngine(settings).run(bundle, outcome_target="outcome_02")
+
+    assert pkg.detection.failure_class_id == expected_class
+    assert pkg.detection.is_fallback_playbook is False
+    assert pkg.remediation is not None and pkg.remediation.applied is False
+    guidance_text = " ".join([
+        pkg.remediation.title,
+        pkg.remediation.change_description,
+        *pkg.remediation.validation_plan,
+        *pkg.diagnosis.honest_uncertainty.recommended_next_checks,
+    ]).lower()
+    for term in expected_check_terms:
+        assert term in guidance_text, f"Expected '{term}' in guidance for {msg}: {guidance_text}"
+
+
+def test_cert_and_disk_mitigations_match_their_own_risks(tmp_path: Path):
+    """Expired certificate mitigations never mention partition replay; disk full never mentions scoping a job setting."""
+    settings = Settings(llm_provider="offline", artifacts_dir=tmp_path / "a", decisions_dir=tmp_path / "d")
+    engine = InvestigationEngine(settings)
+
+    cert_bundle = BundleAdapter().from_dict({
+        "bundle_id": "RISK-CERT-CHECK",
+        "metadata": {"title": "HTTPS gateway failure", "triggered_at": "2026-12-27T09:05:00Z"},
+        "alerts": [{"alert_id": "A1", "timestamp": "2026-12-27T09:05:00Z", "component": "tls_gateway", "severity": "critical", "title": "TLS failed", "message": "Handshake rejected."}],
+        "logs": [{"log_id": "L1", "timestamp": "2026-12-27T09:02:00Z", "component": "tls_gateway", "level": "ERROR", "message": "x509: certificate has expired"}],
+    })
+    cert_pkg, _, _ = engine.run(cert_bundle, outcome_target="outcome_02")
+    assert cert_pkg.remediation is not None
+    for risk in cert_pkg.remediation.risks:
+        assert "partition" not in risk.mitigation.lower()
+        assert "replay" not in risk.mitigation.lower()
+
+    disk_bundle = BundleAdapter().from_dict({
+        "bundle_id": "RISK-DISK-CHECK",
+        "metadata": {"title": "Batch write error", "triggered_at": "2026-12-27T09:15:00Z"},
+        "alerts": [{"alert_id": "A2", "timestamp": "2026-12-27T09:15:00Z", "component": "compactor_node", "severity": "critical", "title": "Write failure", "message": "Compaction stopped."}],
+        "logs": [{"log_id": "L2", "timestamp": "2026-12-27T09:12:00Z", "component": "compactor_node", "level": "ERROR", "message": "OSError: [Errno 28] No space left on device (disk full)"}],
+    })
+    disk_pkg, _, _ = engine.run(disk_bundle, outcome_target="outcome_02")
+    assert disk_pkg.remediation is not None
+    for risk in disk_pkg.remediation.risks:
+        assert "job/schema" not in risk.mitigation.lower()
+        assert "scope the setting" not in risk.mitigation.lower()

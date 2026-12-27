@@ -25,6 +25,14 @@ domain_keywords:
   - ddl
   - alter table
   - field not found
+  - does not exist
+  - relation
+  - no such column
+  - undefined column
+  - unknown column
+  - renamed field
+  - dropped column
+  - table not found
 signal_indicators:
   - Schema diff shows removed, renamed, or type-changed columns between baseline and current
   - Downstream loaders or transformations fail referencing a missing column or incompatible type

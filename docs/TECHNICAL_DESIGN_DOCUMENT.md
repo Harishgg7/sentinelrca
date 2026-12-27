@@ -9,8 +9,8 @@ The CLI and FastAPI dashboard use a common investigation engine. A bundle adapte
 1. **Observe.** Read the alert and initial telemetry, including run history, logs, lineage and changes.
 2. **Detect.** Group related alerts, deduplicate repeated alerts, suppress recovered noise, distinguish incidents from false alarms, and assign failure domain and severity. Identify the first affected component and downstream impact.
 3. **Investigate.** Open playbook hypotheses. Select one read-only check at a time, update the available evidence and gaps after each result, and reconstruct the timeline and dependency graph.
-4. **Diagnose.** Separate symptom and cause, verify the cited causal chain, and report confidence and missing evidence. Thin evidence can trigger bounded re-investigation. Outcome 01 stops here.
-5. **Recommend and package.** Outcome 02 adds a proposed change (`PROPOSED — NOT APPLIED`) with structured **Impact**, **Risks** (likelihood + mitigation), **Validation approach**, and **Rollback considerations**, plus a read-only unified diff validated in memory (JSON/Avro, YAML, Python AST) across captured snapshots and read-only local Git repos. A human can approve (`APPROVED_NOT_APPLIED`), reject (`REJECTED`), or send the run back (`MORE_INVESTIGATION_REQUESTED`). Every decision is recorded in a SHA-256 hash-chained decision store tied to the run ID.
+4. **Diagnose.** Separate symptom and cause, verify the cited causal chain, and report confidence and missing evidence. Thin evidence can trigger bounded re-investigation. Level 1 stops here.
+5. **Recommend and package.** Level 2 adds a proposed change (`PROPOSED — NOT APPLIED`) with structured **Impact**, **Risks** (likelihood + mitigation), **Validation approach**, and **Rollback considerations**, plus a read-only unified diff validated in memory (JSON/Avro, YAML, Python AST) across captured snapshots and read-only local Git repos. A human can approve (`APPROVED_NOT_APPLIED`), reject (`REJECTED`), or send the run back (`MORE_INVESTIGATION_REQUESTED`). Every decision is recorded in a SHA-256 hash-chained decision store tied to the run ID.
 
 **Read-only boundary.** All source access passes through a registry of read-only tools. Local Git commands are checked before execution. The application writes local artifacts and review records. The agent cannot apply the proposal, restart jobs, or change production state.
 
@@ -52,7 +52,7 @@ The loader discovers the file automatically. Existing tools and checks can be re
 | Prompt injection | Pattern-based flagging and untrusted-data fencing. Flagged evidence is excluded from hypothesis checks and diagnosis citations. |
 | Evidence checks | Citations resolve to retrieved evidence. Model findings use nonempty numbered lines. Root and symptom links are checked for component relevance (including touched Git paths), and later changes cannot explain earlier faults. |
 | Patch validation | Proposed diffs are applied in memory only and syntax-checked (JSON/Avro, YAML, Python AST) against captured snapshots or read-only local Git paths. |
-| Human review | A reviewer can approve (`APPROVED_NOT_APPLIED`), reject (`REJECTED`) or send back (`MORE_INVESTIGATION_REQUESTED`). Decisions are SHA-256 hash-chained and verified; proposals stay unapplied after approval, while escalations (`fix_type == "escalate"`), false alarms and Outcome 01 runs block `approve` and allow only `reject` or `request_more_investigation`. |
+| Human review | A reviewer can approve (`APPROVED_NOT_APPLIED`), reject (`REJECTED`) or send back (`MORE_INVESTIGATION_REQUESTED`). Decisions are SHA-256 hash-chained and verified; proposals stay unapplied after approval, while escalations (`fix_type == "escalate"`), false alarms and Level 1 runs block `approve` and allow only `reject` or `request_more_investigation`. |
 | Budgets | Defaults are 40 tool calls, 20 model requests, 120,000 tokens and 900 seconds. Automatic re-investigation is bounded. |
 
 ## Confidence and limitations
@@ -61,7 +61,5 @@ The heuristic combines coverage (25%), diversity (20%), hypothesis separation (3
 
 - The shipped adapters read captured JSON telemetry and optional local Git. Live production connectors are outside this build.
 - Synthetic evaluation measures the included scenarios. Confidence is uncalibrated on production incidents. Incomplete or contradictory telemetry leaves the root cause unconfirmed. The published causal chain then shows cited symptoms, while the investigation preserves competing hypotheses and contradicting records. The agent withholds the patch.
-- Pattern-based redaction and injection scanning will always miss some phrasings and will never catch every wording; `<untrusted_data>` fencing, read-only tool enforcement, citation checks, and the mandatory human gate ensure neither flagged nor unflagged logs can trigger any action. Reviewers judge whether the cited evidence supports the proposal.
-- Adaption runs depend on provider availability and may vary. Backend hardware is unreported.
-
-The repository preserves the original submission runs and adds four newly authored synthetic holdouts. They exercise a duplicate alert and a late change, missing telemetry, an auto-recovered alert, and contradictory observations. The usage declaration records the offline and Adaption rehearsals.
+- Pattern-based redaction and injection scanning cannot catch every wording; `<untrusted_data>` fencing, read-only tools, citation checks, and the mandatory human gate prevent unverified actions. Reviewers verify cited evidence directly.
+- Adaption runs depend on provider availability; backend hardware is unreported. Holdout fixtures in `sample_inputs/round2/` and `synthetic_incidents/unseen_holdout/` test generalization; `docs/USAGE_DECLARATION.md` records all runs.

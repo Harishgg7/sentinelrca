@@ -229,7 +229,7 @@ def run_package(
     is_fa = state.detection.is_false_alarm
     if state.outcome_target == "outcome_01":
         status: PackageStatus = "CLOSED_FALSE_ALARM" if is_fa else "DIAGNOSIS_COMPLETE"
-        rec_action = "Outcome 01 scope ends at RCA diagnosis. Re-run with Outcome 02 for remediation recommendation."
+        rec_action = "Level 1 scope ends at RCA diagnosis. Re-run with Level 2 for remediation recommendation."
     else:
         status = "CLOSED_FALSE_ALARM" if is_fa else "AWAITING_HUMAN_APPROVAL"
         rec_action = (

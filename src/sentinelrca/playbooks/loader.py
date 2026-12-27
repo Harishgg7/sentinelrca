@@ -163,6 +163,22 @@ class PlaybookLoader:
         has_gcp_terms = bool(re.search(r"\b(?:slot|quota|resourceexhausted)\b", corpus))
         has_gcp_signal = has_gcp_cloud or (has_gcp_terms and not has_config_change)
         has_sql_err = bool(re.search(r"\b(?:division by zero|divide by zero|safe_divide|nullif|sql|dbt|join|cartesian|fanout|cast)\b", corpus))
+        has_deadlock_err = bool(re.search(r"\b(?:deadlock\s+detected|deadlock\b|lock[\s_-]?wait\s+timeout|could\s+not\s+serialize\s+access|serialization\s+failure)\b", corpus))
+        has_schema_log_err = bool(re.search(
+            r"\b(?:(?:column|relation|table|field)\b[^\n]{0,80}\b(?:does not exist|not found|missing|unknown|undefined)|"
+            r"no such (?:column|table|field)|(?:unknown|undefined|missing|dropped)\s+(?:column|field|relation)|"
+            r"(?:a\s+)?renamed\s+(?:field|column))\b",
+            corpus,
+        ))
+        has_pool_conn_err = bool(re.search(
+            r"\b(?:too\s+many\s+(?:connections|clients)|remaining\s+connection\s+slots|"
+            r"connection\s+pool\s+(?:exhausted|full|timeout|starved)|connection\s+limit\s+(?:reached|exceeded)|max_connections)\b",
+            corpus,
+        ))
+        has_mem_exhaustion_err = bool(re.search(
+            r"\b(?:outofmemoryerror|java\s+heap\s+space|heap\s+space|out\s+of\s+memory|oom[\s_-]?kill(?:ed)?|cannot\s+allocate\s+memory|memoryerror)\b",
+            corpus,
+        ))
         has_traceback = bool(re.search(r"\b(?:traceback|keyerror|attributeerror|typeerror|nullpointerexception|indexerror|unhandled exception)\b", corpus))
 
         scores: list[tuple[float, Playbook, list[str]]] = []
@@ -187,6 +203,9 @@ class PlaybookLoader:
                 if has_schema_change:
                     raw += 0.20
                     reasons.append("schema_migration change record present")
+                if has_schema_log_err:
+                    raw += 0.36
+                    reasons.append("missing/renamed column or relation error in logs")
             elif pb.id == "data_quality_source":
                 if has_dq_anomaly and not has_schema_diff:
                     raw += 0.42
@@ -219,6 +238,9 @@ class PlaybookLoader:
                 elif has_sql_diff or has_sql_err:
                     raw += 0.18
                     reasons.append("SQL artifact or indicator present")
+                if has_deadlock_err:
+                    raw += 0.36
+                    reasons.append("SQL/transaction deadlock or lock contention detected")
             elif pb.id == "app_code_defect":
                 if has_traceback and has_code_file_diff:
                     raw += 0.45
@@ -239,6 +261,9 @@ class PlaybookLoader:
                 ):
                     raw += 0.28
                     reasons.append("config_change/infra_change record present")
+                if has_pool_conn_err and not has_cert_or_auth_err and not has_network_dns_err:
+                    raw += 0.36
+                    reasons.append("connection pool / max_connections exhaustion detected")
             elif pb.id == "data_pipeline_failure":
                 if (
                     has_failed_run
@@ -248,6 +273,15 @@ class PlaybookLoader:
                 ):
                     raw += 0.22
                     reasons.append("pipeline run failed/timed_out")
+                if (
+                    has_mem_exhaustion_err
+                    and not has_config_change
+                    and not has_storage_exhaustion
+                    and not has_cert_or_auth_err
+                    and not has_network_dns_err
+                ):
+                    raw += 0.32
+                    reasons.append("memory / Java heap exhaustion detected")
 
             scores.append((min(1.0, raw), pb, reasons))
 

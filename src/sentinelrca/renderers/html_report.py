@@ -308,7 +308,7 @@ def render_approval_package_html(package: ApprovalPackage, trace: ReasoningTrace
     <span style="color:{sev_color};font-weight:600"><span class="dot" style="background:{sev_color}"></span> {_esc(p.detection.severity)}</span>
     <span>·</span><span>{_esc(p.incident_id)}</span>
     <span>·</span><span>{_esc(p.detection.failure_class)}</span>
-    <span>·</span><span>{_esc(p.outcome_level.replace('_', ' ').title())}</span>
+    <span>·</span><span>{_esc("Level 1" if p.outcome_level == "outcome_01" else "Level 2")}</span>
   </div>
   <h1>{_esc(p.title)}</h1>
   <div class="meta-line">

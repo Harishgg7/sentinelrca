@@ -6,6 +6,8 @@ import json
 import queue
 import re
 import threading
+import uuid
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -13,7 +15,7 @@ from fastapi import APIRouter, HTTPException, UploadFile
 from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse
 
 from sentinelrca.adapters.bundle_adapter import BundleAdapter
-from sentinelrca.api.schemas import DecisionRequest, RunRequest
+from sentinelrca.api.schemas import AlertWebhookRequest, DecisionRequest, RunRequest
 from sentinelrca.config import Settings
 from sentinelrca.guardrails.secret_redactor import SecretRedactor
 from sentinelrca.models.package import (
@@ -344,11 +346,75 @@ async def upload_bundle(file: UploadFile) -> dict[str, Any]:
     # Run from the same snapshot that will be used for future investigations.
     bundle = adapter.load(out)
 
-    # Immediately run Outcome 02 investigation on upload
+    # Immediately run Level 2 investigation on upload
     engine = InvestigationEngine(s)
     pkg, trace, _ = engine.run(bundle, outcome_target="outcome_02")
     return {
         "bundle_id": bundle.bundle_id,
+        "package": pkg.model_dump(),
+        "trace": trace.model_dump(),
+    }
+
+
+@router.post("/webhooks/alerts")
+def ingest_alert_webhook(req: AlertWebhookRequest) -> dict[str, Any]:
+    """Receive an incoming alert webhook, construct an IncidentBundle, and start investigation automatically."""
+    s = _get_settings()
+    ts = req.timestamp or datetime.now(UTC).isoformat()
+    incident_id = req.incident_id or f"WH-{uuid.uuid4().hex[:8].upper()}"
+    alert_id = req.alert_id or f"ALT-{uuid.uuid4().hex[:6].upper()}"
+    raw_bundle: dict[str, Any] = {
+        "bundle_id": incident_id,
+        "metadata": {
+            "title": req.title,
+            "environment": req.environment,
+            "platform": req.platform,
+            "triggered_at": ts,
+            "repository": req.repository,
+        },
+        "alerts": [
+            {
+                "alert_id": alert_id,
+                "timestamp": ts,
+                "component": req.component,
+                "severity": req.severity,
+                "title": req.title,
+                "message": req.message,
+            }
+        ],
+        "logs": req.logs,
+        "metrics": req.metrics,
+        "changes": req.changes,
+        "pipeline_runs": req.pipeline_runs,
+        "lineage_edges": req.lineage_edges,
+        "configs": req.configs,
+        "source_data_samples": req.source_data_samples,
+    }
+    try:
+        adapter = BundleAdapter()
+        bundle = adapter.from_dict(raw_bundle)
+    except (ValueError, TypeError) as exc:
+        raise HTTPException(status_code=400, detail=f"Invalid webhook alert payload: {exc}") from exc
+
+    uploads = s.artifacts_dir / "uploads"
+    uploads.mkdir(parents=True, exist_ok=True)
+    safe_id = "".join(c if c.isalnum() or c in {"-", "_"} else "_" for c in bundle.bundle_id)
+    out = uploads / f"{safe_id}.json"
+    if (s.bundles_dir / f"{safe_id}.json").exists() or (s.bundles_dir / safe_id).is_dir() or out.exists():
+        raise HTTPException(status_code=409, detail="An incident bundle with this incident_id already exists.")
+    out.write_text(json.dumps(SecretRedactor().redact_obj(bundle.model_dump()), indent=2), encoding="utf-8")
+
+    pkg, trace, _ = InvestigationEngine(s).run(
+        adapter.load(out),
+        outcome_target=req.outcome_target,
+    )
+    return {
+        "accepted": True,
+        "incident_id": pkg.incident_id,
+        "run_id": pkg.run_id,
+        "status": pkg.status,
+        "applied": False,
+        "report_url": f"/api/incidents/{pkg.incident_id}/report.html?run_id={pkg.run_id}",
         "package": pkg.model_dump(),
         "trace": trace.model_dump(),
     }

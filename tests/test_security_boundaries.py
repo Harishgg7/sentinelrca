@@ -405,3 +405,45 @@ def test_human_approval_gate_bypass_attempts_blocked(tmp_path: Path, monkeypatch
     )
     assert r_try.status_code == 409
     assert json.loads(json.dumps(esc_pkg))["remediation"]["applied"] is False
+
+
+def test_readonly_database_role_and_engine_block_mutations(tmp_path: Path):
+    """9. Both ReadOnlyEnforcer AND SQLite read-only mode block DB writes cleanly (defense-in-depth)."""
+    import sqlite3
+
+    from sentinelrca.tools.db_readonly import execute_readonly_db_query
+
+    db_file = tmp_path / "demo_warehouse.db"
+    setup_conn = sqlite3.connect(db_file)
+    setup_conn.execute("CREATE TABLE orders (id INTEGER PRIMARY KEY, total REAL)")
+    setup_conn.execute("INSERT INTO orders (id, total) VALUES (1, 99.5)")
+    setup_conn.commit()
+    setup_conn.close()
+
+    enforcer = ReadOnlyEnforcer()
+    rows = execute_readonly_db_query(db_file, "SELECT id, total FROM orders", enforcer=enforcer)
+    assert rows == [{"id": 1, "total": 99.5}]
+    assert enforcer.violations == []
+
+    # Layer 1: ReadOnlyEnforcer blocks mutating SQL & logs violation
+    try:
+        execute_readonly_db_query(db_file, "DELETE FROM orders WHERE id = 1", enforcer=enforcer)
+        raise AssertionError("Expected ReadOnlyViolationError")
+    except ReadOnlyViolationError:
+        pass
+    assert len(enforcer.violations) == 1
+
+    # Layer 2: Even bypassing application guardrails, the database read-only connection refuses writes
+    try:
+        execute_readonly_db_query(
+            db_file,
+            "DELETE FROM orders WHERE id = 1",
+            bypass_enforcer_for_test=True,
+        )
+        raise AssertionError("Expected DB engine to refuse write in read-only mode")
+    except sqlite3.OperationalError as exc:
+        assert "readonly" in str(exc).lower() or "read-only" in str(exc).lower()
+
+    verify_conn = sqlite3.connect(db_file)
+    assert verify_conn.execute("SELECT COUNT(*) FROM orders").fetchone()[0] == 1
+    verify_conn.close()
