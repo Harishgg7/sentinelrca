@@ -73,6 +73,23 @@ SENTINELRCA_LLM_PROVIDER=offline SENTINELRCA_LLM_MODEL=offline-structural-v1 uv 
 
 Add `--stop-after diagnose` for Outcome 01. The CLI prints the new run directory under `artifacts/runs/INC-001/`. Compare the diagnosis and proposal with the [saved demo run](generated_outputs/INC-001/run-d2f0f5c2/) (`0.035 s` wall time, `0` model calls, `12` tool calls, `0` tokens). Run IDs and timestamps are generated at execution time. For a live Adaption replay, set the provider, model and local key as described below, then run `uv run sentinelrca run sample_inputs/DEMO-101.json`, `uv run sentinelrca run sample_inputs/DEMO-102.json`, and `uv run sentinelrca run synthetic_incidents/bundles/INC-006.json`.
 
+### Recorded Sample Run Telemetry
+
+| Incident & saved run | Mode | Wall time | Model calls | Tool calls | Tokens |
+| --- | --- | --- | --- | --- | --- |
+| `INC-001` · [`run-d2f0f5c2`](generated_outputs/INC-001/run-d2f0f5c2/) | Offline | 0.035 s | 0 | 12 | 0 |
+| `INC-010` · [`run-146e3ae8`](generated_outputs/INC-010/run-146e3ae8/) | Offline | 0.009 s | 0 | 11 | 0 |
+| `INC-013` · [`run-1c157ac8`](generated_outputs/INC-013/run-1c157ac8/) | Offline | 0.013 s | 0 | 14 | 0 |
+| `R2-201` · [`run-fbaf1499`](generated_outputs/round2/R2-201/run-fbaf1499/) | Offline | 0.017 s | 0 | 12 | 0 |
+| `R2-202` · [`run-37276a6c`](generated_outputs/round2/R2-202/run-37276a6c/) | Offline | 0.024 s | 0 | 14 | 0 |
+| `R2-203` · [`run-1bbd5fdd`](generated_outputs/round2/R2-203/run-1bbd5fdd/) | Offline | 0.009 s | 0 | 12 | 0 |
+| `R2-204` · [`run-917fdd5f`](generated_outputs/round2/R2-204/run-917fdd5f/) | Offline | 0.016 s | 0 | 14 | 0 |
+| `DEMO-101` · [`run-969a0bb3`](generated_outputs/DEMO-101/run-969a0bb3/) | Adaption | 137.750 s | 5 | 12 | 21,060 |
+| `DEMO-102` · [`run-fc90d843`](generated_outputs/DEMO-102/run-fc90d843/) | Adaption | 55.938 s | 5 | 14 | 10,273 |
+| `R2-201` · [`run-c2549bd4`](generated_outputs/round2/R2-201/run-c2549bd4/) | Adaption | 115.485 s | 5 | 12 | 19,189 |
+| `LIVE-CERT-VALIDITY` · [`run-9c620f85`](generated_outputs/LIVE-CERT-VALIDITY/run-9c620f85/) | Adaption | 58.985 s | 5 | 11 | 10,149 |
+| `LIVE-POOL-LIMIT` · `run-926f60ea` (unsaved rehearsal) | Adaption | 86.188 s | 5 | 12 | 12,006 |
+
 ## Manual CLI Usage
 
 ```powershell

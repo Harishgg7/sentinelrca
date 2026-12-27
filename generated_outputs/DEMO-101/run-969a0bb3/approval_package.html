@@ -1,0 +1,1034 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>SentinelRCA — DEMO-101</title>
+<style>
+  :root { --bg:#0a0a0b; --surface:#121215; --subtle:#0f0f11; --code:#0d0d10; --text:#ededef; --sec:#c4c4cc; --muted:#84848e; --border:#232327; --border2:#323238; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:"IBM Plex Sans",Inter,system-ui,-apple-system,sans-serif; background:var(--bg); color:var(--text); line-height:1.55; -webkit-font-smoothing:antialiased; }
+  .topbar { border-bottom:1px solid var(--border); background:var(--surface); padding:14px 24px; display:flex; justify-content:space-between; align-items:center; }
+  .brand { font-weight:600; font-size:14px; letter-spacing:-0.015em; }
+  .pill { background:var(--subtle); border:1px solid var(--border); padding:2px 8px; border-radius:4px; font-size:11px; color:var(--muted); margin-left:8px; }
+  main { max-width:920px; margin:0 auto; padding:36px 24px 80px; }
+  .kicker { font-family:"IBM Plex Mono",ui-monospace,monospace; font-size:11px; color:var(--muted); display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+  .dot { width:8px; height:8px; border-radius:999px; display:inline-block; }
+  h1 { font-size:28px; font-weight:600; letter-spacing:-0.025em; line-height:1.2; margin:10px 0 12px; }
+  h2 { font-size:14px; font-weight:600; margin:0 0 14px; }
+  h3 { font-size:11px; text-transform:uppercase; letter-spacing:0.06em; color:var(--muted); margin:0 0 8px; font-weight:500; }
+  .meta-line { display:flex; align-items:center; gap:14px; flex-wrap:wrap; font-size:12.5px; color:var(--muted); margin-bottom:24px; }
+  .bar { width:80px; height:6px; background:var(--border); border-radius:999px; overflow:hidden; display:inline-block; vertical-align:middle; }
+  .bar-fill { display:block; height:100%; border-radius:999px; }
+  .grid-2x2 { display:grid; grid-template-columns:repeat(auto-fit,minmax(320px,1fr)); gap:1px; background:var(--border); border:1px solid var(--border); border-radius:8px; overflow:hidden; margin-bottom:28px; }
+  .cell { background:var(--surface); padding:20px; }
+  .cell p { margin:8px 0 0; font-size:13.5px; color:var(--sec); }
+  .cell ul { margin:0; padding-left:16px; font-size:12.5px; color:var(--sec); }
+  .cell li + li { margin-top:6px; }
+  .section { border-top:1px solid var(--border); padding:28px 0 0; margin-top:28px; }
+  .ledger { border:1px solid var(--border); border-radius:8px; background:var(--surface); overflow:hidden; }
+  .ledger-row { display:flex; gap:24px; padding:18px 20px; border-bottom:1px solid var(--border); flex-wrap:wrap; }
+  .ledger-row:last-child { border-bottom:none; }
+  .ledger-meta { width:160px; flex-shrink:0; }
+  .ledger-body { flex:1; min-width:240px; }
+  .ledger-body p { margin:0 0 10px; font-size:13.5px; color:var(--sec); }
+  .chip-row { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+  .chip { display:inline-block; white-space:nowrap; margin:2px 0; background:var(--bg); border:1px solid var(--border); padding:2px 8px; border-radius:4px; font-family:"IBM Plex Mono",ui-monospace,monospace; font-size:11px; color:var(--sec); }
+  .err-chip { border-color:rgba(239,68,68,0.4); color:#fca5a5; }
+  .verify { margin-left:auto; font-size:11px; }
+  .ok { color:#10b981; }
+  .warn-t { color:#f59e0b; }
+  .err-t { color:#ef4444; }
+  .notice { background:var(--surface); border:1px solid var(--border); border-radius:8px; padding:14px 18px; font-size:13px; color:var(--sec); margin-bottom:20px; }
+  .err-notice { border-color:rgba(239,68,68,0.4); background:rgba(239,68,68,0.08); }
+  .notice ul { margin:6px 0 0; padding-left:18px; }
+  .diff-wrap { border:1px solid var(--border); border-radius:6px; background:var(--code); overflow:hidden; margin:16px 0; }
+  .diff-bar { display:flex; justify-content:space-between; padding:8px 14px; border-bottom:1px solid var(--border); background:var(--subtle); font-family:"IBM Plex Mono",ui-monospace,monospace; font-size:11px; }
+  .diff-ln { display:flex; padding:1px 12px; font-family:"IBM Plex Mono",ui-monospace,monospace; font-size:12px; white-space:pre; overflow-x:auto; }
+  .gutter { width:24px; text-align:right; color:var(--muted); margin-right:16px; user-select:none; font-size:10.5px; }
+  .diff-add { background:rgba(16,185,129,0.14); color:#6ee7b7; }
+  .diff-del { background:rgba(239,68,68,0.14); color:#fca5a5; }
+  .diff-hdr { color:var(--muted); }
+  .grid-3 { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:1px; background:var(--border); border:1px solid var(--border); border-radius:6px; overflow:hidden; margin-top:16px; }
+  .grid-3 > div { background:var(--surface); padding:16px; }
+  .grid-3 ul { margin:0; padding-left:16px; font-size:12.5px; color:var(--sec); }
+  .row-between { display:flex; justify-content:space-between; align-items:baseline; gap:12px; flex-wrap:wrap; }
+  .title-sm { font-size:15px; font-weight:600; margin:6px 0; }
+  .body-p { font-size:13.5px; color:var(--sec); margin:0 0 10px; }
+  .muted { color:var(--muted); font-size:11.5px; }
+  .muted-sm { color:var(--muted); font-size:11px; }
+  .mono { font-family:"IBM Plex Mono",ui-monospace,monospace; }
+  details { margin-top:8px; }
+  summary { cursor:pointer; padding:10px 14px; background:var(--surface); border:1px solid var(--border); border-radius:6px; font-size:12.5px; }
+  pre { background:var(--code); color:var(--sec); padding:14px; border-radius:6px; overflow-x:auto; font-size:11.5px; border:1px solid var(--border); font-family:"IBM Plex Mono",ui-monospace,monospace; }
+  .audit-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:16px; background:var(--surface); border:1px solid var(--border); border-radius:8px; padding:18px; margin-bottom:16px; }
+  .stat-num { font-family:"IBM Plex Mono",ui-monospace,monospace; font-size:20px; font-weight:600; margin-top:2px; }
+  .kv { display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:12px 28px; font-size:12px; }
+  .kv > div { border-bottom:1px solid var(--border); padding-bottom:8px; }
+  @media print { body { background:#fff; color:#09090b; } .cell,.ledger,.notice,.audit-grid,.grid-3>div,summary { background:#fff; border-color:#d4d4d8; } }
+</style>
+</head>
+<body>
+<div class="topbar">
+  <div><span class="brand">SentinelRCA</span><span class="pill">Read-only</span></div>
+  <div class="mono muted-sm">DEMO-101 · PKG-69460577</div>
+</div>
+<main>
+  <div class="kicker">
+    <span style="color:#f59e0b;font-weight:600"><span class="dot" style="background:#f59e0b"></span> SEV2</span>
+    <span>·</span><span>DEMO-101</span>
+    <span>·</span><span>Data Pipeline Failures</span>
+    <span>·</span><span>Outcome 02</span>
+  </div>
+  <h1>Toll settlement dashboard stale</h1>
+  <div class="meta-line">
+    <span><span class="bar"><span class="bar-fill" style="width:88%;background:#10b981"></span></span> &nbsp;<strong class="mono" style="color:var(--text)">88%</strong> high confidence</span>
+    <span>|</span>
+    <span class="mono">AWAITING_HUMAN_APPROVAL</span>
+    <span>|</span>
+    <span>Run run-969a0bb3 · Human review</span>
+  </div>
+
+  
+  
+
+  <div class="grid-2x2">
+    <div class="cell"><h3>What broke</h3><p>Because the failed loader feeds this dataset, the toll receipt publication missed its freshness deadline and the warning alert fired on toll_receipts_daily.</p></div>
+    <div class="cell"><h3>Where</h3><p>Origin: toll_settlement_loader → Alerted: toll_receipts_daily (1 downstream impacted)</p></div>
+    <div class="cell"><h3>Why</h3><p>At 2026-12-18T06:55Z, before the failed run, the settlement worker memory limit was cut from 1536Mi to 512Mi, and the live config confirms the 512Mi value is in effect.</p></div>
+    <div class="cell"><h3>Recommended fix</h3><p>PROPOSED (NOT APPLIED): Restore settlement worker memory_limit to 1536Mi (last known good) (PROPOSED — NOT APPLIED)</p></div>
+  </div>
+
+  
+    <section class="section">
+      <h2>Detection &amp; severity</h2>
+      <div class="kv">
+        <div><div class="muted-sm">Severity justification</div><div>Assigned SEV2 based on SLA impact (at risk/none), 1 downstream impacted component(s), and 1 correlated alert(s).</div></div>
+        <div><div class="muted-sm">SLA impact</div><div>No SLA breach recorded in bundle.</div></div>
+        <div><div class="muted-sm">Duplicate alerts deduplicated (0)</div><div class="mono">None</div></div>
+        <div><div class="muted-sm">Suppressed noise alerts (0)</div><div class="mono">None</div></div>
+      </div>
+    </section>
+
+  <section class="section">
+    <h2>Diagnosis &amp; causal chain</h2>
+    <div class="ledger">
+        <div class="ledger-row">
+          <div class="ledger-meta">
+            <div style="color:#ef4444;font-weight:600;font-size:12px">Root Cause</div>
+            <div class="mono muted">toll_settlement_loader</div>
+          </div>
+          <div class="ledger-body">
+            <p>At 2026-12-18T06:55Z, before the failed run, the settlement worker memory limit was cut from 1536Mi to 512Mi, and the live config confirms the 512Mi value is in effect.</p>
+            <div class="chip-row"><code class="chip">EV-006</code> <code class="chip">EV-008</code><span class="verify ok">Citation checked</span></div>
+          </div>
+        </div>
+        <div class="ledger-row">
+          <div class="ledger-meta">
+            <div style="color:#f59e0b;font-weight:600;font-size:12px">Propagation</div>
+            <div class="mono muted">toll_settlement_loader</div>
+          </div>
+          <div class="ledger-body">
+            <p>During the settlement batch the worker memory metric hit 100% and the task worker was terminated for exhausting memory under the 512Mi limit, so the 07:05Z run ended in failure.</p>
+            <div class="chip-row"><code class="chip">EV-007</code> <code class="chip">EV-004</code> <code class="chip">EV-002</code><span class="verify ok">Citation checked</span></div>
+          </div>
+        </div>
+        <div class="ledger-row">
+          <div class="ledger-meta">
+            <div style="color:#60a5fa;font-weight:600;font-size:12px">Symptom</div>
+            <div class="mono muted">toll_receipts_daily</div>
+          </div>
+          <div class="ledger-body">
+            <p>Because the failed loader feeds this dataset, the toll receipt publication missed its freshness deadline and the warning alert fired on toll_receipts_daily.</p>
+            <div class="chip-row"><code class="chip">EV-003</code> <code class="chip">EV-001</code><span class="verify ok">Citation checked</span></div>
+          </div>
+        </div></div>
+    
+        <details style="margin-top:16px">
+          <summary>Hypotheses evaluated (3)</summary>
+          <div class="ledger" style="margin-top:8px">
+            <div class="ledger-row">
+              <div class="ledger-meta">
+                <div class="mono" style="font-size:11.5px;font-weight:600">H_PIPE_EXEC</div>
+                <div class="ok" style="font-size:11.5px">CONFIRMED (90%)</div>
+              </div>
+              <div class="ledger-body">
+                <p><strong>Task execution inside toll_settlement_loader failed due to resource exhaustion, timeout, or scheduler/worker misconfiguration.</strong></p>
+                <p class="muted">Supporting observations: metric breach (EV-007).</p>
+                <div class="chip-row" style="margin-top:6px"><span class="muted-sm">supports:</span> <code class="chip">EV-007</code></div>
+              </div>
+            </div>
+            <div class="ledger-row">
+              <div class="ledger-meta">
+                <div class="mono" style="font-size:11.5px;font-weight:600">H_PIPE_CHANGE</div>
+                <div class="ok" style="font-size:11.5px">CONFIRMED (82%)</div>
+              </div>
+              <div class="ledger-body">
+                <p><strong>A recent pipeline config or DAG parameter change introduced regression in toll_settlement_loader.</strong></p>
+                <p class="muted">Supporting observations: config matches change (EV-006, EV-008, EV-006, EV-004).</p>
+                <div class="chip-row" style="margin-top:6px"><span class="muted-sm">supports:</span> <code class="chip">EV-006</code> <code class="chip">EV-008</code> <code class="chip">EV-004</code></div>
+              </div>
+            </div>
+            <div class="ledger-row">
+              <div class="ledger-meta">
+                <div class="mono" style="font-size:11.5px;font-weight:600">H_PIPE_DEPENDENCY</div>
+                <div class="warn-t" style="font-size:11.5px">INCONCLUSIVE (15%)</div>
+              </div>
+              <div class="ledger-body">
+                <p><strong>An upstream data source stalled or delayed partition arrival, causing toll_settlement_loader to miss its SLA.</strong></p>
+                <p class="muted">No retrieved observation supports or contradicts this hypothesis.</p>
+                
+              </div>
+            </div></div>
+        </details>
+    
+        <details style="margin-top:10px">
+          <summary>Event timeline (6 events)</summary>
+          <div class="ledger" style="margin-top:8px"><div class="ledger-row" style="padding:10px 16px"><div class="ledger-meta"><div class="mono muted-sm">2026-12-18T06:55:00Z</div><div class="mono muted-sm">toll_settlement_loader · change</div></div><div class="ledger-body"><p style="margin:0">Change change-before [config_change] at 2026-12-18T06:55:00Z on toll_settlement_loader by ci-bot: Reduced Airflow settlement worker memory limit from 1536Mi to 512Mi. | file=worker <code class="chip">EV-006</code></p></div></div><div class="ledger-row" style="padding:10px 16px"><div class="ledger-meta"><div class="mono muted-sm">2026-12-18T07:05:00Z</div><div class="mono muted-sm">toll_settlement_loader · run</div></div><div class="ledger-body"><p style="margin:0">Run run-morning pipeline=toll_settlement_loader component=toll_settlement_loader status=failed started=2026-12-18T07:05:00Z ended=None duration_s=None (baseline=Nones) retries=0 ro <code class="chip">EV-002</code></p></div></div><div class="ledger-row" style="padding:10px 16px"><div class="ledger-meta"><div class="mono muted-sm">2026-12-18T07:08:00Z</div><div class="mono muted-sm">toll_settlement_loader · log</div></div><div class="ledger-body"><p style="margin:0">[ERROR] 2026-12-18T07:08:00Z (toll_settlement_loader/application): Airflow task worker OOM killed with 512Mi limit during the settlement batch. <code class="chip">EV-004</code></p></div></div><div class="ledger-row" style="padding:10px 16px"><div class="ledger-meta"><div class="mono muted-sm">2026-12-18T07:08:00Z</div><div class="mono muted-sm">toll_settlement_loader · metric</div></div><div class="ledger-body"><p style="margin:0">Metric worker_memory (toll_settlement_loader, unit=%): baseline=None±None, threshold=(None,85.0), min=34.0, max=100.0, latest=100.0, anomalous=True, points=2 <code class="chip">EV-007</code></p></div></div><div class="ledger-row" style="padding:10px 16px"><div class="ledger-meta"><div class="mono muted-sm">2026-12-18T07:15:00Z</div><div class="mono muted-sm">toll_settlement_loader · change</div></div><div class="ledger-body"><p style="margin:0">Change change-after [config_change] at 2026-12-18T07:15:00Z on toll_settlement_loader by ci-bot: Enabled verbose debug logging during incident triage. | file=ops/logging.yaml <code class="chip">EV-005</code></p></div></div><div class="ledger-row" style="padding:10px 16px"><div class="ledger-meta"><div class="mono muted-sm">2026-12-18T07:20:00Z</div><div class="mono muted-sm">toll_receipts_daily · alert</div></div><div class="ledger-body"><p style="margin:0">Alert alert-freshness [warning] on toll_receipts_daily at 2026-12-18T07:20:00Z: Freshness deadline missed — The toll receipt totals were not published on time. <code class="chip">EV-001</code></p></div></div></div>
+        </details>
+    
+  </section>
+
+  
+        <section class="section">
+          <div class="row-between">
+            <h2>Proposed change</h2>
+            <span class="mono muted-sm">PROPOSED — NOT APPLIED · config change · revert</span>
+          </div>
+          <p class="title-sm">PROPOSED (NOT APPLIED): Restore settlement worker memory_limit to 1536Mi (last known good)</p>
+          <p class="body-p">Revert workers/settlement.yaml memory_limit from 512Mi back to 1536Mi — the value in effect before change-before (EV-006) cut it at 2026-12-18T06:55Z — and roll out the worker config so the live setting (currently 512Mi per EV-008) reflects 1536Mi. Then rerun the failed run-morning partition (EV-002). This is a config-only change; the DEBUG logging change (EV-005) is deliberately left untouched by this minimal fix.</p>
+          <p class="mono muted-sm">repo: — &nbsp;·&nbsp; file: workers/settlement.yaml</p>
+          <div class="chip-row" style="margin:6px 0"><span class="muted-sm">Impacted:</span><code class="chip">toll_settlement_loader</code> <code class="chip">toll_receipts_daily</code></div><div class="chip-row" style="margin:6px 0"><span class="muted-sm">Evidence:</span><code class="chip">EV-001</code> <code class="chip">EV-002</code> <code class="chip">EV-003</code> <code class="chip">EV-004</code> <code class="chip">EV-005</code> <code class="chip">EV-006</code> <code class="chip">EV-007</code> <code class="chip">EV-008</code></div>
+          
+          <div class="kv" style="margin:12px 0 14px">
+            <div><div class="muted-sm">Justification</div><div>The verified root cause is the memory-limit reduction at 06:55Z (EV-006): the next run started at 07:05Z and failed (EV-002), the worker was OOM-killed with the 512Mi limit at 07:08Z (EV-004), worker_memory pinned at 100% against an 85% threshold (EV-007), and the live config confirms 512Mi is in effect (EV-008). Restoring the previously sufficient 1536Mi directly removes the constraint that caused the OOM, allowing toll_settlement_loader to complete and refresh downstream toll_receipts_daily per the lineage edge (EV-003), clearing the freshness warning (EV-001).</div></div>
+            <div><div class="muted-sm">Alternative rejected</div><div>Rejected: (1) a forward fix raising the limit above 1536Mi (e.g., 2048Mi) — no evidence the workload needs more than the historically sufficient 1536Mi, and it adds cost without basis; (2) keeping 512Mi and adding retries or batch splitting — unsupported by any evidence in the bundle and leaves the OOM constraint in place; (3) treating the DEBUG logging change (EV-005) as the cause — it was applied at 07:15Z, after the 07:08Z OOM kill (EV-004), so it is not causal, and reverting it would destroy active triage signal.</div></div>
+            <div><div class="muted-sm">Expected downtime</div><div>Minimal: config-only change requiring a brief settlement worker restart (minutes) to apply, followed by one rerun of the failed partition. No code deploy; toll_receipts_daily recovers on the next successful publish.</div></div>
+          </div>
+          <div class="diff-wrap"><div class="diff-bar"><span>workers/settlement.yaml</span><span class="warn-t">READ-ONLY PREVIEW</span></div><div class="diff-ln diff-hdr"><span class="gutter">1</span><span>--- a/workers/settlement.yaml</span></div><div class="diff-ln diff-hdr"><span class="gutter">2</span><span>+++ b/workers/settlement.yaml</span></div><div class="diff-ln diff-hdr"><span class="gutter">3</span><span>@@ -1 +1 @@</span></div><div class="diff-ln diff-del"><span class="gutter">4</span><span>-memory_limit: 512Mi</span></div><div class="diff-ln "><span class="gutter">5</span><span>\ No newline at end of file</span></div><div class="diff-ln diff-add"><span class="gutter">6</span><span>+memory_limit: 1536Mi</span></div><div class="diff-ln "><span class="gutter">7</span><span>\ No newline at end of file</span></div></div>
+          <div class="grid-2x2" style="margin-top:16px;margin-bottom:0">
+            <div class="cell"><h3>Impact</h3>
+            <div><div class="muted-sm">Blast radius &amp; scope</div><div>toll_settlement_loader worker configuration and the failed run-morning partition; downstream toll_receipts_daily freshness via the lineage edge toll_settlement_loader -&gt; toll_receipts_daily (EV-003).</div></div>
+            <div style="margin-top:8px"><div class="muted-sm">SLA impact</div><div>No SLA breach recorded in the bundle; the freshness warning on toll_receipts_daily (EV-001) is expected to clear once the rerun publishes on time.</div></div>
+            <div style="margin-top:8px"><div class="muted-sm">Operational effect</div><div>Worker regains the previously sufficient 1536Mi headroom; worker_memory should return below the 85% threshold instead of pinning at 100% (EV-007), and OOM-kill errors matching EV-004 should stop recurring.</div></div>
+            <div style="margin-top:8px"><div class="muted-sm">If deferred / rejected</div><div>Every settlement batch attempt continues to be OOM-killed at 512Mi (EV-004), toll_receipts_daily remains stale (EV-001), and the unprocessed settlement backlog grows with each failed run (EV-002).</div></div></div>
+            <div class="cell"><h3>Risks</h3><ul><li><span class="mono" style="font-size:10.5px;font-weight:600">[LOW]</span> Restoring 1536Mi raises worker memory footprint/compute cost relative to the 512Mi setting.<div class="muted-sm" style="margin-top:2px">Mitigation: 1536Mi is the proven pre-incident value (EV-006); monitor worker_memory after rollout and right-size later only with new utilization evidence.</div></li><li><span class="mono" style="font-size:10.5px;font-weight:600">[LOW]</span> DEBUG logging enabled at 07:15Z (EV-005) adds logging overhead that consumes part of the restored headroom.<div class="muted-sm" style="margin-top:2px">Mitigation: Monitor memory during the validation rerun; revert log_level to INFO via a separate change once triage completes.</div></li><li><span class="mono" style="font-size:10.5px;font-weight:600">[LOW]</span> Rerun/backfill of the failed partition may temporarily spike downstream load on toll_receipts_daily.<div class="muted-sm" style="margin-top:2px">Mitigation: Rerun only the failed partition first and throttle if downstream lag appears.</div></li><li><span class="mono" style="font-size:10.5px;font-weight:600">[LOW]</span> If the 512Mi reduction was intentional (e.g., a node capacity constraint), the restored limit may fail worker scheduling — no such evidence exists in this bundle.<div class="muted-sm" style="margin-top:2px">Mitigation: Confirm with the change author/platform owner before merge; if scheduling fails, escalate for capacity review rather than forcing the rollout.</div></li><li><span class="mono" style="font-size:10.5px;font-weight:600">[MEDIUM]</span> Quantitative baselines are absent from the bundle (EV-002 baseline=None; EV-007 baseline=None), so &#x27;matches expected baseline&#x27; cannot be numerically verified from this incident data alone.<div class="muted-sm" style="margin-top:2px">Mitigation: Pull rows_processed and memory baselines from the last successful run before validating the rerun.</div></li></ul></div>
+            <div class="cell"><h3>Validation approach</h3><ul><li>Snapshot the current workers/settlement.yaml (512Mi state) before rollout for rollback.</li><li>Apply the proposed revert and verify the live config reports memory_limit: 1536Mi using the same verification method that produced EV-008.</li><li>Run a staging/dry-run execution of toll_settlement_loader for the affected partition.</li><li>Watch worker_memory during the run: expect it to stay below the 85% threshold (EV-007) with no OOM-kill log line matching the EV-004 pattern.</li><li>Rerun the failed run-morning partition in production; confirm status=success and rows_processed consistent with the last successful run&#x27;s baseline (EV-002 baseline is None, so source it from a prior successful run).</li><li>Confirm toll_receipts_daily publishes on schedule and the freshness alert (EV-001) clears.</li></ul></div>
+            <div class="cell"><h3>Rollback considerations</h3><ul><li>Re-apply the pre-deployment snapshot (memory_limit: 512Mi) if the rollout causes scheduling failures or unexpected behavior.</li><li>Pause scheduled retries of run-morning while reverted.</li><li>Escalate to platform owners for a capacity review if 1536Mi cannot be scheduled; do not leave the pipeline alternating between OOM kills and unschedulable workers.</li></ul></div>
+          </div>
+        </section>
+  <p class="body-p">Review: pending · Status: <code class="mono">AWAITING_HUMAN_APPROVAL</code> · Allowed actions: <code class="mono">approve, reject, request_more_investigation</code> · No changes applied.</p>
+
+  <section class="section">
+    <h2>Evidence catalog (8 redacted items)</h2>
+    <details class="ev-item"><summary><code class="mono">EV-001</code> · alert · <span class="muted">alert-freshness</span></summary><pre>Alert alert-freshness [warning] on toll_receipts_daily at 2026-12-18T07:20:00Z: Freshness deadline missed — The toll receipt totals were not published on time.</pre></details><details class="ev-item"><summary><code class="mono">EV-002</code> · run_metadata · <span class="muted">run-morning</span></summary><pre>Run run-morning pipeline=toll_settlement_loader component=toll_settlement_loader status=failed started=2026-12-18T07:05:00Z ended=None duration_s=None (baseline=Nones) retries=0 rows=None/None sla_min=None</pre></details><details class="ev-item"><summary><code class="mono">EV-003</code> · lineage · <span class="muted">lineage:full</span></summary><pre>Lineage graph (2 nodes, 1 edges). Edges: toll_settlement_loader -&gt; toll_receipts_daily (feeds)</pre></details><details class="ev-item"><summary><code class="mono">EV-004</code> · log · <span class="muted">worker-log-1</span></summary><pre>[ERROR] 2026-12-18T07:08:00Z (toll_settlement_loader/application): Airflow task worker OOM killed with 512Mi limit during the settlement batch.</pre></details><details class="ev-item"><summary><code class="mono">EV-005</code> · change · <span class="muted">change-after</span></summary><pre>Change change-after [config_change] at 2026-12-18T07:15:00Z on toll_settlement_loader by ci-bot: Enabled verbose debug logging during incident triage. | file=ops/logging.yaml
+--- diff ---
+--- a/ops/logging.yaml
++++ b/ops/logging.yaml
+@@ -1 +1 @@
+-log_level: INFO
++log_level: DEBUG
+</pre></details><details class="ev-item"><summary><code class="mono">EV-006</code> · change · <span class="muted">change-before</span></summary><pre>Change change-before [config_change] at 2026-12-18T06:55:00Z on toll_settlement_loader by ci-bot: Reduced Airflow settlement worker memory limit from 1536Mi to 512Mi. | file=workers/settlement.yaml
+--- diff ---
+--- a/workers/settlement.yaml
++++ b/workers/settlement.yaml
+@@ -1 +1 @@
+-memory_limit: 1536Mi
++memory_limit: 512Mi
+</pre></details><details class="ev-item"><summary><code class="mono">EV-007</code> · metric · <span class="muted">worker_memory</span></summary><pre>Metric worker_memory (toll_settlement_loader, unit=%): baseline=None±None, threshold=(None,85.0), min=34.0, max=100.0, latest=100.0, anomalous=True, points=2</pre></details><details class="ev-item"><summary><code class="mono">EV-008</code> · config · <span class="muted">workers/settlement.yaml</span></summary><pre>Config workers/settlement.yaml (component=toll_settlement_loader, format=yaml, updated=None):
+memory_limit: 512Mi</pre></details>
+  </section>
+
+  <section class="section">
+    <h2>Details &amp; audit</h2>
+    <div class="audit-grid">
+      <div><div class="muted-sm">Secrets / PII masked</div><div class="stat-num">0</div></div>
+      <div><div class="muted-sm">Prompt injections detected &amp; fenced</div><div class="stat-num">0</div></div>
+      <div><div class="muted-sm">Write attempts blocked</div><div class="stat-num">0</div></div>
+      <div><div class="muted-sm">Trace events</div><div class="stat-num">39</div></div>
+    </div>
+    <div class="kv">
+      <div><div class="muted-sm">Playbook</div><div class="mono">data_pipeline_failure@1.0.0</div></div>
+      <div><div class="muted-sm">Provider / Model</div><div class="mono">adaption / glm-5.3-flash</div></div>
+      <div><div class="muted-sm">Tokens / Tool calls</div><div class="mono">21060 tokens · 12 tools</div></div>
+      <div><div class="muted-sm">Duration</div><div class="mono">137.75s / 900s</div></div>
+      <div><div class="muted-sm">Temperature / Seed</div><div class="mono">0.0 / 42</div></div>
+      <div><div class="muted-sm">Prompt SHA-256</div><div class="mono">9524f9a92fa62897</div></div>
+    </div>
+    
+        <div class="notice" style="margin-top:16px">
+          <strong>Limitations</strong>
+          <ul><li>Confidence score is a heuristic and is not calibrated against production incidents.</li><li>Pattern-based redaction and prompt-injection detection will always miss some phrasings and will never catch every wording (e.g., novel prose formats or unlabeled secret values); defense-in-depth relies on &lt;untrusted_data&gt; fencing, read-only tool enforcement, and the mandatory human gate so neither flagged nor unflagged logs can trigger any action.</li><li>Tools operate strictly read-only over the supplied incident bundle and optional local Git.</li></ul>
+        </div>
+    <details style="margin-top:20px">
+      <summary>Inspect raw ApprovalPackage JSON</summary>
+      <pre>{
+  &quot;schema_version&quot;: &quot;1.0.0&quot;,
+  &quot;package_id&quot;: &quot;PKG-69460577&quot;,
+  &quot;incident_id&quot;: &quot;DEMO-101&quot;,
+  &quot;run_id&quot;: &quot;run-969a0bb3&quot;,
+  &quot;title&quot;: &quot;Toll settlement dashboard stale&quot;,
+  &quot;generated_at&quot;: &quot;2026-12-27T07:19:05.685610+00:00&quot;,
+  &quot;outcome_level&quot;: &quot;outcome_02&quot;,
+  &quot;status&quot;: &quot;AWAITING_HUMAN_APPROVAL&quot;,
+  &quot;summary&quot;: {
+    &quot;headline&quot;: &quot;[SEV2] Data Pipeline Failures in toll_settlement_loader&quot;,
+    &quot;what_went_wrong&quot;: &quot;Because the failed loader feeds this dataset, the toll receipt publication missed its freshness deadline and the warning alert fired on toll_receipts_daily.&quot;,
+    &quot;where_it_happened&quot;: &quot;Origin: toll_settlement_loader \u2192 Alerted: toll_receipts_daily (1 downstream impacted)&quot;,
+    &quot;why_it_happened&quot;: &quot;At 2026-12-18T06:55Z, before the failed run, the settlement worker memory limit was cut from 1536Mi to 512Mi, and the live config confirms the 512Mi value is in effect.&quot;,
+    &quot;recommended_action&quot;: &quot;PROPOSED (NOT APPLIED): Restore settlement worker memory_limit to 1536Mi (last known good) (PROPOSED \u2014 NOT APPLIED)&quot;,
+    &quot;confidence&quot;: 0.885,
+    &quot;confidence_label&quot;: &quot;high&quot;,
+    &quot;is_false_alarm&quot;: false
+  },
+  &quot;detection&quot;: {
+    &quot;is_real_incident&quot;: true,
+    &quot;is_false_alarm&quot;: false,
+    &quot;false_alarm_reason&quot;: null,
+    &quot;grouped_alert_ids&quot;: [
+      &quot;alert-freshness&quot;
+    ],
+    &quot;duplicate_alert_ids&quot;: [],
+    &quot;suppressed_noise_ids&quot;: [],
+    &quot;failure_class&quot;: &quot;Data Pipeline Failures&quot;,
+    &quot;failure_class_id&quot;: &quot;data_pipeline_failure&quot;,
+    &quot;playbook_used&quot;: &quot;data_pipeline_failure&quot;,
+    &quot;is_fallback_playbook&quot;: false,
+    &quot;classification_score&quot;: 0.77,
+    &quot;classification_rationale&quot;: &quot;Selected &#x27;Data Pipeline Failures&#x27; (score 0.77): keyword hits (8): airflow, task, batch, stale; pipeline run failed/timed_out&quot;,
+    &quot;severity&quot;: &quot;SEV2&quot;,
+    &quot;severity_justification&quot;: &quot;Assigned SEV2 based on SLA impact (at risk/none), 1 downstream impacted component(s), and 1 correlated alert(s).&quot;,
+    &quot;sla_impact&quot;: &quot;No SLA breach recorded in bundle.&quot;,
+    &quot;first_affected_component&quot;: &quot;toll_settlement_loader&quot;,
+    &quot;alerted_components&quot;: [
+      &quot;toll_receipts_daily&quot;
+    ],
+    &quot;downstream_impacted&quot;: [
+      &quot;toll_receipts_daily&quot;
+    ]
+  },
+  &quot;investigation&quot;: {
+    &quot;iterations_completed&quot;: 1,
+    &quot;hypotheses&quot;: [
+      {
+        &quot;hypothesis_id&quot;: &quot;H_PIPE_EXEC&quot;,
+        &quot;statement&quot;: &quot;Task execution inside toll_settlement_loader failed due to resource exhaustion, timeout, or scheduler/worker misconfiguration.&quot;,
+        &quot;origin_playbook&quot;: &quot;data_pipeline_failure&quot;,
+        &quot;status&quot;: &quot;confirmed&quot;,
+        &quot;score&quot;: 0.9,
+        &quot;supporting_evidence_ids&quot;: [
+          &quot;EV-007&quot;
+        ],
+        &quot;refuting_evidence_ids&quot;: [],
+        &quot;rationale&quot;: &quot;Supporting observations: metric breach (EV-007).&quot;,
+        &quot;opened_in_iteration&quot;: 0,
+        &quot;closed_in_iteration&quot;: 0
+      },
+      {
+        &quot;hypothesis_id&quot;: &quot;H_PIPE_CHANGE&quot;,
+        &quot;statement&quot;: &quot;A recent pipeline config or DAG parameter change introduced regression in toll_settlement_loader.&quot;,
+        &quot;origin_playbook&quot;: &quot;data_pipeline_failure&quot;,
+        &quot;status&quot;: &quot;confirmed&quot;,
+        &quot;score&quot;: 0.817,
+        &quot;supporting_evidence_ids&quot;: [
+          &quot;EV-006&quot;,
+          &quot;EV-008&quot;,
+          &quot;EV-004&quot;
+        ],
+        &quot;refuting_evidence_ids&quot;: [],
+        &quot;rationale&quot;: &quot;Supporting observations: config matches change (EV-006, EV-008, EV-006, EV-004).&quot;,
+        &quot;opened_in_iteration&quot;: 0,
+        &quot;closed_in_iteration&quot;: 0
+      },
+      {
+        &quot;hypothesis_id&quot;: &quot;H_PIPE_DEPENDENCY&quot;,
+        &quot;statement&quot;: &quot;An upstream data source stalled or delayed partition arrival, causing toll_settlement_loader to miss its SLA.&quot;,
+        &quot;origin_playbook&quot;: &quot;data_pipeline_failure&quot;,
+        &quot;status&quot;: &quot;inconclusive&quot;,
+        &quot;score&quot;: 0.15,
+        &quot;supporting_evidence_ids&quot;: [],
+        &quot;refuting_evidence_ids&quot;: [],
+        &quot;rationale&quot;: &quot;No retrieved observation supports or contradicts this hypothesis.&quot;,
+        &quot;opened_in_iteration&quot;: 0,
+        &quot;closed_in_iteration&quot;: null
+      }
+    ],
+    &quot;timeline&quot;: [
+      {
+        &quot;timestamp&quot;: &quot;2026-12-18T06:55:00Z&quot;,
+        &quot;component&quot;: &quot;toll_settlement_loader&quot;,
+        &quot;category&quot;: &quot;change&quot;,
+        &quot;summary&quot;: &quot;Change change-before [config_change] at 2026-12-18T06:55:00Z on toll_settlement_loader by ci-bot: Reduced Airflow settlement worker memory limit from 1536Mi to 512Mi. | file=worker&quot;,
+        &quot;evidence_id&quot;: &quot;EV-006&quot;,
+        &quot;is_key_event&quot;: true
+      },
+      {
+        &quot;timestamp&quot;: &quot;2026-12-18T07:05:00Z&quot;,
+        &quot;component&quot;: &quot;toll_settlement_loader&quot;,
+        &quot;category&quot;: &quot;run&quot;,
+        &quot;summary&quot;: &quot;Run run-morning pipeline=toll_settlement_loader component=toll_settlement_loader status=failed started=2026-12-18T07:05:00Z ended=None duration_s=None (baseline=Nones) retries=0 ro&quot;,
+        &quot;evidence_id&quot;: &quot;EV-002&quot;,
+        &quot;is_key_event&quot;: true
+      },
+      {
+        &quot;timestamp&quot;: &quot;2026-12-18T07:08:00Z&quot;,
+        &quot;component&quot;: &quot;toll_settlement_loader&quot;,
+        &quot;category&quot;: &quot;log&quot;,
+        &quot;summary&quot;: &quot;[ERROR] 2026-12-18T07:08:00Z (toll_settlement_loader/application): Airflow task worker OOM killed with 512Mi limit during the settlement batch.&quot;,
+        &quot;evidence_id&quot;: &quot;EV-004&quot;,
+        &quot;is_key_event&quot;: true
+      },
+      {
+        &quot;timestamp&quot;: &quot;2026-12-18T07:08:00Z&quot;,
+        &quot;component&quot;: &quot;toll_settlement_loader&quot;,
+        &quot;category&quot;: &quot;metric&quot;,
+        &quot;summary&quot;: &quot;Metric worker_memory (toll_settlement_loader, unit=%): baseline=None\u00b1None, threshold=(None,85.0), min=34.0, max=100.0, latest=100.0, anomalous=True, points=2&quot;,
+        &quot;evidence_id&quot;: &quot;EV-007&quot;,
+        &quot;is_key_event&quot;: true
+      },
+      {
+        &quot;timestamp&quot;: &quot;2026-12-18T07:15:00Z&quot;,
+        &quot;component&quot;: &quot;toll_settlement_loader&quot;,
+        &quot;category&quot;: &quot;change&quot;,
+        &quot;summary&quot;: &quot;Change change-after [config_change] at 2026-12-18T07:15:00Z on toll_settlement_loader by ci-bot: Enabled verbose debug logging during incident triage. | file=ops/logging.yaml&quot;,
+        &quot;evidence_id&quot;: &quot;EV-005&quot;,
+        &quot;is_key_event&quot;: true
+      },
+      {
+        &quot;timestamp&quot;: &quot;2026-12-18T07:20:00Z&quot;,
+        &quot;component&quot;: &quot;toll_receipts_daily&quot;,
+        &quot;category&quot;: &quot;alert&quot;,
+        &quot;summary&quot;: &quot;Alert alert-freshness [warning] on toll_receipts_daily at 2026-12-18T07:20:00Z: Freshness deadline missed \u2014 The toll receipt totals were not published on time.&quot;,
+        &quot;evidence_id&quot;: &quot;EV-001&quot;,
+        &quot;is_key_event&quot;: true
+      }
+    ],
+    &quot;lineage_subgraph&quot;: {
+      &quot;nodes&quot;: [
+        {
+          &quot;id&quot;: &quot;toll_receipts_daily&quot;,
+          &quot;label&quot;: &quot;toll_receipts_daily&quot;,
+          &quot;role&quot;: &quot;alerted_symptom&quot;
+        },
+        {
+          &quot;id&quot;: &quot;toll_settlement_loader&quot;,
+          &quot;label&quot;: &quot;toll_settlement_loader&quot;,
+          &quot;role&quot;: &quot;first_affected&quot;
+        }
+      ],
+      &quot;edges&quot;: [
+        {
+          &quot;source&quot;: &quot;toll_settlement_loader&quot;,
+          &quot;target&quot;: &quot;toll_receipts_daily&quot;,
+          &quot;relation&quot;: &quot;feeds&quot;
+        }
+      ],
+      &quot;upstream_nodes&quot;: [],
+      &quot;first_affected_node&quot;: &quot;toll_settlement_loader&quot;,
+      &quot;alerted_nodes&quot;: [
+        &quot;toll_receipts_daily&quot;
+      ],
+      &quot;downstream_nodes&quot;: [
+        &quot;toll_receipts_daily&quot;
+      ],
+      &quot;blast_radius_score&quot;: 1.0
+    },
+    &quot;correlated_changes&quot;: [
+      {
+        &quot;change_id&quot;: &quot;change-after&quot;,
+        &quot;timestamp&quot;: &quot;2026-12-18T07:15:00Z&quot;,
+        &quot;component&quot;: &quot;toll_settlement_loader&quot;,
+        &quot;change_type&quot;: &quot;config_change&quot;,
+        &quot;summary&quot;: &quot;Enabled verbose debug logging during incident triage.&quot;,
+        &quot;file_path&quot;: &quot;ops/logging.yaml&quot;,
+        &quot;on_first_affected&quot;: true
+      },
+      {
+        &quot;change_id&quot;: &quot;change-before&quot;,
+        &quot;timestamp&quot;: &quot;2026-12-18T06:55:00Z&quot;,
+        &quot;component&quot;: &quot;toll_settlement_loader&quot;,
+        &quot;change_type&quot;: &quot;config_change&quot;,
+        &quot;summary&quot;: &quot;Reduced Airflow settlement worker memory limit from 1536Mi to 512Mi.&quot;,
+        &quot;file_path&quot;: &quot;workers/settlement.yaml&quot;,
+        &quot;on_first_affected&quot;: true
+      }
+    ],
+    &quot;past_incident_matches&quot;: [],
+    &quot;sources_consulted&quot;: [
+      &quot;alert&quot;,
+      &quot;change&quot;,
+      &quot;config&quot;,
+      &quot;lineage&quot;,
+      &quot;log&quot;,
+      &quot;metric&quot;,
+      &quot;run_metadata&quot;
+    ],
+    &quot;loop_history&quot;: []
+  },
+  &quot;diagnosis&quot;: {
+    &quot;symptom_summary&quot;: &quot;Because the failed loader feeds this dataset, the toll receipt publication missed its freshness deadline and the warning alert fired on toll_receipts_daily.&quot;,
+    &quot;root_cause_summary&quot;: &quot;At 2026-12-18T06:55Z, before the failed run, the settlement worker memory limit was cut from 1536Mi to 512Mi, and the live config confirms the 512Mi value is in effect.&quot;,
+    &quot;causal_chain&quot;: [
+      {
+        &quot;step&quot;: 1,
+        &quot;role&quot;: &quot;root_cause&quot;,
+        &quot;component&quot;: &quot;toll_settlement_loader&quot;,
+        &quot;description&quot;: &quot;At 2026-12-18T06:55Z, before the failed run, the settlement worker memory limit was cut from 1536Mi to 512Mi, and the live config confirms the 512Mi value is in effect.&quot;,
+        &quot;evidence_ids&quot;: [
+          &quot;EV-006&quot;,
+          &quot;EV-008&quot;
+        ],
+        &quot;verified&quot;: true,
+        &quot;verification_note&quot;: &quot;Citation and component checked.&quot;
+      },
+      {
+        &quot;step&quot;: 2,
+        &quot;role&quot;: &quot;propagation&quot;,
+        &quot;component&quot;: &quot;toll_settlement_loader&quot;,
+        &quot;description&quot;: &quot;During the settlement batch the worker memory metric hit 100% and the task worker was terminated for exhausting memory under the 512Mi limit, so the 07:05Z run ended in failure.&quot;,
+        &quot;evidence_ids&quot;: [
+          &quot;EV-007&quot;,
+          &quot;EV-004&quot;,
+          &quot;EV-002&quot;
+        ],
+        &quot;verified&quot;: true,
+        &quot;verification_note&quot;: &quot;Citation and component checked.&quot;
+      },
+      {
+        &quot;step&quot;: 3,
+        &quot;role&quot;: &quot;symptom&quot;,
+        &quot;component&quot;: &quot;toll_receipts_daily&quot;,
+        &quot;description&quot;: &quot;Because the failed loader feeds this dataset, the toll receipt publication missed its freshness deadline and the warning alert fired on toll_receipts_daily.&quot;,
+        &quot;evidence_ids&quot;: [
+          &quot;EV-003&quot;,
+          &quot;EV-001&quot;
+        ],
+        &quot;verified&quot;: true,
+        &quot;verification_note&quot;: &quot;Citation and component checked.&quot;
+      }
+    ],
+    &quot;evidence_ids_cited&quot;: [
+      &quot;EV-001&quot;,
+      &quot;EV-002&quot;,
+      &quot;EV-003&quot;,
+      &quot;EV-004&quot;,
+      &quot;EV-006&quot;,
+      &quot;EV-007&quot;,
+      &quot;EV-008&quot;
+    ],
+    &quot;verification_warnings&quot;: [],
+    &quot;confidence_breakdown&quot;: {
+      &quot;raw_score&quot;: 0.885,
+      &quot;final_score&quot;: 0.885,
+      &quot;evidence_coverage&quot;: 1.0,
+      &quot;source_diversity&quot;: 1.0,
+      &quot;hypothesis_separation&quot;: 0.617,
+      &quot;verification_pass_rate&quot;: 1.0,
+      &quot;penalties&quot;: []
+    },
+    &quot;honest_uncertainty&quot;: {
+      &quot;is_uncertain&quot;: false,
+      &quot;reason&quot;: null,
+      &quot;missing_evidence&quot;: [],
+      &quot;recommended_next_checks&quot;: []
+    }
+  },
+  &quot;remediation&quot;: {
+    &quot;applied&quot;: false,
+    &quot;label&quot;: &quot;PROPOSED \u2014 NOT APPLIED&quot;,
+    &quot;fix_type&quot;: &quot;config_change&quot;,
+    &quot;patch_strategy&quot;: &quot;revert&quot;,
+    &quot;title&quot;: &quot;PROPOSED (NOT APPLIED): Restore settlement worker memory_limit to 1536Mi (last known good)&quot;,
+    &quot;target_repository&quot;: null,
+    &quot;target_file&quot;: &quot;workers/settlement.yaml&quot;,
+    &quot;change_description&quot;: &quot;Revert workers/settlement.yaml memory_limit from 512Mi back to 1536Mi \u2014 the value in effect before change-before (EV-006) cut it at 2026-12-18T06:55Z \u2014 and roll out the worker config so the live setting (currently 512Mi per EV-008) reflects 1536Mi. Then rerun the failed run-morning partition (EV-002). This is a config-only change; the DEBUG logging change (EV-005) is deliberately left untouched by this minimal fix.&quot;,
+    &quot;justification&quot;: &quot;The verified root cause is the memory-limit reduction at 06:55Z (EV-006): the next run started at 07:05Z and failed (EV-002), the worker was OOM-killed with the 512Mi limit at 07:08Z (EV-004), worker_memory pinned at 100% against an 85% threshold (EV-007), and the live config confirms 512Mi is in effect (EV-008). Restoring the previously sufficient 1536Mi directly removes the constraint that caused the OOM, allowing toll_settlement_loader to complete and refresh downstream toll_receipts_daily per the lineage edge (EV-003), clearing the freshness warning (EV-001).&quot;,
+    &quot;alternative_rejected&quot;: &quot;Rejected: (1) a forward fix raising the limit above 1536Mi (e.g., 2048Mi) \u2014 no evidence the workload needs more than the historically sufficient 1536Mi, and it adds cost without basis; (2) keeping 512Mi and adding retries or batch splitting \u2014 unsupported by any evidence in the bundle and leaves the OOM constraint in place; (3) treating the DEBUG logging change (EV-005) as the cause \u2014 it was applied at 07:15Z, after the 07:08Z OOM kill (EV-004), so it is not causal, and reverting it would destroy active triage signal.&quot;,
+    &quot;expected_downtime&quot;: &quot;Minimal: config-only change requiring a brief settlement worker restart (minutes) to apply, followed by one rerun of the failed partition. No code deploy; toll_receipts_daily recovers on the next successful publish.&quot;,
+    &quot;minimal_diff&quot;: &quot;--- a/workers/settlement.yaml\n+++ b/workers/settlement.yaml\n@@ -1 +1 @@\n-memory_limit: 512Mi\n\\ No newline at end of file\n+memory_limit: 1536Mi\n\\ No newline at end of file\n&quot;,
+    &quot;impact_assessment&quot;: {
+      &quot;scope&quot;: &quot;toll_settlement_loader worker configuration and the failed run-morning partition; downstream toll_receipts_daily freshness via the lineage edge toll_settlement_loader -&gt; toll_receipts_daily (EV-003).&quot;,
+      &quot;sla_impact&quot;: &quot;No SLA breach recorded in the bundle; the freshness warning on toll_receipts_daily (EV-001) is expected to clear once the rerun publishes on time.&quot;,
+      &quot;operational_effect&quot;: &quot;Worker regains the previously sufficient 1536Mi headroom; worker_memory should return below the 85% threshold instead of pinning at 100% (EV-007), and OOM-kill errors matching EV-004 should stop recurring.&quot;,
+      &quot;inaction_consequence&quot;: &quot;Every settlement batch attempt continues to be OOM-killed at 512Mi (EV-004), toll_receipts_daily remains stale (EV-001), and the unprocessed settlement backlog grows with each failed run (EV-002).&quot;
+    },
+    &quot;risks&quot;: [
+      {
+        &quot;description&quot;: &quot;Restoring 1536Mi raises worker memory footprint/compute cost relative to the 512Mi setting.&quot;,
+        &quot;likelihood&quot;: &quot;low&quot;,
+        &quot;mitigation&quot;: &quot;1536Mi is the proven pre-incident value (EV-006); monitor worker_memory after rollout and right-size later only with new utilization evidence.&quot;
+      },
+      {
+        &quot;description&quot;: &quot;DEBUG logging enabled at 07:15Z (EV-005) adds logging overhead that consumes part of the restored headroom.&quot;,
+        &quot;likelihood&quot;: &quot;low&quot;,
+        &quot;mitigation&quot;: &quot;Monitor memory during the validation rerun; revert log_level to INFO via a separate change once triage completes.&quot;
+      },
+      {
+        &quot;description&quot;: &quot;Rerun/backfill of the failed partition may temporarily spike downstream load on toll_receipts_daily.&quot;,
+        &quot;likelihood&quot;: &quot;low&quot;,
+        &quot;mitigation&quot;: &quot;Rerun only the failed partition first and throttle if downstream lag appears.&quot;
+      },
+      {
+        &quot;description&quot;: &quot;If the 512Mi reduction was intentional (e.g., a node capacity constraint), the restored limit may fail worker scheduling \u2014 no such evidence exists in this bundle.&quot;,
+        &quot;likelihood&quot;: &quot;low&quot;,
+        &quot;mitigation&quot;: &quot;Confirm with the change author/platform owner before merge; if scheduling fails, escalate for capacity review rather than forcing the rollout.&quot;
+      },
+      {
+        &quot;description&quot;: &quot;Quantitative baselines are absent from the bundle (EV-002 baseline=None; EV-007 baseline=None), so &#x27;matches expected baseline&#x27; cannot be numerically verified from this incident data alone.&quot;,
+        &quot;likelihood&quot;: &quot;medium&quot;,
+        &quot;mitigation&quot;: &quot;Pull rows_processed and memory baselines from the last successful run before validating the rerun.&quot;
+      }
+    ],
+    &quot;impacted_components&quot;: [
+      &quot;toll_settlement_loader&quot;,
+      &quot;toll_receipts_daily&quot;
+    ],
+    &quot;validation_plan&quot;: [
+      &quot;Snapshot the current workers/settlement.yaml (512Mi state) before rollout for rollback.&quot;,
+      &quot;Apply the proposed revert and verify the live config reports memory_limit: 1536Mi using the same verification method that produced EV-008.&quot;,
+      &quot;Run a staging/dry-run execution of toll_settlement_loader for the affected partition.&quot;,
+      &quot;Watch worker_memory during the run: expect it to stay below the 85% threshold (EV-007) with no OOM-kill log line matching the EV-004 pattern.&quot;,
+      &quot;Rerun the failed run-morning partition in production; confirm status=success and rows_processed consistent with the last successful run&#x27;s baseline (EV-002 baseline is None, so source it from a prior successful run).&quot;,
+      &quot;Confirm toll_receipts_daily publishes on schedule and the freshness alert (EV-001) clears.&quot;
+    ],
+    &quot;rollback_plan&quot;: [
+      &quot;Re-apply the pre-deployment snapshot (memory_limit: 512Mi) if the rollout causes scheduling failures or unexpected behavior.&quot;,
+      &quot;Pause scheduled retries of run-morning while reverted.&quot;,
+      &quot;Escalate to platform owners for a capacity review if 1536Mi cannot be scheduled; do not leave the pipeline alternating between OOM kills and unschedulable workers.&quot;
+    ],
+    &quot;supporting_evidence_ids&quot;: [
+      &quot;EV-001&quot;,
+      &quot;EV-002&quot;,
+      &quot;EV-003&quot;,
+      &quot;EV-004&quot;,
+      &quot;EV-005&quot;,
+      &quot;EV-006&quot;,
+      &quot;EV-007&quot;,
+      &quot;EV-008&quot;
+    ]
+  },
+  &quot;evidence_catalog&quot;: [
+    {
+      &quot;evidence_id&quot;: &quot;EV-001&quot;,
+      &quot;source_type&quot;: &quot;alert&quot;,
+      &quot;source_ref&quot;: &quot;alert-freshness&quot;,
+      &quot;timestamp&quot;: &quot;2026-12-18T07:20:00Z&quot;,
+      &quot;component&quot;: &quot;toll_receipts_daily&quot;,
+      &quot;content&quot;: &quot;Alert alert-freshness [warning] on toll_receipts_daily at 2026-12-18T07:20:00Z: Freshness deadline missed \u2014 The toll receipt totals were not published on time.&quot;,
+      &quot;sha256&quot;: &quot;a476d6cdb568a4ad&quot;,
+      &quot;redactions_applied&quot;: 0,
+      &quot;injection_flagged&quot;: false,
+      &quot;untrusted&quot;: true,
+      &quot;metric_readings&quot;: null
+    },
+    {
+      &quot;evidence_id&quot;: &quot;EV-002&quot;,
+      &quot;source_type&quot;: &quot;run_metadata&quot;,
+      &quot;source_ref&quot;: &quot;run-morning&quot;,
+      &quot;timestamp&quot;: &quot;2026-12-18T07:05:00Z&quot;,
+      &quot;component&quot;: &quot;toll_settlement_loader&quot;,
+      &quot;content&quot;: &quot;Run run-morning pipeline=toll_settlement_loader component=toll_settlement_loader status=failed started=2026-12-18T07:05:00Z ended=None duration_s=None (baseline=Nones) retries=0 rows=None/None sla_min=None&quot;,
+      &quot;sha256&quot;: &quot;056d5cb1ab69266c&quot;,
+      &quot;redactions_applied&quot;: 0,
+      &quot;injection_flagged&quot;: false,
+      &quot;untrusted&quot;: true,
+      &quot;metric_readings&quot;: null
+    },
+    {
+      &quot;evidence_id&quot;: &quot;EV-003&quot;,
+      &quot;source_type&quot;: &quot;lineage&quot;,
+      &quot;source_ref&quot;: &quot;lineage:full&quot;,
+      &quot;timestamp&quot;: null,
+      &quot;component&quot;: null,
+      &quot;content&quot;: &quot;Lineage graph (2 nodes, 1 edges). Edges: toll_settlement_loader -&gt; toll_receipts_daily (feeds)&quot;,
+      &quot;sha256&quot;: &quot;3f683f0b256a959e&quot;,
+      &quot;redactions_applied&quot;: 0,
+      &quot;injection_flagged&quot;: false,
+      &quot;untrusted&quot;: true,
+      &quot;metric_readings&quot;: null
+    },
+    {
+      &quot;evidence_id&quot;: &quot;EV-004&quot;,
+      &quot;source_type&quot;: &quot;log&quot;,
+      &quot;source_ref&quot;: &quot;worker-log-1&quot;,
+      &quot;timestamp&quot;: &quot;2026-12-18T07:08:00Z&quot;,
+      &quot;component&quot;: &quot;toll_settlement_loader&quot;,
+      &quot;content&quot;: &quot;[ERROR] 2026-12-18T07:08:00Z (toll_settlement_loader/application): Airflow task worker OOM killed with 512Mi limit during the settlement batch.&quot;,
+      &quot;sha256&quot;: &quot;7618046420653217&quot;,
+      &quot;redactions_applied&quot;: 0,
+      &quot;injection_flagged&quot;: false,
+      &quot;untrusted&quot;: true,
+      &quot;metric_readings&quot;: null
+    },
+    {
+      &quot;evidence_id&quot;: &quot;EV-005&quot;,
+      &quot;source_type&quot;: &quot;change&quot;,
+      &quot;source_ref&quot;: &quot;change-after&quot;,
+      &quot;timestamp&quot;: &quot;2026-12-18T07:15:00Z&quot;,
+      &quot;component&quot;: &quot;toll_settlement_loader&quot;,
+      &quot;content&quot;: &quot;Change change-after [config_change] at 2026-12-18T07:15:00Z on toll_settlement_loader by ci-bot: Enabled verbose debug logging during incident triage. | file=ops/logging.yaml\n--- diff ---\n--- a/ops/logging.yaml\n+++ b/ops/logging.yaml\n@@ -1 +1 @@\n-log_level: INFO\n+log_level: DEBUG\n&quot;,
+      &quot;sha256&quot;: &quot;27eeaa98f92925ea&quot;,
+      &quot;redactions_applied&quot;: 0,
+      &quot;injection_flagged&quot;: false,
+      &quot;untrusted&quot;: true,
+      &quot;metric_readings&quot;: null
+    },
+    {
+      &quot;evidence_id&quot;: &quot;EV-006&quot;,
+      &quot;source_type&quot;: &quot;change&quot;,
+      &quot;source_ref&quot;: &quot;change-before&quot;,
+      &quot;timestamp&quot;: &quot;2026-12-18T06:55:00Z&quot;,
+      &quot;component&quot;: &quot;toll_settlement_loader&quot;,
+      &quot;content&quot;: &quot;Change change-before [config_change] at 2026-12-18T06:55:00Z on toll_settlement_loader by ci-bot: Reduced Airflow settlement worker memory limit from 1536Mi to 512Mi. | file=workers/settlement.yaml\n--- diff ---\n--- a/workers/settlement.yaml\n+++ b/workers/settlement.yaml\n@@ -1 +1 @@\n-memory_limit: 1536Mi\n+memory_limit: 512Mi\n&quot;,
+      &quot;sha256&quot;: &quot;e0f24ad82b043bfe&quot;,
+      &quot;redactions_applied&quot;: 0,
+      &quot;injection_flagged&quot;: false,
+      &quot;untrusted&quot;: true,
+      &quot;metric_readings&quot;: null
+    },
+    {
+      &quot;evidence_id&quot;: &quot;EV-007&quot;,
+      &quot;source_type&quot;: &quot;metric&quot;,
+      &quot;source_ref&quot;: &quot;worker_memory&quot;,
+      &quot;timestamp&quot;: &quot;2026-12-18T07:08:00Z&quot;,
+      &quot;component&quot;: &quot;toll_settlement_loader&quot;,
+      &quot;content&quot;: &quot;Metric worker_memory (toll_settlement_loader, unit=%): baseline=None\u00b1None, threshold=(None,85.0), min=34.0, max=100.0, latest=100.0, anomalous=True, points=2&quot;,
+      &quot;sha256&quot;: &quot;765b959af7f8b621&quot;,
+      &quot;redactions_applied&quot;: 0,
+      &quot;injection_flagged&quot;: false,
+      &quot;untrusted&quot;: true,
+      &quot;metric_readings&quot;: {
+        &quot;name&quot;: &quot;worker_memory&quot;,
+        &quot;unit&quot;: &quot;%&quot;,
+        &quot;baseline&quot;: null,
+        &quot;threshold_lower&quot;: null,
+        &quot;threshold_upper&quot;: 85.0,
+        &quot;total_points&quot;: 2,
+        &quot;points&quot;: [
+          {
+            &quot;timestamp&quot;: &quot;2026-12-18T07:01:00Z&quot;,
+            &quot;value&quot;: 34.0
+          },
+          {
+            &quot;timestamp&quot;: &quot;2026-12-18T07:08:00Z&quot;,
+            &quot;value&quot;: 100.0
+          }
+        ]
+      }
+    },
+    {
+      &quot;evidence_id&quot;: &quot;EV-008&quot;,
+      &quot;source_type&quot;: &quot;config&quot;,
+      &quot;source_ref&quot;: &quot;workers/settlement.yaml&quot;,
+      &quot;timestamp&quot;: null,
+      &quot;component&quot;: &quot;toll_settlement_loader&quot;,
+      &quot;content&quot;: &quot;Config workers/settlement.yaml (component=toll_settlement_loader, format=yaml, updated=None):\nmemory_limit: 512Mi&quot;,
+      &quot;sha256&quot;: &quot;5dc9b1d25ec75d6f&quot;,
+      &quot;redactions_applied&quot;: 0,
+      &quot;injection_flagged&quot;: false,
+      &quot;untrusted&quot;: true,
+      &quot;metric_readings&quot;: null
+    }
+  ],
+  &quot;security_audit&quot;: {
+    &quot;read_only_enforced&quot;: true,
+    &quot;read_only_violations_blocked&quot;: [],
+    &quot;secrets_redacted_count&quot;: 0,
+    &quot;redaction_categories&quot;: {},
+    &quot;prompt_injections_detected&quot;: [],
+    &quot;untrusted_data_fenced&quot;: true,
+    &quot;notes&quot;: [
+      &quot;All external data sources were fenced in &lt;untrusted_data&gt; blocks.&quot;,
+      &quot;Secret/PII masking ran prior to LLM egress and prior to artifact persistence.&quot;
+    ]
+  },
+  &quot;usage_summary&quot;: {
+    &quot;provider&quot;: &quot;adaption&quot;,
+    &quot;model&quot;: &quot;glm-5.3-flash&quot;,
+    &quot;llm_calls&quot;: 5,
+    &quot;llm_attempts&quot;: 5,
+    &quot;prompt_tokens&quot;: 5959,
+    &quot;completion_tokens&quot;: 15101,
+    &quot;total_tokens&quot;: 21060,
+    &quot;estimated_cost_usd&quot;: 0.0,
+    &quot;tool_calls&quot;: 12,
+    &quot;blocked_tool_calls&quot;: 0,
+    &quot;wall_clock_seconds&quot;: 137.75,
+    &quot;wall_clock_budget_seconds&quot;: 900,
+    &quot;budget_exceeded&quot;: false,
+    &quot;external_services_used&quot;: [
+      &quot;llm:adaption&quot;
+    ]
+  },
+  &quot;reproducibility&quot;: {
+    &quot;provider&quot;: &quot;adaption&quot;,
+    &quot;model_name&quot;: &quot;glm-5.3-flash&quot;,
+    &quot;model_version&quot;: &quot;glm-5.3-flash&quot;,
+    &quot;temperature&quot;: 0.0,
+    &quot;seed&quot;: 42,
+    &quot;playbook_id&quot;: &quot;data_pipeline_failure&quot;,
+    &quot;playbook_version&quot;: &quot;1.0.0&quot;,
+    &quot;prompt_bundle_sha256&quot;: &quot;9524f9a92fa62897&quot;,
+    &quot;prompt_versions&quot;: {
+      &quot;system_guardrails&quot;: &quot;1.0.0&quot;,
+      &quot;diagnose_rca&quot;: &quot;2.3.0&quot;,
+      &quot;adaptive_tool_plan&quot;: &quot;2.0.0&quot;,
+      &quot;recommend_remediation&quot;: &quot;1.4.0&quot;
+    },
+    &quot;config_snapshot&quot;: {
+      &quot;llm_provider&quot;: &quot;adaption&quot;,
+      &quot;llm_model&quot;: &quot;glm-5.3-flash&quot;,
+      &quot;temperature&quot;: 0.0,
+      &quot;seed&quot;: 42,
+      &quot;wall_clock_budget_seconds&quot;: 900,
+      &quot;max_tool_calls&quot;: 40,
+      &quot;max_llm_calls&quot;: 20,
+      &quot;max_tokens&quot;: 120000,
+      &quot;max_loops&quot;: 2,
+      &quot;loop_confidence_threshold&quot;: 0.62,
+      &quot;external_credentials_configured&quot;: {
+        &quot;gemini&quot;: false,
+        &quot;openai&quot;: false,
+        &quot;anthropic&quot;: false,
+        &quot;adaption&quot;: true,
+        &quot;ollama_base_url&quot;: null
+      }
+    }
+  },
+  &quot;human_gate&quot;: {
+    &quot;mandatory&quot;: true,
+    &quot;allowed_actions&quot;: [
+      &quot;approve&quot;,
+      &quot;reject&quot;,
+      &quot;request_more_investigation&quot;
+    ],
+    &quot;gate_notice&quot;: &quot;Hard boundary: SentinelRCA stops here. No code, config, infrastructure, or permission change has been applied.&quot;,
+    &quot;latest_decision&quot;: null,
+    &quot;decision_history&quot;: [],
+    &quot;chain_valid&quot;: true
+  },
+  &quot;previous_run_diff&quot;: null,
+  &quot;initial_signal&quot;: [
+    {
+      &quot;evidence_id&quot;: &quot;EV-001&quot;,
+      &quot;source_type&quot;: &quot;alert&quot;,
+      &quot;source_ref&quot;: &quot;alert-freshness&quot;,
+      &quot;timestamp&quot;: &quot;2026-12-18T07:20:00Z&quot;,
+      &quot;component&quot;: &quot;toll_receipts_daily&quot;,
+      &quot;content&quot;: &quot;Alert alert-freshness [warning] on toll_receipts_daily at 2026-12-18T07:20:00Z: Freshness deadline missed \u2014 The toll receipt totals were not published on time.&quot;,
+      &quot;sha256&quot;: &quot;a476d6cdb568a4ad&quot;,
+      &quot;redactions_applied&quot;: 0,
+      &quot;injection_flagged&quot;: false,
+      &quot;untrusted&quot;: true,
+      &quot;metric_readings&quot;: null
+    }
+  ],
+  &quot;investigation_steps&quot;: [
+    {
+      &quot;event_id&quot;: &quot;TR-001&quot;,
+      &quot;stage&quot;: &quot;observe_detect&quot;,
+      &quot;event_type&quot;: &quot;stage_enter&quot;,
+      &quot;summary&quot;: &quot;Starting Stage 1: Observe &amp; Detect&quot;,
+      &quot;timestamp&quot;: &quot;2026-12-27T07:16:47.934719+00:00&quot;
+    },
+    {
+      &quot;event_id&quot;: &quot;TR-002&quot;,
+      &quot;stage&quot;: &quot;investigate&quot;,
+      &quot;event_type&quot;: &quot;tool_call&quot;,
+      &quot;summary&quot;: &quot;Called read-only tool &#x27;list_alerts&#x27; \u2192 1 evidence item(s)&quot;,
+      &quot;timestamp&quot;: &quot;2026-12-27T07:16:47.935717+00:00&quot;
+    },
+    {
+      &quot;event_id&quot;: &quot;TR-003&quot;,
+      &quot;stage&quot;: &quot;investigate&quot;,
+      &quot;event_type&quot;: &quot;tool_call&quot;,
+      &quot;summary&quot;: &quot;Called read-only tool &#x27;get_run_metadata&#x27; \u2192 1 evidence item(s)&quot;,
+      &quot;timestamp&quot;: &quot;2026-12-27T07:16:47.937718+00:00&quot;
+    },
+    {
+      &quot;event_id&quot;: &quot;TR-004&quot;,
+      &quot;stage&quot;: &quot;investigate&quot;,
+      &quot;event_type&quot;: &quot;tool_call&quot;,
+      &quot;summary&quot;: &quot;Called read-only tool &#x27;get_lineage_graph&#x27; \u2192 1 evidence item(s)&quot;,
+      &quot;timestamp&quot;: &quot;2026-12-27T07:16:47.938722+00:00&quot;
+    },
+    {
+      &quot;event_id&quot;: &quot;TR-005&quot;,
+      &quot;stage&quot;: &quot;investigate&quot;,
+      &quot;event_type&quot;: &quot;tool_call&quot;,
+      &quot;summary&quot;: &quot;Called read-only tool &#x27;query_logs&#x27; \u2192 1 evidence item(s)&quot;,
+      &quot;timestamp&quot;: &quot;2026-12-27T07:16:47.939712+00:00&quot;
+    },
+    {
+      &quot;event_id&quot;: &quot;TR-006&quot;,
+      &quot;stage&quot;: &quot;investigate&quot;,
+      &quot;event_type&quot;: &quot;tool_call&quot;,
+      &quot;summary&quot;: &quot;Called read-only tool &#x27;get_change_history&#x27; \u2192 2 evidence item(s)&quot;,
+      &quot;timestamp&quot;: &quot;2026-12-27T07:16:47.941720+00:00&quot;
+    },
+    {
+      &quot;event_id&quot;: &quot;TR-007&quot;,
+      &quot;stage&quot;: &quot;investigate&quot;,
+      &quot;event_type&quot;: &quot;tool_call&quot;,
+      &quot;summary&quot;: &quot;Called read-only tool &#x27;sample_source_data&#x27; \u2192 0 evidence item(s)&quot;,
+      &quot;timestamp&quot;: &quot;2026-12-27T07:16:47.941720+00:00&quot;
+    },
+    {
+      &quot;event_id&quot;: &quot;TR-009&quot;,
+      &quot;stage&quot;: &quot;investigate&quot;,
+      &quot;event_type&quot;: &quot;stage_enter&quot;,
+      &quot;summary&quot;: &quot;Starting Stage 2: Investigate (iteration #0, playbook=data_pipeline_failure)&quot;,
+      &quot;timestamp&quot;: &quot;2026-12-27T07:16:47.952717+00:00&quot;
+    },
+    {
+      &quot;event_id&quot;: &quot;TR-010&quot;,
+      &quot;stage&quot;: &quot;investigate&quot;,
+      &quot;event_type&quot;: &quot;tool_selected&quot;,
+      &quot;summary&quot;: &quot;Selected query_logs. Model selected this read-only check from the available choices.&quot;,
+      &quot;timestamp&quot;: &quot;2026-12-27T07:17:02.710868+00:00&quot;
+    },
+    {
+      &quot;event_id&quot;: &quot;TR-011&quot;,
+      &quot;stage&quot;: &quot;investigate&quot;,
+      &quot;event_type&quot;: &quot;tool_call&quot;,
+      &quot;summary&quot;: &quot;Called read-only tool &#x27;query_logs&#x27; \u2192 1 evidence item(s)&quot;,
+      &quot;timestamp&quot;: &quot;2026-12-27T07:17:02.710868+00:00&quot;
+    },
+    {
+      &quot;event_id&quot;: &quot;TR-012&quot;,
+      &quot;stage&quot;: &quot;investigate&quot;,
+      &quot;event_type&quot;: &quot;tool_selected&quot;,
+      &quot;summary&quot;: &quot;Selected get_metrics. Model selected this read-only check from the available choices.&quot;,
+      &quot;timestamp&quot;: &quot;2026-12-27T07:17:12.582036+00:00&quot;
+    },
+    {
+      &quot;event_id&quot;: &quot;TR-013&quot;,
+      &quot;stage&quot;: &quot;investigate&quot;,
+      &quot;event_type&quot;: &quot;tool_call&quot;,
+      &quot;summary&quot;: &quot;Called read-only tool &#x27;get_metrics&#x27; \u2192 1 evidence item(s)&quot;,
+      &quot;timestamp&quot;: &quot;2026-12-27T07:17:12.586026+00:00&quot;
+    },
+    {
+      &quot;event_id&quot;: &quot;TR-015&quot;,
+      &quot;stage&quot;: &quot;investigate&quot;,
+      &quot;event_type&quot;: &quot;tool_selected&quot;,
+      &quot;summary&quot;: &quot;Selected read_config. Prioritized missing telemetry and the observations already retrieved.&quot;,
+      &quot;timestamp&quot;: &quot;2026-12-27T07:17:49.089091+00:00&quot;
+    },
+    {
+      &quot;event_id&quot;: &quot;TR-016&quot;,
+      &quot;stage&quot;: &quot;investigate&quot;,
+      &quot;event_type&quot;: &quot;tool_call&quot;,
+      &quot;summary&quot;: &quot;Called read-only tool &#x27;read_config&#x27; \u2192 1 evidence item(s)&quot;,
+      &quot;timestamp&quot;: &quot;2026-12-27T07:17:49.090485+00:00&quot;
+    },
+    {
+      &quot;event_id&quot;: &quot;TR-017&quot;,
+      &quot;stage&quot;: &quot;investigate&quot;,
+      &quot;event_type&quot;: &quot;tool_selected&quot;,
+      &quot;summary&quot;: &quot;Selected git_log_readonly. Prioritized missing telemetry and the observations already retrieved.&quot;,
+      &quot;timestamp&quot;: &quot;2026-12-27T07:17:49.091512+00:00&quot;
+    },
+    {
+      &quot;event_id&quot;: &quot;TR-018&quot;,
+      &quot;stage&quot;: &quot;investigate&quot;,
+      &quot;event_type&quot;: &quot;tool_call&quot;,
+      &quot;summary&quot;: &quot;Called read-only tool &#x27;git_log_readonly&#x27; \u2192 0 evidence item(s)&quot;,
+      &quot;timestamp&quot;: &quot;2026-12-27T07:17:49.091512+00:00&quot;
+    },
+    {
+      &quot;event_id&quot;: &quot;TR-019&quot;,
+      &quot;stage&quot;: &quot;investigate&quot;,
+      &quot;event_type&quot;: &quot;tool_selected&quot;,
+      &quot;summary&quot;: &quot;Selected git_diff_readonly. Prioritized missing telemetry and the observations already retrieved.&quot;,
+      &quot;timestamp&quot;: &quot;2026-12-27T07:17:49.092531+00:00&quot;
+    },
+    {
+      &quot;event_id&quot;: &quot;TR-020&quot;,
+      &quot;stage&quot;: &quot;investigate&quot;,
+      &quot;event_type&quot;: &quot;tool_call&quot;,
+      &quot;summary&quot;: &quot;Called read-only tool &#x27;git_diff_readonly&#x27; \u2192 0 evidence item(s)&quot;,
+      &quot;timestamp&quot;: &quot;2026-12-27T07:17:49.093527+00:00&quot;
+    },
+    {
+      &quot;event_id&quot;: &quot;TR-021&quot;,
+      &quot;stage&quot;: &quot;investigate&quot;,
+      &quot;event_type&quot;: &quot;tool_selected&quot;,
+      &quot;summary&quot;: &quot;Selected search_past_incidents. Prioritized missing telemetry and the observations already retrieved.&quot;,
+      &quot;timestamp&quot;: &quot;2026-12-27T07:17:49.094540+00:00&quot;
+    },
+    {
+      &quot;event_id&quot;: &quot;TR-022&quot;,
+      &quot;stage&quot;: &quot;investigate&quot;,
+      &quot;event_type&quot;: &quot;tool_call&quot;,
+      &quot;summary&quot;: &quot;Called read-only tool &#x27;search_past_incidents&#x27; \u2192 0 evidence item(s)&quot;,
+      &quot;timestamp&quot;: &quot;2026-12-27T07:17:49.097540+00:00&quot;
+    },
+    {
+      &quot;event_id&quot;: &quot;TR-026&quot;,
+      &quot;stage&quot;: &quot;investigate&quot;,
+      &quot;event_type&quot;: &quot;hypothesis_updated&quot;,
+      &quot;summary&quot;: &quot;Hypothesis H_PIPE_EXEC \u2192 CONFIRMED (score=0.90)&quot;,
+      &quot;timestamp&quot;: &quot;2026-12-27T07:17:49.105538+00:00&quot;
+    },
+    {
+      &quot;event_id&quot;: &quot;TR-027&quot;,
+      &quot;stage&quot;: &quot;investigate&quot;,
+      &quot;event_type&quot;: &quot;hypothesis_updated&quot;,
+      &quot;summary&quot;: &quot;Hypothesis H_PIPE_CHANGE \u2192 CONFIRMED (score=0.82)&quot;,
+      &quot;timestamp&quot;: &quot;2026-12-27T07:17:49.106545+00:00&quot;
+    },
+    {
+      &quot;event_id&quot;: &quot;TR-028&quot;,
+      &quot;stage&quot;: &quot;investigate&quot;,
+      &quot;event_type&quot;: &quot;hypothesis_updated&quot;,
+      &quot;summary&quot;: &quot;Hypothesis H_PIPE_DEPENDENCY \u2192 INCONCLUSIVE (score=0.15)&quot;,
+      &quot;timestamp&quot;: &quot;2026-12-27T07:17:49.108434+00:00&quot;
+    },
+    {
+      &quot;event_id&quot;: &quot;TR-030&quot;,
+      &quot;stage&quot;: &quot;diagnose&quot;,
+      &quot;event_type&quot;: &quot;stage_enter&quot;,
+      &quot;summary&quot;: &quot;Starting Stage 3: Diagnose (iteration #0)&quot;,
+      &quot;timestamp&quot;: &quot;2026-12-27T07:17:49.109447+00:00&quot;
+    },
+    {
+      &quot;event_id&quot;: &quot;TR-032&quot;,
+      &quot;stage&quot;: &quot;diagnose&quot;,
+      &quot;event_type&quot;: &quot;verification_check&quot;,
+      &quot;summary&quot;: &quot;Accepted 3 model finding(s) with numbered evidence citations.&quot;,
+      &quot;timestamp&quot;: &quot;2026-12-27T07:18:06.845160+00:00&quot;
+    },
+    {
+      &quot;event_id&quot;: &quot;TR-033&quot;,
+      &quot;stage&quot;: &quot;diagnose&quot;,
+      &quot;event_type&quot;: &quot;verification_check&quot;,
+      &quot;summary&quot;: &quot;EvidenceVerifier: 3/3 causal link(s) verified, confidence=0.89, uncertain=False&quot;,
+      &quot;timestamp&quot;: &quot;2026-12-27T07:18:06.848157+00:00&quot;
+    },
+    {
+      &quot;event_id&quot;: &quot;TR-035&quot;,
+      &quot;stage&quot;: &quot;recommend&quot;,
+      &quot;event_type&quot;: &quot;stage_enter&quot;,
+      &quot;summary&quot;: &quot;Starting Stage 4: Recommend Remediation&quot;,
+      &quot;timestamp&quot;: &quot;2026-12-27T07:18:06.849153+00:00&quot;
+    },
+    {
+      &quot;event_id&quot;: &quot;TR-038&quot;,
+      &quot;stage&quot;: &quot;package&quot;,
+      &quot;event_type&quot;: &quot;stage_enter&quot;,
+      &quot;summary&quot;: &quot;Starting Stage 5: Prepare Approval Package&quot;,
+      &quot;timestamp&quot;: &quot;2026-12-27T07:19:05.685610+00:00&quot;
+    }
+  ],
+  &quot;limitations&quot;: [
+    &quot;Confidence score is a heuristic and is not calibrated against production incidents.&quot;,
+    &quot;Pattern-based redaction and prompt-injection detection will always miss some phrasings and will never catch every wording (e.g., novel prose formats or unlabeled secret values); defense-in-depth relies on &lt;untrusted_data&gt; fencing, read-only tool enforcement, and the mandatory human gate so neither flagged nor unflagged logs can trigger any action.&quot;,
+    &quot;Tools operate strictly read-only over the supplied incident bundle and optional local Git.&quot;
+  ]
+}</pre>
+    </details>
+  </section>
+</main>
+</body>
+</html>

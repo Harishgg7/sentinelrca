@@ -1,13 +1,13 @@
 {
   "incident_id": "R2-201",
-  "run_id": "run-86a84994",
+  "run_id": "run-c2549bd4",
   "outcome_level": "outcome_02",
-  "started_at": "2026-12-25T12:31:35.594881+00:00",
-  "completed_at": "2026-12-25T12:33:07.575975+00:00",
+  "started_at": "2026-12-27T07:20:01.764425+00:00",
+  "completed_at": "2026-12-27T07:21:57.249300+00:00",
   "events": [
     {
       "event_id": "TR-001",
-      "timestamp": "2026-12-25T12:31:35.594881+00:00",
+      "timestamp": "2026-12-27T07:20:01.764425+00:00",
       "stage": "observe_detect",
       "iteration": 0,
       "event_type": "stage_enter",
@@ -16,7 +16,7 @@
     },
     {
       "event_id": "TR-002",
-      "timestamp": "2026-12-25T12:31:35.595861+00:00",
+      "timestamp": "2026-12-27T07:20:01.765379+00:00",
       "stage": "investigate",
       "iteration": 0,
       "event_type": "tool_call",
@@ -33,7 +33,7 @@
     },
     {
       "event_id": "TR-003",
-      "timestamp": "2026-12-25T12:31:35.596863+00:00",
+      "timestamp": "2026-12-27T07:20:01.765935+00:00",
       "stage": "investigate",
       "iteration": 0,
       "event_type": "tool_call",
@@ -49,7 +49,7 @@
     },
     {
       "event_id": "TR-004",
-      "timestamp": "2026-12-25T12:31:35.596863+00:00",
+      "timestamp": "2026-12-27T07:20:01.766590+00:00",
       "stage": "investigate",
       "iteration": 0,
       "event_type": "tool_call",
@@ -65,7 +65,7 @@
     },
     {
       "event_id": "TR-005",
-      "timestamp": "2026-12-25T12:31:35.597864+00:00",
+      "timestamp": "2026-12-27T07:20:01.767232+00:00",
       "stage": "investigate",
       "iteration": 0,
       "event_type": "tool_call",
@@ -84,7 +84,7 @@
     },
     {
       "event_id": "TR-006",
-      "timestamp": "2026-12-25T12:31:35.598866+00:00",
+      "timestamp": "2026-12-27T07:20:01.770254+00:00",
       "stage": "investigate",
       "iteration": 0,
       "event_type": "tool_call",
@@ -101,7 +101,7 @@
     },
     {
       "event_id": "TR-007",
-      "timestamp": "2026-12-25T12:31:35.599860+00:00",
+      "timestamp": "2026-12-27T07:20:01.770254+00:00",
       "stage": "investigate",
       "iteration": 0,
       "event_type": "tool_call",
@@ -115,7 +115,7 @@
     },
     {
       "event_id": "TR-008",
-      "timestamp": "2026-12-25T12:31:35.600849+00:00",
+      "timestamp": "2026-12-27T07:20:01.771484+00:00",
       "stage": "observe_detect",
       "iteration": 0,
       "event_type": "stage_exit",
@@ -132,7 +132,7 @@
     },
     {
       "event_id": "TR-009",
-      "timestamp": "2026-12-25T12:31:35.600849+00:00",
+      "timestamp": "2026-12-27T07:20:01.772072+00:00",
       "stage": "investigate",
       "iteration": 0,
       "event_type": "stage_enter",
@@ -144,51 +144,19 @@
     },
     {
       "event_id": "TR-010",
-      "timestamp": "2026-12-25T12:32:05.527242+00:00",
-      "stage": "investigate",
-      "iteration": 0,
-      "event_type": "tool_selected",
-      "summary": "Selected git_log_readonly. Model selected this read-only check from the available choices.",
-      "details": {
-        "selected_tool": "git_log_readonly",
-        "previous_result": null
-      }
-    },
-    {
-      "event_id": "TR-011",
-      "timestamp": "2026-12-25T12:32:05.527242+00:00",
-      "stage": "investigate",
-      "iteration": 0,
-      "event_type": "tool_call",
-      "summary": "Called read-only tool 'git_log_readonly' \u2192 0 evidence item(s)",
-      "details": {
-        "tool_name": "git_log_readonly",
-        "arguments": {},
-        "evidence_ids": [],
-        "result_count": 0
-      }
-    },
-    {
-      "event_id": "TR-012",
-      "timestamp": "2026-12-25T12:32:12.803133+00:00",
+      "timestamp": "2026-12-27T07:20:20.328085+00:00",
       "stage": "investigate",
       "iteration": 0,
       "event_type": "tool_selected",
       "summary": "Selected query_logs. Model selected this read-only check from the available choices.",
       "details": {
         "selected_tool": "query_logs",
-        "previous_result": {
-          "tool": "git_log_readonly",
-          "status": "ok",
-          "count": 0,
-          "evidence_ids": [],
-          "new_evidence_ids": []
-        }
+        "previous_result": null
       }
     },
     {
-      "event_id": "TR-013",
-      "timestamp": "2026-12-25T12:32:12.804145+00:00",
+      "event_id": "TR-011",
+      "timestamp": "2026-12-27T07:20:20.328085+00:00",
       "stage": "investigate",
       "iteration": 0,
       "event_type": "tool_call",
@@ -206,23 +174,14 @@
       }
     },
     {
-      "event_id": "TR-014",
-      "timestamp": "2026-12-25T12:32:29.346568+00:00",
-      "stage": "investigate",
-      "iteration": 0,
-      "event_type": "llm_call",
-      "summary": "adaptive_tool_plan: Model output reached the completion limit. Continuing with local analysis.",
-      "details": {}
-    },
-    {
-      "event_id": "TR-015",
-      "timestamp": "2026-12-25T12:32:29.346568+00:00",
+      "event_id": "TR-012",
+      "timestamp": "2026-12-27T07:20:32.493621+00:00",
       "stage": "investigate",
       "iteration": 0,
       "event_type": "tool_selected",
-      "summary": "Selected read_config. Prioritized missing telemetry and the observations already retrieved.",
+      "summary": "Selected get_metrics. Model selected this read-only check from the available choices.",
       "details": {
-        "selected_tool": "read_config",
+        "selected_tool": "get_metrics",
         "previous_result": {
           "tool": "query_logs",
           "status": "ok",
@@ -235,46 +194,8 @@
       }
     },
     {
-      "event_id": "TR-016",
-      "timestamp": "2026-12-25T12:32:29.347603+00:00",
-      "stage": "investigate",
-      "iteration": 0,
-      "event_type": "tool_call",
-      "summary": "Called read-only tool 'read_config' \u2192 1 evidence item(s)",
-      "details": {
-        "tool_name": "read_config",
-        "arguments": {},
-        "evidence_ids": [
-          "EV-008"
-        ],
-        "result_count": 1
-      }
-    },
-    {
-      "event_id": "TR-017",
-      "timestamp": "2026-12-25T12:32:29.349914+00:00",
-      "stage": "investigate",
-      "iteration": 0,
-      "event_type": "tool_selected",
-      "summary": "Selected get_metrics. Prioritized missing telemetry and the observations already retrieved.",
-      "details": {
-        "selected_tool": "get_metrics",
-        "previous_result": {
-          "tool": "read_config",
-          "status": "ok",
-          "count": 1,
-          "evidence_ids": [
-            "EV-008"
-          ],
-          "new_evidence_ids": [
-            "EV-008"
-          ]
-        }
-      }
-    },
-    {
-      "event_id": "TR-018",
-      "timestamp": "2026-12-25T12:32:29.351564+00:00",
+      "event_id": "TR-013",
+      "timestamp": "2026-12-27T07:20:32.493621+00:00",
       "stage": "investigate",
       "iteration": 0,
       "event_type": "tool_call",
@@ -283,22 +204,60 @@
         "tool_name": "get_metrics",
         "arguments": {},
         "evidence_ids": [
+          "EV-008"
+        ],
+        "result_count": 1
+      }
+    },
+    {
+      "event_id": "TR-014",
+      "timestamp": "2026-12-27T07:20:52.155768+00:00",
+      "stage": "investigate",
+      "iteration": 0,
+      "event_type": "tool_selected",
+      "summary": "Selected read_config. Model selected this read-only check from the available choices.",
+      "details": {
+        "selected_tool": "read_config",
+        "previous_result": {
+          "tool": "get_metrics",
+          "status": "ok",
+          "count": 1,
+          "evidence_ids": [
+            "EV-008"
+          ],
+          "new_evidence_ids": [
+            "EV-008"
+          ]
+        }
+      }
+    },
+    {
+      "event_id": "TR-015",
+      "timestamp": "2026-12-27T07:20:52.156757+00:00",
+      "stage": "investigate",
+      "iteration": 0,
+      "event_type": "tool_call",
+      "summary": "Called read-only tool 'read_config' \u2192 1 evidence item(s)",
+      "details": {
+        "tool_name": "read_config",
+        "arguments": {},
+        "evidence_ids": [
           "EV-009"
         ],
         "result_count": 1
       }
     },
     {
-      "event_id": "TR-019",
-      "timestamp": "2026-12-25T12:32:29.352643+00:00",
+      "event_id": "TR-016",
+      "timestamp": "2026-12-27T07:20:52.159767+00:00",
       "stage": "investigate",
       "iteration": 0,
       "event_type": "tool_selected",
-      "summary": "Selected git_diff_readonly. Prioritized missing telemetry and the observations already retrieved.",
+      "summary": "Selected git_log_readonly. Prioritized missing telemetry and the observations already retrieved.",
       "details": {
-        "selected_tool": "git_diff_readonly",
+        "selected_tool": "git_log_readonly",
         "previous_result": {
-          "tool": "get_metrics",
+          "tool": "read_config",
           "status": "ok",
           "count": 1,
           "evidence_ids": [
@@ -311,8 +270,40 @@
       }
     },
     {
-      "event_id": "TR-020",
-      "timestamp": "2026-12-25T12:32:29.353639+00:00",
+      "event_id": "TR-017",
+      "timestamp": "2026-12-27T07:20:52.160762+00:00",
+      "stage": "investigate",
+      "iteration": 0,
+      "event_type": "tool_call",
+      "summary": "Called read-only tool 'git_log_readonly' \u2192 0 evidence item(s)",
+      "details": {
+        "tool_name": "git_log_readonly",
+        "arguments": {},
+        "evidence_ids": [],
+        "result_count": 0
+      }
+    },
+    {
+      "event_id": "TR-018",
+      "timestamp": "2026-12-27T07:20:52.163765+00:00",
+      "stage": "investigate",
+      "iteration": 0,
+      "event_type": "tool_selected",
+      "summary": "Selected git_diff_readonly. Prioritized missing telemetry and the observations already retrieved.",
+      "details": {
+        "selected_tool": "git_diff_readonly",
+        "previous_result": {
+          "tool": "git_log_readonly",
+          "status": "ok",
+          "count": 0,
+          "evidence_ids": [],
+          "new_evidence_ids": []
+        }
+      }
+    },
+    {
+      "event_id": "TR-019",
+      "timestamp": "2026-12-27T07:20:52.164761+00:00",
       "stage": "investigate",
       "iteration": 0,
       "event_type": "tool_call",
@@ -325,8 +316,8 @@
       }
     },
     {
-      "event_id": "TR-021",
-      "timestamp": "2026-12-25T12:32:29.353639+00:00",
+      "event_id": "TR-020",
+      "timestamp": "2026-12-27T07:20:52.167765+00:00",
       "stage": "investigate",
       "iteration": 0,
       "event_type": "tool_selected",
@@ -343,8 +334,8 @@
       }
     },
     {
-      "event_id": "TR-022",
-      "timestamp": "2026-12-25T12:32:29.354639+00:00",
+      "event_id": "TR-021",
+      "timestamp": "2026-12-27T07:20:52.168761+00:00",
       "stage": "investigate",
       "iteration": 0,
       "event_type": "tool_call",
@@ -359,8 +350,8 @@
       }
     },
     {
-      "event_id": "TR-023",
-      "timestamp": "2026-12-25T12:32:29.355640+00:00",
+      "event_id": "TR-022",
+      "timestamp": "2026-12-27T07:20:52.171762+00:00",
       "stage": "investigate",
       "iteration": 0,
       "event_type": "hypothesis_opened",
@@ -376,8 +367,8 @@
       }
     },
     {
-      "event_id": "TR-024",
-      "timestamp": "2026-12-25T12:32:29.355640+00:00",
+      "event_id": "TR-023",
+      "timestamp": "2026-12-27T07:20:52.171762+00:00",
       "stage": "investigate",
       "iteration": 0,
       "event_type": "hypothesis_opened",
@@ -392,8 +383,8 @@
       }
     },
     {
-      "event_id": "TR-025",
-      "timestamp": "2026-12-25T12:32:29.355640+00:00",
+      "event_id": "TR-024",
+      "timestamp": "2026-12-27T07:20:52.172760+00:00",
       "stage": "investigate",
       "iteration": 0,
       "event_type": "hypothesis_opened",
@@ -408,8 +399,8 @@
       }
     },
     {
-      "event_id": "TR-026",
-      "timestamp": "2026-12-25T12:32:29.357571+00:00",
+      "event_id": "TR-025",
+      "timestamp": "2026-12-27T07:20:52.174766+00:00",
       "stage": "investigate",
       "iteration": 0,
       "event_type": "hypothesis_updated",
@@ -419,15 +410,16 @@
         "status": "confirmed",
         "score": 0.96,
         "evidence_ids": [
+          "EV-005",
           "EV-003",
-          "EV-009"
+          "EV-008"
         ],
         "refuting_evidence_ids": []
       }
     },
     {
-      "event_id": "TR-027",
-      "timestamp": "2026-12-25T12:32:29.357571+00:00",
+      "event_id": "TR-026",
+      "timestamp": "2026-12-27T07:20:52.175753+00:00",
       "stage": "investigate",
       "iteration": 0,
       "event_type": "hypothesis_updated",
@@ -438,14 +430,16 @@
         "score": 0.817,
         "evidence_ids": [
           "EV-007",
-          "EV-008"
+          "EV-009",
+          "EV-005",
+          "EV-003"
         ],
         "refuting_evidence_ids": []
       }
     },
     {
-      "event_id": "TR-028",
-      "timestamp": "2026-12-25T12:32:29.358568+00:00",
+      "event_id": "TR-027",
+      "timestamp": "2026-12-27T07:20:52.177759+00:00",
       "stage": "investigate",
       "iteration": 0,
       "event_type": "hypothesis_updated",
@@ -459,8 +453,8 @@
       }
     },
     {
-      "event_id": "TR-029",
-      "timestamp": "2026-12-25T12:32:29.358568+00:00",
+      "event_id": "TR-028",
+      "timestamp": "2026-12-27T07:20:52.178757+00:00",
       "stage": "investigate",
       "iteration": 0,
       "event_type": "stage_exit",
@@ -483,8 +477,8 @@
       }
     },
     {
-      "event_id": "TR-030",
-      "timestamp": "2026-12-25T12:32:29.359642+00:00",
+      "event_id": "TR-029",
+      "timestamp": "2026-12-27T07:20:52.179770+00:00",
       "stage": "diagnose",
       "iteration": 0,
       "event_type": "stage_enter",
@@ -492,19 +486,19 @@
       "details": {}
     },
     {
-      "event_id": "TR-031",
-      "timestamp": "2026-12-25T12:32:40.723263+00:00",
+      "event_id": "TR-030",
+      "timestamp": "2026-12-27T07:21:08.976576+00:00",
       "stage": "diagnose",
       "iteration": 0,
       "event_type": "llm_call",
       "summary": "LLM diagnose_rca (adaption/glm-5.3-flash) \u2192 JSON received",
       "details": {
-        "total_tokens": 10166
+        "total_tokens": 11415
       }
     },
     {
-      "event_id": "TR-032",
-      "timestamp": "2026-12-25T12:32:40.724212+00:00",
+      "event_id": "TR-031",
+      "timestamp": "2026-12-27T07:21:08.978582+00:00",
       "stage": "diagnose",
       "iteration": 0,
       "event_type": "verification_check",
@@ -512,8 +506,8 @@
       "details": {}
     },
     {
-      "event_id": "TR-033",
-      "timestamp": "2026-12-25T12:32:40.725269+00:00",
+      "event_id": "TR-032",
+      "timestamp": "2026-12-27T07:21:08.981575+00:00",
       "stage": "diagnose",
       "iteration": 0,
       "event_type": "verification_check",
@@ -525,8 +519,8 @@
       }
     },
     {
-      "event_id": "TR-034",
-      "timestamp": "2026-12-25T12:32:40.725269+00:00",
+      "event_id": "TR-033",
+      "timestamp": "2026-12-27T07:21:08.982583+00:00",
       "stage": "diagnose",
       "iteration": 0,
       "event_type": "stage_exit",
@@ -534,8 +528,8 @@
       "details": {}
     },
     {
-      "event_id": "TR-035",
-      "timestamp": "2026-12-25T12:32:40.725269+00:00",
+      "event_id": "TR-034",
+      "timestamp": "2026-12-27T07:21:08.982583+00:00",
       "stage": "recommend",
       "iteration": 0,
       "event_type": "stage_enter",
@@ -543,8 +537,8 @@
       "details": {}
     },
     {
-      "event_id": "TR-036",
-      "timestamp": "2026-12-25T12:33:07.572897+00:00",
+      "event_id": "TR-035",
+      "timestamp": "2026-12-27T07:21:57.237593+00:00",
       "stage": "recommend",
       "iteration": 0,
       "event_type": "llm_call",
@@ -552,12 +546,12 @@
       "details": {}
     },
     {
-      "event_id": "TR-037",
-      "timestamp": "2026-12-25T12:33:07.573901+00:00",
+      "event_id": "TR-036",
+      "timestamp": "2026-12-27T07:21:57.246301+00:00",
       "stage": "recommend",
       "iteration": 0,
       "event_type": "stage_exit",
-      "summary": "Prepared remediation proposal (config_change): Restore cold_chain_manifest_worker memory limit to last known good 2048Mi [NOT APPLIED]",
+      "summary": "Prepared remediation proposal (config_change): Restore cold_chain_manifest_worker memory_limit to 2048Mi (revert manifest-memory-cap) [NOT APPLIED]",
       "details": {
         "fix_type": "config_change",
         "applied": false,
@@ -565,8 +559,8 @@
       }
     },
     {
-      "event_id": "TR-038",
-      "timestamp": "2026-12-25T12:33:07.573901+00:00",
+      "event_id": "TR-037",
+      "timestamp": "2026-12-27T07:21:57.247296+00:00",
       "stage": "package",
       "iteration": 0,
       "event_type": "stage_enter",
@@ -574,15 +568,15 @@
       "details": {}
     },
     {
-      "event_id": "TR-039",
-      "timestamp": "2026-12-25T12:33:07.608899+00:00",
+      "event_id": "TR-038",
+      "timestamp": "2026-12-27T07:21:57.335532+00:00",
       "stage": "package",
       "iteration": 0,
       "event_type": "human_gate",
-      "summary": "Approval package PKG-641EE860 ready. Hard stop at human approval gate (applied=False).",
+      "summary": "Approval package PKG-3580DBAA ready. Hard stop at human approval gate (applied=False).",
       "details": {
         "status": "AWAITING_HUMAN_APPROVAL",
-        "package_id": "PKG-641EE860"
+        "package_id": "PKG-3580DBAA"
       }
     }
   ],
@@ -594,11 +588,12 @@
       "status": "confirmed",
       "score": 0.96,
       "supporting_evidence_ids": [
+        "EV-005",
         "EV-003",
-        "EV-009"
+        "EV-008"
       ],
       "refuting_evidence_ids": [],
-      "rationale": "Supporting observations: run failed (EV-003); metric breach (EV-009).",
+      "rationale": "Supporting observations: resource exhaustion (EV-005, EV-003); metric breach (EV-008).",
       "opened_in_iteration": 0,
       "closed_in_iteration": 0
     },
@@ -610,10 +605,12 @@
       "score": 0.817,
       "supporting_evidence_ids": [
         "EV-007",
-        "EV-008"
+        "EV-009",
+        "EV-005",
+        "EV-003"
       ],
       "refuting_evidence_ids": [],
-      "rationale": "Supporting observations: config matches change (EV-007, EV-008).",
+      "rationale": "Supporting observations: config matches change (EV-007, EV-009, EV-007, EV-005, EV-003).",
       "opened_in_iteration": 0,
       "closed_in_iteration": 0
     },

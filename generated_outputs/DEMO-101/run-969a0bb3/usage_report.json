@@ -1,18 +1,18 @@
 {
   "incident_id": "DEMO-101",
-  "run_id": "run-896ee77b",
+  "run_id": "run-969a0bb3",
   "usage": {
     "provider": "adaption",
     "model": "glm-5.3-flash",
-    "llm_calls": 4,
-    "llm_attempts": 4,
-    "prompt_tokens": 5024,
-    "completion_tokens": 1942,
-    "total_tokens": 6966,
+    "llm_calls": 5,
+    "llm_attempts": 5,
+    "prompt_tokens": 5959,
+    "completion_tokens": 15101,
+    "total_tokens": 21060,
     "estimated_cost_usd": 0.0,
     "tool_calls": 12,
     "blocked_tool_calls": 0,
-    "wall_clock_seconds": 26.766,
+    "wall_clock_seconds": 137.75,
     "wall_clock_budget_seconds": 900,
     "budget_exceeded": false,
     "external_services_used": [
@@ -27,12 +27,12 @@
     "seed": 42,
     "playbook_id": "data_pipeline_failure",
     "playbook_version": "1.0.0",
-    "prompt_bundle_sha256": "ba030d6ddb499577",
+    "prompt_bundle_sha256": "9524f9a92fa62897",
     "prompt_versions": {
       "system_guardrails": "1.0.0",
-      "diagnose_rca": "2.0.0",
+      "diagnose_rca": "2.3.0",
       "adaptive_tool_plan": "2.0.0",
-      "recommend_remediation": "1.1.0"
+      "recommend_remediation": "1.4.0"
     },
     "config_snapshot": {
       "llm_provider": "adaption",
