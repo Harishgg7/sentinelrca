@@ -186,3 +186,36 @@ def test_api_run_and_human_gate_flow(tmp_path, monkeypatch):
         for lp in body["package"]["investigation"]["loop_history"]
     )
     assert json.loads(json.dumps(body["decision"]))["applied"] is False
+
+
+def test_verify_cli_produces_consolidated_report(tmp_path: Path):
+    from typer.testing import CliRunner
+
+    from sentinelrca.cli import app
+
+    runner = CliRunner()
+    out_file = tmp_path / "verification_report.json"
+    result = runner.invoke(
+        app,
+        ["verify", "--no-generate", "--skip-tests", "--output", str(out_file)],
+    )
+    assert result.exit_code == 0, result.output
+    report = json.loads(out_file.read_text(encoding="utf-8"))
+    assert report["status"] == "PASSED"
+    summary = report["summary"]
+    for key in (
+        "automated_tests",
+        "standard_evaluation",
+        "hard_case_evaluation",
+        "unseen_holdout_evaluation",
+        "root_cause_classification",
+        "first_affected_component",
+        "evidence_grounding",
+        "security_and_zero_write",
+    ):
+        assert key in summary
+    assert summary["root_cause_classification"]["ok"] is True
+    assert summary["first_affected_component"]["ok"] is True
+    assert summary["evidence_grounding"]["ok"] is True
+    assert summary["security_and_zero_write"]["ok"] is True
+    assert summary["security_and_zero_write"]["zero_write_probe"]["audit_file_verified"] is True

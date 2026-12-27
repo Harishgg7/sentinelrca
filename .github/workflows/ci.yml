@@ -34,6 +34,9 @@ jobs:
           uv run sentinelrca export-schemas
           git diff --exit-code schemas/
 
+      - name: Run security, zero-write, and human-approval boundary checks
+        run: uv run pytest -v tests/test_security_boundaries.py tests/test_human_approval_boundary.py
+
       - name: Run full test suite
         run: uv run pytest -v
 

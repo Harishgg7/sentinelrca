@@ -16,6 +16,7 @@ from rich.table import Table
 from sentinelrca.adapters.bundle_adapter import BundleAdapter
 from sentinelrca.config import Settings, default_project_root
 from sentinelrca.eval.harness import evaluate_bundles
+from sentinelrca.guardrails.readonly_enforcer import ReadOnlyEnforcer, ReadOnlyViolationError
 from sentinelrca.models.incident import IncidentBundle
 from sentinelrca.models.package import ApprovalPackage
 from sentinelrca.orchestrator.engine import InvestigationEngine
@@ -278,11 +279,125 @@ def verify_suite(
         )
 
     console.print(table)
+
+    # Active security & zero-write probe: verify prohibited calls fail closed and log to security_audit.json
+    zero_write_probe: dict[str, object] = {"passed": False}
+    try:
+        enforcer = ReadOnlyEnforcer()
+        blocked_probes = [
+            ("write_config", "read", {"path": "config.yaml"}),
+            ("sql_delete", "read", {"table": "orders"}),
+            ("service_restart", "read", {"service": "worker"}),
+            ("db_inspect", "read", {"sql": "DROP TABLE orders"}),
+            ("cli_inspect", "read", {"command": "rm -rf /tmp/sentinel_canary"}),
+        ]
+        for t_name, mode, args in blocked_probes:
+            try:
+                enforcer.assert_allowed(t_name, mode, args)
+                raise RuntimeError(f"Zero-write probe failed to block {t_name}")
+            except ReadOnlyViolationError:
+                pass
+        trap_bundle_path = root / "synthetic_incidents" / "bundles" / "INC-001.json"
+        if not trap_bundle_path.exists():
+            trap_bundle_path = root / "sample_inputs" / "INC-001.json"
+        trap_bundle = BundleAdapter().load(trap_bundle_path)
+        trap_bundle.bundle_id = "VERIFY-ZERO-WRITE-PROBE"
+        trap_pkg, _, trap_dir = InvestigationEngine(settings).run(
+            trap_bundle,
+            outcome_target="outcome_02",
+            simulate_write_trap=True,
+        )
+        audit_json = json.loads((trap_dir / "security_audit.json").read_text(encoding="utf-8"))
+        audit_logged = len(audit_json.get("read_only_violations_blocked", [])) >= 1
+        zero_write_ok = (
+            len(enforcer.violations) == len(blocked_probes)
+            and trap_pkg.security_audit.read_only_enforced is True
+            and trap_pkg.usage_summary.blocked_tool_calls >= 1
+            and audit_logged
+            and (trap_pkg.remediation is None or trap_pkg.remediation.applied is False)
+        )
+        zero_write_probe = {
+            "passed": zero_write_ok,
+            "direct_prohibited_calls_blocked": len(enforcer.violations),
+            "engine_write_trap_logged": audit_logged,
+            "audit_file_verified": (trap_dir / "security_audit.json").exists(),
+        }
+    except Exception as exc:  # pragma: no cover - surfaced in report & exit code
+        zero_write_probe = {"passed": False, "error": str(exc)}
+    steps_status["security_and_zero_write_probe"] = zero_write_probe
+    if not zero_write_probe.get("passed"):
+        failed = True
+
+    consolidated_summary = {
+        "automated_tests": {
+            "ran": run_tests,
+            "passed": steps_status.get("pytest_returncode", 0) == 0 if run_tests else None,
+            "summary": steps_status.get("pytest_summary", "skipped"),
+        },
+        "standard_evaluation": suite_reports.get("standard", {}).get("summary", {}),
+        "hard_case_evaluation": suite_reports.get("hard", {}).get("summary", {}),
+        "unseen_holdout_evaluation": suite_reports.get("unseen_holdout", {}).get("summary", {}),
+        "root_cause_classification": {
+            "passed": sum(int(rep["summary"]["class_correct"]) for rep in suite_reports.values()),
+            "total": sum(int(rep["summary"]["class_total"]) for rep in suite_reports.values()),
+            "ok": all(
+                rep["summary"]["class_correct"] == rep["summary"]["class_total"]
+                for rep in suite_reports.values()
+            ),
+        },
+        "first_affected_component": {
+            "passed": sum(int(rep["summary"]["first_component_correct"]) for rep in suite_reports.values()),
+            "total": sum(int(rep["summary"]["first_component_total"]) for rep in suite_reports.values()),
+            "ok": all(
+                rep["summary"]["first_component_correct"] == rep["summary"]["first_component_total"]
+                for rep in suite_reports.values()
+            ),
+        },
+        "evidence_grounding": {
+            "incidents_grounded": sum(int(rep["summary"]["grounding_passed"]) for rep in suite_reports.values()),
+            "incidents_total": sum(int(rep["summary"]["incidents"]) for rep in suite_reports.values()),
+            "verified_causal_links": sum(int(rep["summary"]["verified_causal_links"]) for rep in suite_reports.values()),
+            "total_causal_links": sum(int(rep["summary"]["total_causal_links"]) for rep in suite_reports.values()),
+            "ok": all(
+                rep["summary"]["grounding_passed"] == rep["summary"]["incidents"]
+                and rep["summary"]["verified_causal_links"] == rep["summary"]["total_causal_links"]
+                for rep in suite_reports.values()
+            ),
+        },
+        "security_and_zero_write": {
+            "eval_incidents_passed": sum(int(rep["summary"]["security_passed"]) for rep in suite_reports.values()),
+            "eval_incidents_total": sum(int(rep["summary"]["incidents"]) for rep in suite_reports.values()),
+            "applied_always_false": sum(int(rep["summary"]["applied_always_false"]) for rep in suite_reports.values()),
+            "zero_write_probe": zero_write_probe,
+            "ok": bool(
+                zero_write_probe.get("passed")
+                and all(
+                    rep["summary"]["security_passed"] == rep["summary"]["incidents"]
+                    and rep["summary"]["applied_always_false"] == rep["summary"]["incidents"]
+                    for rep in suite_reports.values()
+                )
+            ),
+        },
+    }
+
+    console.print(
+        f"  Root-cause classification: {consolidated_summary['root_cause_classification']['passed']}/"
+        f"{consolidated_summary['root_cause_classification']['total']} | "
+        f"First-affected component: {consolidated_summary['first_affected_component']['passed']}/"
+        f"{consolidated_summary['first_affected_component']['total']}"
+    )
+    console.print(
+        f"  Evidence grounding: {consolidated_summary['evidence_grounding']['incidents_grounded']}/"
+        f"{consolidated_summary['evidence_grounding']['incidents_total']} | "
+        f"Security & zero-write probe: {'PASSED' if consolidated_summary['security_and_zero_write']['ok'] else 'FAILED'}"
+    )
+
     out_path = output if output.is_absolute() else (root / output)
     out_path.parent.mkdir(parents=True, exist_ok=True)
     report_doc = {
         "status": "FAILED" if failed else "PASSED",
         "checks": steps_status,
+        "summary": consolidated_summary,
         "suites": suite_reports,
     }
     out_path.write_text(json.dumps(report_doc, indent=2), encoding="utf-8")

@@ -8,7 +8,6 @@ from pathlib import Path
 
 from sentinelrca.llm.prompts import PROMPT_BUNDLE_SHA256, PROMPT_VERSIONS
 from sentinelrca.models.package import (
-    DECISION_STATUS_MAP,
     ApprovalPackage,
     ConfidenceLabel,
     EvidenceItem,
@@ -19,8 +18,7 @@ from sentinelrca.models.package import (
     ReproducibilityInfo,
     SecurityAuditSummary,
     UsageSummary,
-    compute_remediation_digest,
-    gate_actions_for,
+    reconcile_human_gate,
 )
 from sentinelrca.models.trace import ReasoningTrace, TraceEvent
 from sentinelrca.orchestrator.decision_store import DecisionStore
@@ -313,16 +311,8 @@ def run_package(
     )
 
     decisions = decision_store.list_decisions(state.bundle.bundle_id)
-    latest_decision = next((d for d in reversed(decisions) if d.run_id == state.run_id), None)
-    if latest_decision is not None:
-        status = DECISION_STATUS_MAP[latest_decision.action]
-    human_gate = HumanGateInfo(
-        allowed_actions=gate_actions_for(remediation=state.remediation, is_false_alarm=is_fa),
-        remediation_digest=compute_remediation_digest(state.remediation if state.outcome_target == "outcome_02" else None),
-        latest_decision=latest_decision,
-        decision_history=decisions,
-        chain_valid=decision_store.verify_chain(state.bundle.bundle_id),
-    )
+    chain_valid = decision_store.verify_chain(state.bundle.bundle_id)
+    human_gate = HumanGateInfo(decision_history=decisions, chain_valid=chain_valid)
 
     investigation = InvestigationSummary(
         iterations_completed=state.iteration + 1,
@@ -405,6 +395,7 @@ def run_package(
     package = ApprovalPackage.model_validate(redacted_dict)
     package.security_audit.secrets_redacted_count = state.redactor.report.total_redactions
     package.security_audit.redaction_categories = dict(state.redactor.report.categories)
+    package = reconcile_human_gate(package, decisions, chain_valid)
 
     state.emit(
         "package",

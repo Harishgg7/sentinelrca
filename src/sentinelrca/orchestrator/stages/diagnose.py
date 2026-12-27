@@ -217,7 +217,24 @@ def run_diagnose(state: InvestigationState) -> list[str]:
     )
 
     if uncertainty.is_uncertain:
-        root_cause_summary = f"Root cause remains unconfirmed. Investigate {state.detection.first_affected_component} first."
+        root_cause_summary = (
+            f"Inconclusive (root cause remains unconfirmed). "
+            f"Investigate {state.detection.first_affected_component} first."
+        )
+
+    disconnected_alerts = [
+        comp
+        for comp in state.detection.alerted_components
+        if comp != state.detection.first_affected_component
+        and comp not in state.detection.downstream_impacted
+    ]
+    if disconnected_alerts and not state.detection.is_false_alarm:
+        note = (
+            f"Simultaneous alerts on disjoint components ({', '.join(disconnected_alerts)}) "
+            f"have no lineage path from {state.detection.first_affected_component}; triage as possible concurrent faults."
+        )
+        if note not in uncertainty.recommended_next_checks:
+            uncertainty.recommended_next_checks.append(note)
 
     # References can pass verification while the overall causal claim remains
     # unresolved. Keep candidate explanations in Findings as hypotheses.
@@ -226,7 +243,13 @@ def run_diagnose(state: InvestigationState) -> list[str]:
         if link.evidence_ids and (not uncertainty.is_uncertain or link.role == "symptom")
     ]
     cited_ids = sorted({eid for link in published_chain for eid in link.evidence_ids})
+    conclusion = (
+        "false_alarm"
+        if state.detection.is_false_alarm
+        else ("inconclusive" if uncertainty.is_uncertain else "confirmed")
+    )
     state.diagnosis = DiagnosisSummary(
+        conclusion=conclusion,
         symptom_summary=symptom_summary or "",
         root_cause_summary=root_cause_summary or "",
         causal_chain=[

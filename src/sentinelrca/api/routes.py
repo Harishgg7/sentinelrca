@@ -19,9 +19,10 @@ from sentinelrca.guardrails.secret_redactor import SecretRedactor
 from sentinelrca.models.package import (
     DECISION_STATUS_MAP,
     ApprovalPackage,
-    HumanGateInfo,
+    compute_evidence_binding,
     compute_remediation_digest,
     gate_actions_for,
+    reconcile_human_gate,
 )
 from sentinelrca.models.trace import ReasoningTrace
 from sentinelrca.orchestrator.decision_store import DecisionStore
@@ -55,22 +56,8 @@ def _find_latest_run_dir(settings: Settings, incident_id: str) -> Path | None:
 
 def _attach_decisions(pkg: ApprovalPackage, decision_store: DecisionStore) -> ApprovalPackage:
     decisions = decision_store.list_decisions(pkg.incident_id)
-    latest = next((d for d in reversed(decisions) if d.run_id == pkg.run_id), None)
-    pkg.human_gate = HumanGateInfo(
-        allowed_actions=gate_actions_for(
-            remediation=pkg.remediation,
-            is_false_alarm=pkg.detection.is_false_alarm,
-        ),
-        remediation_digest=compute_remediation_digest(
-            pkg.remediation if pkg.outcome_level == "outcome_02" else None
-        ),
-        latest_decision=latest,
-        decision_history=decisions,
-        chain_valid=decision_store.verify_chain(pkg.incident_id),
-    )
-    if latest is not None:
-        pkg.status = DECISION_STATUS_MAP[latest.action]
-    return pkg
+    chain_valid = decision_store.verify_chain(pkg.incident_id)
+    return reconcile_human_gate(pkg, decisions, chain_valid)
 
 
 @router.get("/health")
@@ -379,6 +366,8 @@ def record_decision(incident_id: str, req: DecisionRequest) -> JSONResponse:
 
     if req.run_id != pkg.run_id:
         raise HTTPException(status_code=409, detail="This run has been superseded. Reload before reviewing.")
+    if req.incident_id is not None and req.incident_id != pkg.incident_id:
+        raise HTTPException(status_code=409, detail="Stale approval rejected: incident ID does not match this package. Reload before reviewing.")
     if req.package_id is not None and req.package_id != pkg.package_id:
         raise HTTPException(status_code=409, detail="Stale approval rejected: package ID has changed. Reload before reviewing.")
     current_digest = compute_remediation_digest(pkg.remediation if pkg.outcome_level == "outcome_02" else None)
@@ -386,6 +375,21 @@ def record_decision(incident_id: str, req: DecisionRequest) -> JSONResponse:
         raise HTTPException(
             status_code=409,
             detail="Stale approval rejected: remediation proposal was modified after review began. Reload before approving.",
+        )
+    bound_evidence_ids, current_evidence_digest = compute_evidence_binding(
+        pkg.evidence_catalog,
+        pkg.diagnosis,
+        pkg.remediation if pkg.outcome_level == "outcome_02" else None,
+    )
+    if req.evidence_ids is not None and sorted(req.evidence_ids) != bound_evidence_ids:
+        raise HTTPException(
+            status_code=409,
+            detail="Stale approval rejected: supporting evidence IDs changed after review began. Reload before approving.",
+        )
+    if req.evidence_digest is not None and req.evidence_digest != current_evidence_digest:
+        raise HTTPException(
+            status_code=409,
+            detail="Stale approval rejected: evidence catalog changed after review began. Reload before approving.",
         )
     allowed_actions = gate_actions_for(
         remediation=pkg.remediation,
@@ -411,8 +415,10 @@ def record_decision(incident_id: str, req: DecisionRequest) -> JSONResponse:
         action=req.action,
         reviewer=reviewer,
         notes=notes,
-        package_id=pkg.package_id if req.action == "approve" else None,
-        remediation_digest=current_digest if req.action == "approve" else None,
+        package_id=pkg.package_id,
+        remediation_digest=current_digest,
+        evidence_ids=bound_evidence_ids,
+        evidence_digest=current_evidence_digest,
     )
 
     decision_status = DECISION_STATUS_MAP[decision.action]

@@ -111,6 +111,8 @@ export const api = {
     notes: string,
     package_id?: string | null,
     remediation_digest?: string | null,
+    evidence_ids?: string[],
+    evidence_digest?: string | null,
   ) =>
     fetchJson<{
       decision: HumanDecision;
@@ -122,6 +124,7 @@ export const api = {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
+        incident_id: id,
         run_id,
         action,
         reviewer,
@@ -129,6 +132,8 @@ export const api = {
         reinvestigate_on_request: true,
         ...(package_id ? { package_id } : {}),
         ...(remediation_digest ? { remediation_digest } : {}),
+        ...(evidence_ids ? { evidence_ids } : {}),
+        ...(evidence_digest ? { evidence_digest } : {}),
       }),
     }),
 };

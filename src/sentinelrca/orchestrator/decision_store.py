@@ -33,6 +33,10 @@ def _compute_entry_hash(decision: HumanDecision, prev_hash: str) -> str:
         payload["package_id"] = decision.package_id
     if decision.remediation_digest is not None:
         payload["remediation_digest"] = decision.remediation_digest
+    if decision.evidence_ids:
+        payload["evidence_ids"] = sorted(decision.evidence_ids)
+    if decision.evidence_digest is not None:
+        payload["evidence_digest"] = decision.evidence_digest
     encoded = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
     return hashlib.sha256(encoded).hexdigest()
 
@@ -58,9 +62,12 @@ class DecisionStore:
         notes: str = "",
         package_id: str | None = None,
         remediation_digest: str | None = None,
+        evidence_ids: list[str] | None = None,
+        evidence_digest: str | None = None,
     ) -> HumanDecision:
         if action == "approve" and (not package_id or not remediation_digest):
             raise ValueError("Approvals require a package ID and remediation digest.")
+        bound_ids = sorted({eid for eid in (evidence_ids or []) if eid})
         with _decision_lock:
             history = self.list_decisions(incident_id)
             prev_hash = (history[-1].entry_hash or _GENESIS_HASH) if history else _GENESIS_HASH
@@ -76,6 +83,8 @@ class DecisionStore:
                 prev_hash=prev_hash,
                 package_id=package_id,
                 remediation_digest=remediation_digest,
+                evidence_ids=bound_ids,
+                evidence_digest=evidence_digest,
             )
             decision.entry_hash = _compute_entry_hash(decision, prev_hash)
             history.append(decision)

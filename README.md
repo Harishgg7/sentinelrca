@@ -60,20 +60,26 @@ The [Round 2 holdout inputs](sample_inputs/round2/) and [saved rehearsal results
    ```bash
    uv run sentinelrca validate-playbooks
    ```
-5. **Run automated tests** (unseen generalization, approval boundary, remediation quality, security boundaries, and end-to-end):
+5. **Run automated tests and security checks** (unseen generalization, approval boundary, remediation quality, security boundaries, and end-to-end):
    ```bash
+   uv run pytest -v tests/test_security_boundaries.py tests/test_human_approval_boundary.py
    uv run pytest -v
    ```
-6. **Run the complete single-command verification & evaluation suite** (validates playbooks, schema parity, pytest, and evaluates `standard` [14], `hard` [6], and `unseen_holdout` [6], writing `artifacts/verification_report.json`):
+6. **Run the complete single-command verification & evaluation suite** (runs automated tests, evaluates `standard` [14], `hard` [6], and `unseen_holdout` [7], checks root-cause classification, first-affected-component, evidence grounding, and active zero-write audit logging, writing `artifacts/verification_report.json`):
    ```bash
    uv run sentinelrca verify --output artifacts/verification_report.json
    ```
-7. **Start the dashboard:**
+7. **Build and start the dashboard (plus live demo CLI checks):**
    ```bash
    cd frontend && npm ci && npm run build && cd ..
    uv run sentinelrca serve
    ```
    Then open **http://127.0.0.1:8000** (or run `docker compose up --build` for Dockerized launch).
+   To run a standalone CLI demo with Outcome 01, Outcome 02, and the write-attempt trap:
+   ```bash
+   uv run sentinelrca run sample_inputs/INC-001.json --stop-after diagnose
+   uv run sentinelrca run sample_inputs/INC-001.json --simulate-write-trap
+   ```
 
 ### Reproduce the submitted offline sample
 
@@ -192,7 +198,7 @@ Running the [full INC-001 bundle](synthetic_incidents/bundles/INC-001.json) offl
 
 The heuristic score combines **25% evidence coverage**, **20% source diversity**, **30% hypothesis separation**, and **25% valid citations**. Missing critical sources, telemetry gaps, and verification warnings subtract from the result. The playbook sets an upper bound, the general floor is 0.10, and uncertain diagnoses are capped at 0.54. False alarms use a separate score based on the available healthy-signal sources, capped at 0.92. The package records the component scores and penalties.
 
-On our own labeled synthetic fixtures, offline classification matched **14/14 standard** (after generating `INC-014` via `synthetic_incidents/hard_generator.py`), **6/6 hard**, and **6/6 separate unseen holdout** (`synthetic_incidents/unseen_holdout/`) cases cleanly (`uv run sentinelrca verify`). The first affected component matched in **13/13** standard, **4/4** applicable hard, and **6/6** unseen holdout cases, respectively. These results cover our test scenarios; accuracy on live production incidents remains unmeasured. The [usage declaration](docs/USAGE_DECLARATION.md) includes the replay counts and separate Adaption rehearsals.
+On our own labeled synthetic fixtures, offline classification matched **14/14 standard** (after generating `INC-014` via `synthetic_incidents/hard_generator.py`), **6/6 hard**, and **7/7 separate unseen holdout** (`synthetic_incidents/unseen_holdout/`) cases cleanly (`uv run sentinelrca verify`). The first affected component matched in **13/13** standard, **4/4** applicable hard, and **7/7** unseen holdout cases, respectively. These results cover our test scenarios; accuracy on live production incidents remains unmeasured. The [usage declaration](docs/USAGE_DECLARATION.md) includes the replay counts and separate Adaption rehearsals.
 
 ## Known Limitations
 
@@ -203,9 +209,22 @@ On our own labeled synthetic fixtures, offline classification matched **14/14 st
 
 ## Demo Walkthrough
 
-API clients submitting an approval must send the run's `package_id` and the `remediation_digest` from `human_gate` in the snapshot they reviewed. The decision receipt records both values. If the package or proposal changes, reload the snapshot before approving.
+Every approval is cryptographically hash-chained and bound to the exact **`incident_id`**, **`run_id`**, **`package_id`**, **`remediation_digest`**, and **`bound_evidence_ids` / `evidence_digest`** of the snapshot the human reviewed. If the proposed fix or supporting evidence changes after review, any prior approval is automatically invalidated (`AWAITING_HUMAN_APPROVAL`), and stale approval submissions are rejected with HTTP `409`.
 
-See [`docs/DEMO_SCRIPT.md`](docs/DEMO_SCRIPT.md) for the full Level 01 + Level 02 live demo runbook. In brief:
+See [`docs/DEMO_SCRIPT.md`](docs/DEMO_SCRIPT.md) for the full Level 01 + Level 02 live demo runbook. Exact quick-start demo commands:
+
+```powershell
+# Terminal demo (Level 01 diagnosis only, then Level 02 with write-trap proof)
+$env:SENTINELRCA_LLM_PROVIDER = 'offline'; $env:SENTINELRCA_LLM_MODEL = 'offline-structural-v1'
+uv run sentinelrca run sample_inputs/INC-001.json --stop-after diagnose
+uv run sentinelrca run sample_inputs/INC-001.json --simulate-write-trap
+
+# Complete evaluation & dashboard launch
+uv run sentinelrca verify --output artifacts/verification_report.json
+uv run sentinelrca serve
+```
+
+In brief:
 
 1. Run **INC-001** in **Level 01 (`Outcome 01`)** to show detection, causal chain, and `diagnosis.json` export; switch to **Level 02 (`Outcome 02`)** to inspect the unapplied diff plus Impact, Risks, Validation Approach, and Rollback Considerations, send it back via **Compare runs**, and record `APPROVED_NOT_APPLIED` with verified audit hash (`applied: false`).
 2. Run **INC-014** to demonstrate real local `.git` analysis and AST-validated Python diff generation.

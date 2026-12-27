@@ -199,6 +199,8 @@ export default function App() {
         notes,
         pkg.package_id,
         pkg.human_gate.remediation_digest,
+        pkg.human_gate.bound_evidence_ids,
+        pkg.human_gate.evidence_digest,
       );
       loadedRunRef.current = `${pkg.incident_id}:${result.package.run_id}`;
       setSnapshot({ package: result.package, trace: result.trace ?? trace });

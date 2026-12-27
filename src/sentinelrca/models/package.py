@@ -186,6 +186,7 @@ class HonestUncertainty(BaseModel):
 
 
 class DiagnosisSummary(BaseModel):
+    conclusion: Literal["confirmed", "inconclusive", "false_alarm"] = "confirmed"
     symptom_summary: str
     root_cause_summary: str
     causal_chain: list[CausalLink] = Field(default_factory=list)
@@ -291,6 +292,10 @@ class HumanDecision(BaseModel):
     entry_hash: str | None = None
     package_id: str | None = None
     remediation_digest: str | None = None
+    evidence_ids: list[str] = Field(default_factory=list)
+    evidence_digest: str | None = None
+    invalidated: bool = False
+    invalidation_reason: str | None = None
 
 
 class HumanGateInfo(BaseModel):
@@ -299,11 +304,15 @@ class HumanGateInfo(BaseModel):
         default_factory=lambda: ["approve", "reject", "request_more_investigation"]
     )
     remediation_digest: str | None = None
+    bound_evidence_ids: list[str] = Field(default_factory=list)
+    evidence_digest: str | None = None
     gate_notice: str = (
         "Hard boundary: SentinelRCA stops here. No code, config, infrastructure, "
         "or permission change has been applied."
     )
     latest_decision: HumanDecision | None = None
+    invalidated_decision: HumanDecision | None = None
+    invalidation_reason: str | None = None
     decision_history: list[HumanDecision] = Field(default_factory=list)
     chain_valid: bool = True
 
@@ -317,6 +326,34 @@ def compute_remediation_digest(remediation: RemediationProposal | None) -> str |
     return hashlib.sha256(encoded).hexdigest()[:16]
 
 
+def compute_evidence_binding(
+    evidence_catalog: list[EvidenceItem],
+    diagnosis: DiagnosisSummary,
+    remediation: RemediationProposal | None,
+) -> tuple[list[str], str]:
+    """Return sorted cited evidence IDs and a digest covering cited IDs and retrieved catalog items."""
+    bound_ids = sorted(
+        {eid for eid in diagnosis.evidence_ids_cited if eid}
+        | {eid for eid in (remediation.supporting_evidence_ids if remediation else []) if eid}
+    )
+    catalog_fingerprint = [
+        {
+            "evidence_id": ev.evidence_id,
+            "source_type": ev.source_type,
+            "source_ref": ev.source_ref,
+            "component": ev.component,
+            "sha256": ev.sha256,
+        }
+        for ev in sorted(evidence_catalog, key=lambda item: item.evidence_id)
+    ]
+    payload = {
+        "bound_evidence_ids": bound_ids,
+        "catalog": catalog_fingerprint,
+    }
+    encoded = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    return bound_ids, hashlib.sha256(encoded).hexdigest()[:16]
+
+
 def gate_actions_for(
     *,
     remediation: RemediationProposal | None,
@@ -326,6 +363,90 @@ def gate_actions_for(
     if remediation is None or is_false_alarm or remediation.fix_type == "escalate":
         return ["reject", "request_more_investigation"]
     return ["approve", "reject", "request_more_investigation"]
+
+
+def reconcile_human_gate(
+    pkg: ApprovalPackage,
+    decisions: list[HumanDecision],
+    chain_valid: bool,
+) -> ApprovalPackage:
+    """Attach decision history, invalidate stale approvals if fix or evidence changed, and sync status."""
+    active_remediation = pkg.remediation if pkg.outcome_level == "outcome_02" else None
+    current_rem_digest = compute_remediation_digest(active_remediation)
+    bound_ids, current_ev_digest = compute_evidence_binding(
+        pkg.evidence_catalog,
+        pkg.diagnosis,
+        active_remediation,
+    )
+    baseline_status: PackageStatus = (
+        "CLOSED_FALSE_ALARM"
+        if pkg.detection.is_false_alarm
+        else ("DIAGNOSIS_COMPLETE" if pkg.outcome_level == "outcome_01" else "AWAITING_HUMAN_APPROVAL")
+    )
+
+    reconciled_history: list[HumanDecision] = []
+    for d in decisions:
+        if d.run_id != pkg.run_id:
+            reconciled_history.append(d)
+            continue
+        reasons: list[str] = []
+        if d.incident_id != pkg.incident_id:
+            reasons.append("incident ID mismatch")
+        if d.package_id is not None and d.package_id != pkg.package_id:
+            reasons.append("package ID changed")
+        if d.remediation_digest is not None and d.remediation_digest != current_rem_digest:
+            reasons.append("proposed fix modified")
+        if (d.evidence_ids and sorted(d.evidence_ids) != bound_ids) or (
+            d.evidence_digest is not None and d.evidence_digest != current_ev_digest
+        ):
+            reasons.append("supporting evidence changed")
+        if reasons:
+            reconciled_history.append(
+                d.model_copy(
+                    update={
+                        "invalidated": True,
+                        "invalidation_reason": f"Previous {d.action} decision invalidated ({', '.join(reasons)} after review).",
+                    }
+                )
+            )
+        else:
+            reconciled_history.append(
+                d.model_copy(update={"invalidated": False, "invalidation_reason": None})
+            )
+
+    run_decisions = [d for d in reconciled_history if d.run_id == pkg.run_id]
+    last_for_run = run_decisions[-1] if run_decisions else None
+    if last_for_run is not None and not last_for_run.invalidated:
+        latest_decision: HumanDecision | None = last_for_run
+        invalidated_decision: HumanDecision | None = None
+        invalidation_reason: str | None = None
+        pkg.status = DECISION_STATUS_MAP[latest_decision.action]
+    elif last_for_run is not None and last_for_run.invalidated:
+        latest_decision = None
+        invalidated_decision = last_for_run
+        invalidation_reason = last_for_run.invalidation_reason
+        pkg.status = baseline_status
+    else:
+        latest_decision = None
+        invalidated_decision = None
+        invalidation_reason = None
+        pkg.status = baseline_status
+
+    pkg.human_gate = HumanGateInfo(
+        allowed_actions=gate_actions_for(
+            remediation=pkg.remediation,
+            is_false_alarm=pkg.detection.is_false_alarm,
+        ),
+        remediation_digest=current_rem_digest,
+        bound_evidence_ids=bound_ids,
+        evidence_digest=current_ev_digest,
+        latest_decision=latest_decision,
+        invalidated_decision=invalidated_decision,
+        invalidation_reason=invalidation_reason,
+        decision_history=reconciled_history,
+        chain_valid=chain_valid,
+    )
+    return pkg
 
 
 

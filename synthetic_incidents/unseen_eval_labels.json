@@ -31,5 +31,11 @@
     "expected_first_component": "wal_segment_writer",
     "is_false_alarm": false,
     "expect_uncertain": true
+  },
+  "UNSEEN-007": {
+    "expected_class_id": "api_ratelimit_dependency",
+    "expected_first_component": "ledger_archiver_worker",
+    "is_false_alarm": false,
+    "expect_uncertain": true
   }
 }

@@ -476,19 +476,19 @@ class EvidenceVerifier:
         if is_uncertain:
             if unresolved_contradiction:
                 uncertainty_reason = (
-                    "Retrieved telemetry contains contradictory evidence, so no high-confidence root cause can be claimed."
+                    "Inconclusive: retrieved telemetry contains contradictory evidence, so no high-confidence root cause can be claimed."
                 )
             elif has_tied_confirmed:
                 uncertainty_reason = (
-                    "Multiple confirmed hypotheses tie near the top score, so no single root cause can be claimed with high confidence."
+                    "Inconclusive: multiple confirmed hypotheses tie near the top score, so no single root cause can be claimed with high confidence."
                 )
             elif no_confirmed_hypothesis and not missing_sources and not gaps:
                 uncertainty_reason = (
-                    "Retrieved signals show a failure symptom without a corroborated root-cause mechanism, so the cause remains unconfirmed."
+                    "Inconclusive: retrieved signals show a failure symptom without a corroborated root-cause mechanism (unconfirmed)."
                 )
             else:
                 uncertainty_reason = (
-                    "Evidence is incomplete or insufficient for a high-confidence root cause claim."
+                    "Inconclusive: evidence is incomplete or insufficient for a high-confidence root cause claim."
                 )
 
         breakdown = ConfidenceBreakdown(

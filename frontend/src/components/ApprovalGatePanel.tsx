@@ -40,6 +40,11 @@ export function ApprovalGatePanel({ pkg, busy, onDecide }: Props) {
         <code>{currentStatus}</code>
       </div>
       <p>Decisions are recorded externally. SentinelRCA is strictly read-only and has not applied any change.</p>
+      {pkg.human_gate.invalidation_reason && (
+        <div className="mt-3 rounded border border-[var(--sev-crit)] bg-[var(--bg-subtle)] px-3 py-2 text-xs text-[var(--sev-crit)]">
+          <strong>Previous approval invalidated:</strong> {pkg.human_gate.invalidation_reason}
+        </div>
+      )}
       {isEscalation && (
         <p className="muted-sm">
           This escalation asks to gather missing telemetry or route for specialist review rather than proposing a fix, so Approve is unavailable. Choose Reject or Send back.

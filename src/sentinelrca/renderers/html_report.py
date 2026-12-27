@@ -340,7 +340,8 @@ def render_approval_package_html(package: ApprovalPackage, trace: ReasoningTrace
   </section>
 
   {remediation_html}
-  <p class="body-p">Review: {_esc(p.human_gate.latest_decision.action.replace("_", " ") if p.human_gate.latest_decision else "pending")} · Status: <code class="mono">{_esc(p.status)}</code> · Allowed actions: <code class="mono">{_esc(", ".join(p.human_gate.allowed_actions))}</code>{f' · Audit hash: <code class="mono">{_esc((p.human_gate.latest_decision.entry_hash or "")[:12])}</code> ({"chain verified" if p.human_gate.chain_valid else "chain mismatch"})' if p.human_gate.latest_decision else ""} · No changes applied.</p>
+  {f'<div class="notice err-notice"><strong class="err-t">Previous approval invalidated</strong><p style="margin:6px 0 0">{_esc(p.human_gate.invalidation_reason)}</p></div>' if p.human_gate.invalidation_reason else ""}
+  <p class="body-p">Review: {_esc(p.human_gate.latest_decision.action.replace("_", " ") if p.human_gate.latest_decision else ("invalidated — awaiting re-review" if p.human_gate.invalidated_decision else "pending"))} · Status: <code class="mono">{_esc(p.status)}</code> · Allowed actions: <code class="mono">{_esc(", ".join(p.human_gate.allowed_actions))}</code>{f' · Bound evidence: <code class="mono">{len(p.human_gate.bound_evidence_ids)} item(s)</code>' if p.human_gate.bound_evidence_ids else ""}{f' · Audit hash: <code class="mono">{_esc((p.human_gate.latest_decision.entry_hash or "")[:12])}</code> ({"chain verified" if p.human_gate.chain_valid else "chain mismatch"})' if p.human_gate.latest_decision else ""} · No changes applied.</p>
 
   <section class="section">
     <h2>Evidence catalog ({len(p.evidence_catalog)} redacted items)</h2>

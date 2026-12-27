@@ -37,6 +37,10 @@ export interface HumanDecision {
   entry_hash?: string | null;
   package_id?: string | null;
   remediation_digest?: string | null;
+  evidence_ids?: string[];
+  evidence_digest?: string | null;
+  invalidated?: boolean;
+  invalidation_reason?: string | null;
 }
 
 export interface BundleListItem {
@@ -238,6 +242,7 @@ export interface ApprovalPackage {
     loop_history: LoopRecord[];
   };
   diagnosis: {
+    conclusion?: 'confirmed' | 'inconclusive' | 'false_alarm';
     symptom_summary: string;
     root_cause_summary: string;
     causal_chain: CausalLink[];
@@ -321,8 +326,12 @@ export interface ApprovalPackage {
     mandatory: true;
     allowed_actions: HumanAction[];
     remediation_digest?: string | null;
+    bound_evidence_ids?: string[];
+    evidence_digest?: string | null;
     gate_notice: string;
     latest_decision: HumanDecision | null;
+    invalidated_decision?: HumanDecision | null;
+    invalidation_reason?: string | null;
     decision_history: HumanDecision[];
     chain_valid?: boolean;
   };

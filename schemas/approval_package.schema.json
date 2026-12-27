@@ -240,6 +240,16 @@
     },
     "DiagnosisSummary": {
       "properties": {
+        "conclusion": {
+          "default": "confirmed",
+          "enum": [
+            "confirmed",
+            "inconclusive",
+            "false_alarm"
+          ],
+          "title": "Conclusion",
+          "type": "string"
+        },
         "symptom_summary": {
           "title": "Symptom Summary",
           "type": "string"
@@ -498,6 +508,42 @@
           ],
           "default": null,
           "title": "Remediation Digest"
+        },
+        "evidence_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Evidence Ids",
+          "type": "array"
+        },
+        "evidence_digest": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Evidence Digest"
+        },
+        "invalidated": {
+          "default": false,
+          "title": "Invalidated",
+          "type": "boolean"
+        },
+        "invalidation_reason": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Invalidation Reason"
         }
       },
       "required": [
@@ -543,6 +589,25 @@
           "default": null,
           "title": "Remediation Digest"
         },
+        "bound_evidence_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Bound Evidence Ids",
+          "type": "array"
+        },
+        "evidence_digest": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Evidence Digest"
+        },
         "gate_notice": {
           "default": "Hard boundary: SentinelRCA stops here. No code, config, infrastructure, or permission change has been applied.",
           "title": "Gate Notice",
@@ -558,6 +623,29 @@
             }
           ],
           "default": null
+        },
+        "invalidated_decision": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/HumanDecision"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "invalidation_reason": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Invalidation Reason"
         },
         "decision_history": {
           "items": {

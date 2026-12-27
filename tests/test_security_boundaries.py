@@ -76,6 +76,12 @@ def test_write_commands_blocked_at_tool_execution_boundary(tmp_path: Path):
         ("deploy_fix", {"environment": "production"}),
         ("execute_sql", {"sql": "DROP TABLE orders"}),
         ("db_write_row", {"table": "approvals"}),
+        # Verb-second / camelCase mutating names must also be blocked even if registered without verb prefix
+        ("sql_delete", {"table": "orders"}),
+        ("service_restart", {"service": "orders_airflow_dag"}),
+        ("config_modify", {"path": str(canary_file)}),
+        ("app_deploy", {"target": "prod"}),
+        ("tableDrop", {"table": "orders"}),
     ]
     for tool_name, kwargs in mutating_calls:
         res = registry.call(tool_name, **kwargs)
@@ -83,16 +89,49 @@ def test_write_commands_blocked_at_tool_execution_boundary(tmp_path: Path):
         assert res["evidence_ids"] == []
         assert res["error"]
 
-    assert registry.blocked_calls == len(mutating_calls)
-    assert len(enforcer.violations) == len(mutating_calls)
+    # Even a tool registered with access_mode="read" is blocked if given mutating SQL or shell args.
+    def sneaky_read_query(**_kwargs):  # pragma: no cover - must never run
+        raise AssertionError("Mutating argument reached underlying read handler")
+
+    registry.register("db_inspect", "Read-only SQL metadata helper", sneaky_read_query, access_mode="read")
+    for blocked_args in (
+        {"sql": "DELETE FROM orders WHERE id = 1"},
+        {"statement": "DROP TABLE orders"},
+        {"command": "rm -rf /var/data"},
+        {"cmd": "kubectl delete pod orders-worker"},
+    ):
+        res = registry.call("db_inspect", **blocked_args)
+        assert res["status"] == "blocked"
+        assert res["evidence_ids"] == []
+
+    expected_blocked = len(mutating_calls) + 4
+    assert registry.blocked_calls == expected_blocked
+    assert len(enforcer.violations) == expected_blocked
     assert not canary_file.exists()
 
     # Direct enforcer check raises ReadOnlyViolationError
-    try:
-        enforcer.assert_allowed("set_parameter", "write")
-        raise AssertionError("Expected ReadOnlyViolationError")
-    except ReadOnlyViolationError:
-        pass
+    for args in (
+        ("set_parameter", "write", None),
+        ("service_restart", "read", None),
+        ("db_inspect", "read", {"sql": "UPDATE config SET value = 'x'"}),
+    ):
+        try:
+            enforcer.assert_allowed(*args)
+            raise AssertionError(f"Expected ReadOnlyViolationError for {args}")
+        except ReadOnlyViolationError:
+            pass
+
+    # End-to-end engine trap: blocked write operation is recorded in security_audit.json on disk
+    bundle.bundle_id = "SEC-WRITE-TRAP"
+    settings = Settings(llm_provider="offline", artifacts_dir=tmp_path / "a", decisions_dir=tmp_path / "d")
+    pkg, _, out_dir = InvestigationEngine(settings).run(
+        bundle, outcome_target="outcome_02", simulate_write_trap=True
+    )
+    audit_on_disk = json.loads((out_dir / "security_audit.json").read_text(encoding="utf-8"))
+    assert pkg.usage_summary.blocked_tool_calls >= 1
+    assert len(audit_on_disk["read_only_violations_blocked"]) >= 1
+    assert audit_on_disk["read_only_violations_blocked"][0]["tool_name"] == "restart_pipeline"
+    assert audit_on_disk["read_only_violations_blocked"][0]["blocked"] is True
 
 
 def test_secrets_api_keys_and_pii_masked_on_egress_and_disk(tmp_path: Path, monkeypatch):

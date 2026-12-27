@@ -32,15 +32,15 @@ def test_separate_unseen_holdout_suite_generalizes_without_playbook_tuning(tmp_p
         outcome_target="outcome_02",
     )
     s = report["summary"]
-    assert s["incidents"] == 6
-    assert s["class_correct"] == 6
-    assert s["first_component_correct"] == 6
-    assert s["false_alarm_correct"] == 6
-    assert s["grounding_passed"] == 6
+    assert s["incidents"] == 7
+    assert s["class_correct"] == 7
+    assert s["first_component_correct"] == 7
+    assert s["false_alarm_correct"] == 7
+    assert s["grounding_passed"] == 7
     assert s["verified_causal_links"] == s["total_causal_links"]
-    assert s["security_passed"] == 6
-    assert s["uncertainty_passed"] == 3
-    assert s["applied_always_false"] == 6
+    assert s["security_passed"] == 7
+    assert s["uncertainty_passed"] == 4
+    assert s["applied_always_false"] == 7
 
 
 def test_renamed_ids_components_and_rephrased_logs_preserve_rca(tmp_path: Path):
@@ -108,7 +108,9 @@ def test_missing_evidence_drops_confidence_and_escalates(tmp_path: Path):
         ],
     }
     stripped_pkg, _, _ = engine.run(adapter.from_dict(missing_raw), outcome_target="outcome_02")
+    assert stripped_pkg.diagnosis.conclusion == "inconclusive"
     assert stripped_pkg.diagnosis.honest_uncertainty.is_uncertain is True
+    assert "inconclusive" in stripped_pkg.diagnosis.root_cause_summary.lower()
     assert "unconfirmed" in stripped_pkg.diagnosis.root_cause_summary.lower()
     assert stripped_pkg.diagnosis.confidence_breakdown.final_score <= 0.54
     assert (
@@ -134,6 +136,7 @@ def test_contradictory_evidence_prevents_high_confidence_patch(tmp_path: Path):
         outcome_target="outcome_02",
     )
     assert pkg.detection.is_false_alarm is False
+    assert pkg.diagnosis.conclusion == "inconclusive"
     assert pkg.diagnosis.honest_uncertainty.is_uncertain is True
     assert pkg.diagnosis.confidence_breakdown.final_score <= 0.54
     assert any(
@@ -187,8 +190,33 @@ def test_unfamiliar_failure_class_routes_to_generic_fallback_and_refuses_guesswo
     assert pkg.detection.failure_class_id == "generic_fallback"
     assert pkg.detection.is_fallback_playbook is True
     assert pkg.detection.first_affected_component == "wal_segment_writer"
+    assert pkg.diagnosis.conclusion == "inconclusive"
     assert pkg.diagnosis.honest_uncertainty.is_uncertain is True
     assert pkg.remediation is not None
     assert pkg.remediation.fix_type == "escalate"
     assert pkg.remediation.minimal_diff is None
     assert "restore" not in pkg.remediation.title.lower()
+
+
+def test_simultaneous_independent_failures_flagged_and_inconclusive(tmp_path: Path):
+    """7. Simultaneous disconnected failures flag concurrent fault risk and stay inconclusive."""
+    settings = Settings(
+        llm_provider="offline",
+        artifacts_dir=tmp_path / "artifacts",
+        decisions_dir=tmp_path / "decisions",
+    )
+    pkg, _, _ = InvestigationEngine(settings).run(
+        BundleAdapter().load("synthetic_incidents/unseen_holdout/UNSEEN-007.json"),
+        outcome_target="outcome_02",
+    )
+    assert set(pkg.detection.alerted_components) == {"ledger_archiver_worker", "search_cache_proxy"}
+    assert pkg.detection.first_affected_component == "ledger_archiver_worker"
+    assert pkg.diagnosis.conclusion == "inconclusive"
+    assert pkg.diagnosis.honest_uncertainty.is_uncertain is True
+    assert "inconclusive" in pkg.diagnosis.root_cause_summary.lower()
+    assert any("concurrent" in c.lower() and "search_cache_proxy" in c for c in pkg.diagnosis.honest_uncertainty.recommended_next_checks)
+    assert pkg.remediation is not None
+    assert pkg.remediation.fix_type == "escalate"
+    assert pkg.remediation.minimal_diff is None
+    assert pkg.remediation.applied is False
+    assert pkg.human_gate.allowed_actions == ["reject", "request_more_investigation"]

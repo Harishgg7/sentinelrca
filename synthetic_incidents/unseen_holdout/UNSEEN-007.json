@@ -1,0 +1,64 @@
+{
+  "bundle_id": "UNSEEN-007",
+  "metadata": {
+    "title": "Simultaneous independent failures on ledger archiver and search cache proxy without shared change",
+    "environment": "production",
+    "platform": "kubernetes-services",
+    "triggered_at": "2026-12-25T09:10:00Z",
+    "repository": "acme/core-platform"
+  },
+  "alerts": [
+    {
+      "alert_id": "UALT-7A",
+      "timestamp": "2026-12-25T09:10:00Z",
+      "component": "ledger_archiver_worker",
+      "severity": "critical",
+      "title": "Ledger archiver failing",
+      "message": "Archiver job stopped during cold-tier flush."
+    },
+    {
+      "alert_id": "UALT-7B",
+      "timestamp": "2026-12-25T09:10:20Z",
+      "component": "search_cache_proxy",
+      "severity": "critical",
+      "title": "Search cache proxy 5xx spike",
+      "message": "Proxy returning 502 responses for query requests."
+    }
+  ],
+  "pipeline_runs": [
+    {
+      "run_id": "URUN-7A",
+      "pipeline": "ledger_archiver_worker",
+      "component": "ledger_archiver_worker",
+      "status": "failed",
+      "started_at": "2026-12-25T09:05:00Z",
+      "ended_at": "2026-12-25T09:09:40Z",
+      "error_message": "worker terminated with non-zero status 1"
+    },
+    {
+      "run_id": "URUN-7B",
+      "pipeline": "search_cache_proxy",
+      "component": "search_cache_proxy",
+      "status": "failed",
+      "started_at": "2026-12-25T09:06:00Z",
+      "ended_at": "2026-12-25T09:10:10Z",
+      "error_message": "process exited unexpectedly"
+    }
+  ],
+  "logs": [
+    {
+      "log_id": "ULOG-7A",
+      "timestamp": "2026-12-25T09:09:35Z",
+      "component": "ledger_archiver_worker",
+      "level": "ERROR",
+      "message": "worker terminated with non-zero status 1"
+    },
+    {
+      "log_id": "ULOG-7B",
+      "timestamp": "2026-12-25T09:10:05Z",
+      "component": "search_cache_proxy",
+      "level": "ERROR",
+      "message": "process exited unexpectedly"
+    }
+  ]
+}
