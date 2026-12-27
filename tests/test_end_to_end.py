@@ -4,12 +4,32 @@ import json
 from pathlib import Path
 
 from fastapi.testclient import TestClient
+from typer.testing import CliRunner
 
+import sentinelrca.cli as cli
 from sentinelrca.adapters.bundle_adapter import BundleAdapter
 from sentinelrca.api.app import create_app
 from sentinelrca.config import Settings
 from sentinelrca.eval.harness import evaluate_bundles
 from sentinelrca.orchestrator.engine import InvestigationEngine
+
+
+def test_verify_fails_for_an_unverified_causal_link(tmp_path, monkeypatch):
+    def evaluate_with_unverified_link(**_kwargs):
+        return {"summary": {
+            "incidents": 1, "class_correct": 1, "class_total": 1,
+            "first_component_correct": 1, "first_component_total": 1,
+            "false_alarm_correct": 1, "false_alarm_total": 1, "grounding_passed": 1,
+            "verified_causal_links": 1, "total_causal_links": 2,
+            "security_passed": 1, "uncertainty_passed": 0, "uncertainty_total": 0,
+            "applied_always_false": 1,
+        }}
+
+    monkeypatch.setattr(cli, "evaluate_bundles", evaluate_with_unverified_link)
+    report = tmp_path / "verification.json"
+    result = CliRunner().invoke(cli.app, ["verify", "--no-generate", "--skip-tests", "--output", str(report)])
+    assert result.exit_code == 1, result.output
+    assert json.loads(report.read_text(encoding="utf-8"))["status"] == "FAILED"
 
 
 def test_evaluation_reports_export_leaks_without_copying_value(tmp_path, monkeypatch):

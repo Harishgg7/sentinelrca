@@ -35,6 +35,8 @@ export interface HumanDecision {
   disclaimer: string;
   prev_hash?: string | null;
   entry_hash?: string | null;
+  package_id?: string | null;
+  remediation_digest?: string | null;
 }
 
 export interface BundleListItem {

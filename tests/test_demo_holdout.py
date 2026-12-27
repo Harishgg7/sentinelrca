@@ -69,6 +69,7 @@ def test_unseen_incident_through_review(incident, failure_class, target_file, tm
 
     review = client.post(f"{base}/decision", json={
         "run_id": pkg["run_id"], "action": action, "reviewer": "Demo QA",
+        "package_id": pkg["package_id"], "remediation_digest": pkg["human_gate"]["remediation_digest"],
         "notes": "Look for upstream worker logs and change records.",
     })
     assert review.status_code == 200, review.text

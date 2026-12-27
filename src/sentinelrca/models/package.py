@@ -289,6 +289,8 @@ class HumanDecision(BaseModel):
     disclaimer: str = "Decision recorded externally. SentinelRCA is read-only and has not applied any change."
     prev_hash: str | None = None
     entry_hash: str | None = None
+    package_id: str | None = None
+    remediation_digest: str | None = None
 
 
 class HumanGateInfo(BaseModel):

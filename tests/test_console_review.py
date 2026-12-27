@@ -46,9 +46,17 @@ def test_import_review_reinvestigate_and_export(tmp_path, monkeypatch):
     approval = {"run_id": first["run_id"], "action": "approve", "reviewer": "qa-reviewer"}
     assert client.post(f"{base}/decision", json=approval).status_code == 409
     approval["run_id"] = new_run["run_id"]
+    assert client.post(f"{base}/decision", json=approval).status_code == 422
+    approval["package_id"] = new_run["package_id"]
+    assert client.post(f"{base}/decision", json=approval).status_code == 422
+    approval["remediation_digest"] = new_run["human_gate"]["remediation_digest"]
+    no_package_id = {key: value for key, value in approval.items() if key != "package_id"}
+    assert client.post(f"{base}/decision", json=no_package_id).status_code == 422
     reviewed = client.post(f"{base}/decision", json=approval)
     assert reviewed.status_code == 200, reviewed.text
     assert reviewed.json()["decision"]["applied"] is False
+    assert reviewed.json()["decision"]["package_id"] == approval["package_id"]
+    assert reviewed.json()["decision"]["remediation_digest"] == approval["remediation_digest"]
     assert reviewed.json()["package"]["human_gate"]["chain_valid"] is True
     verified = client.get(f"{base}/decisions/verify")
     assert verified.status_code == 200
@@ -62,6 +70,7 @@ def test_import_review_reinvestigate_and_export(tmp_path, monkeypatch):
     current = client.get(f"{base}/snapshot").json()
     assert current["package"]["remediation"]["applied"] is False
     assert current["package"]["human_gate"]["latest_decision"]["action"] == "approve"
+    assert current["package"]["human_gate"]["latest_decision"] == reviewed.json()["decision"]
     assert current["package"]["human_gate"]["chain_valid"] is True
     assert current["trace"]["run_id"] == new_run["run_id"]
     assert current["trace"]["loops"][0]["trigger"] == "human_requested_more_investigation"

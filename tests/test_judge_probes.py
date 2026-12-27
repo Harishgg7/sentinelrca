@@ -164,7 +164,8 @@ def test_approval_never_executes_and_repo_reads_block_traversal(tmp_path: Path, 
     # Record explicit human approval and confirm nothing executes
     r_app = client.post(
         "/api/incidents/INC-001/decision",
-        json={"run_id": pkg["run_id"], "action": "approve", "reviewer": "lead-sre", "notes": "LGTM"},
+        json={"run_id": pkg["run_id"], "action": "approve", "reviewer": "lead-sre", "notes": "LGTM",
+              "package_id": pkg["package_id"], "remediation_digest": pkg["human_gate"]["remediation_digest"]},
     )
     assert r_app.status_code == 200
     body = r_app.json()
@@ -546,7 +547,12 @@ def test_decision_statuses_consistent_across_api_and_exported_report(tmp_path: P
     ):
         r_run = client.post("/api/incidents/INC-001/run", json={"outcome_target": "outcome_02"})
         assert r_run.status_code == 200
-        run_id = r_run.json()["run_id"]
+        package = r_run.json()["package"]
+        run_id = package["run_id"]
+        approval_binding = {
+            "package_id": package["package_id"],
+            "remediation_digest": package["human_gate"]["remediation_digest"],
+        } if action == "approve" else {}
 
         r_dec = client.post(
             "/api/incidents/INC-001/decision",
@@ -556,6 +562,7 @@ def test_decision_statuses_consistent_across_api_and_exported_report(tmp_path: P
                 "reviewer": "sre-lead",
                 "notes": f"Testing {action}",
                 "reinvestigate_on_request": False,
+                **approval_binding,
             },
         )
         assert r_dec.status_code == 200
@@ -781,14 +788,15 @@ def test_adaption_strict_schema_yaml_py_patch_validation_hash_chain_and_cors(tmp
     # 3. DecisionStore hash chain verifies clean appends and detects tampering
     store = DecisionStore(tmp_path / "decisions")
     d1 = store.record(incident_id="INC-001", run_id="run-1", action="reject", reviewer="alice", notes="No")
-    d2 = store.record(incident_id="INC-001", run_id="run-2", action="approve", reviewer="bob", notes="OK")
+    d2 = store.record(incident_id="INC-001", run_id="run-2", action="approve", reviewer="bob", notes="OK",
+                      package_id="PKG-2", remediation_digest="0123456789abcdef")
     assert d1.prev_hash == "0" * 64
     assert d2.prev_hash == d1.entry_hash
     assert store.verify_chain("INC-001") is True
 
     decision_file = tmp_path / "decisions" / "INC-001.json"
     tampered = json.loads(decision_file.read_text(encoding="utf-8"))
-    tampered[0]["notes"] = "Tampered!"
+    tampered[1]["remediation_digest"] = "fedcba9876543210"
     decision_file.write_text(json.dumps(tampered, indent=2), encoding="utf-8")
     assert store.verify_chain("INC-001") is False
 
@@ -1602,7 +1610,8 @@ def test_approve_blocked_on_escalations_only_reject_or_investigate(tmp_path: Pat
 
     r_cert_app = client.post(
         "/api/incidents/CERT-VALIDITY-ESC/decision",
-        json={"run_id": cert_pkg["run_id"], "action": "approve", "reviewer": "sre-lead", "notes": "Approve"},
+        json={"run_id": cert_pkg["run_id"], "action": "approve", "reviewer": "sre-lead", "notes": "Approve",
+              "package_id": cert_pkg["package_id"], "remediation_digest": cert_pkg["human_gate"]["remediation_digest"]},
     )
     assert r_cert_app.status_code == 409
 

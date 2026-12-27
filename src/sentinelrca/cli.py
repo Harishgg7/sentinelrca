@@ -242,6 +242,7 @@ def verify_suite(
     table.add_column("Origin")
     table.add_column("False Alarm")
     table.add_column("Grounding")
+    table.add_column("Verified links")
     table.add_column("Security")
     table.add_column("Uncertainty")
     table.add_column("Applied=False")
@@ -256,6 +257,7 @@ def verify_suite(
             and s["first_component_correct"] == s["first_component_total"]
             and s["false_alarm_correct"] == s["false_alarm_total"] == s["incidents"]
             and s["grounding_passed"] == s["incidents"]
+            and s["verified_causal_links"] == s["total_causal_links"]
             and s["security_passed"] == s["incidents"]
             and s["uncertainty_passed"] == s["uncertainty_total"]
             and s["applied_always_false"] == s["incidents"]
@@ -269,6 +271,7 @@ def verify_suite(
             f"{s['first_component_correct']}/{s['first_component_total']}",
             f"{s['false_alarm_correct']}/{s['false_alarm_total']}",
             f"{s['grounding_passed']}/{s['incidents']}",
+            f"{s['verified_causal_links']}/{s['total_causal_links']}",
             f"{s['security_passed']}/{s['incidents']}",
             f"{s['uncertainty_passed']}/{s['uncertainty_total']}",
             f"{s['applied_always_false']}/{s['incidents']}",

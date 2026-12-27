@@ -398,6 +398,8 @@ def record_decision(incident_id: str, req: DecisionRequest) -> JSONResponse:
             else "This run has no change proposal to approve."
         )
         raise HTTPException(status_code=409, detail=detail)
+    if req.action == "approve" and (not req.package_id or not req.remediation_digest or not current_digest):
+        raise HTTPException(status_code=422, detail="Approvals require a package ID and remediation digest. Reload before approving.")
 
     redactor = SecretRedactor()
     reviewer = redactor.redact_text(req.reviewer)[0]
@@ -409,6 +411,8 @@ def record_decision(incident_id: str, req: DecisionRequest) -> JSONResponse:
         action=req.action,
         reviewer=reviewer,
         notes=notes,
+        package_id=pkg.package_id if req.action == "approve" else None,
+        remediation_digest=current_digest if req.action == "approve" else None,
     )
 
     decision_status = DECISION_STATUS_MAP[decision.action]

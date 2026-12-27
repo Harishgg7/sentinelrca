@@ -28,6 +28,11 @@ def _compute_entry_hash(decision: HumanDecision, prev_hash: str) -> str:
         "disclaimer": decision.disclaimer,
         "prev_hash": prev_hash,
     }
+    # Preserve the hash format for records written before approval bindings.
+    if decision.package_id is not None:
+        payload["package_id"] = decision.package_id
+    if decision.remediation_digest is not None:
+        payload["remediation_digest"] = decision.remediation_digest
     encoded = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
     return hashlib.sha256(encoded).hexdigest()
 
@@ -51,7 +56,11 @@ class DecisionStore:
         action: HumanAction,
         reviewer: str,
         notes: str = "",
+        package_id: str | None = None,
+        remediation_digest: str | None = None,
     ) -> HumanDecision:
+        if action == "approve" and (not package_id or not remediation_digest):
+            raise ValueError("Approvals require a package ID and remediation digest.")
         with _decision_lock:
             history = self.list_decisions(incident_id)
             prev_hash = (history[-1].entry_hash or _GENESIS_HASH) if history else _GENESIS_HASH
@@ -65,6 +74,8 @@ class DecisionStore:
                 decided_at=datetime.now(UTC).isoformat(),
                 applied=False,
                 prev_hash=prev_hash,
+                package_id=package_id,
+                remediation_digest=remediation_digest,
             )
             decision.entry_hash = _compute_entry_hash(decision, prev_hash)
             history.append(decision)

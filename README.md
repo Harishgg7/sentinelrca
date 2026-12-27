@@ -203,6 +203,8 @@ On our own labeled synthetic fixtures, offline classification matched **14/14 st
 
 ## Demo Walkthrough
 
+API clients submitting an approval must send the run's `package_id` and the `remediation_digest` from `human_gate` in the snapshot they reviewed. The decision receipt records both values. If the package or proposal changes, reload the snapshot before approving.
+
 See [`docs/DEMO_SCRIPT.md`](docs/DEMO_SCRIPT.md) for the full Level 01 + Level 02 live demo runbook. In brief:
 
 1. Run **INC-001** in **Level 01 (`Outcome 01`)** to show detection, causal chain, and `diagnosis.json` export; switch to **Level 02 (`Outcome 02`)** to inspect the unapplied diff plus Impact, Risks, Validation Approach, and Rollback Considerations, send it back via **Compare runs**, and record `APPROVED_NOT_APPLIED` with verified audit hash (`applied: false`).

@@ -57,6 +57,11 @@ export function ApprovalGatePanel({ pkg, busy, onDecide }: Props) {
             Reviewer: <strong>{latest.reviewer}</strong> · <code>applied: false</code>
             {latest.entry_hash && <> · hash <code>{latest.entry_hash.slice(0, 12)}</code></>}
           </div>
+          {latest.package_id && latest.remediation_digest && (
+            <div className="mt-1 break-all text-[var(--text-secondary)]">
+              Package <code>{latest.package_id}</code> · Proposal digest <code>{latest.remediation_digest}</code>
+            </div>
+          )}
         </div>
       )}
       <form onSubmit={(event) => {
