@@ -1,19 +1,17 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-echo "==> Setting up SentinelRCA..."
-uv sync --python 3.12 --extra dev
+echo "==> 1. Installing Python dependencies..."
+uv sync --locked --python 3.12 --extra dev
+
+echo "==> 2. Generating standard and hard incident bundles..."
 uv run python synthetic_incidents/generator.py
 uv run python synthetic_incidents/hard_generator.py
-uv run sentinelrca export-schemas
-uv run sentinelrca validate-playbooks
-uv run sentinelrca eval --output artifacts/eval_outcome_02.json
-uv run sentinelrca eval --bundles-dir synthetic_incidents/hard_bundles --labels synthetic_incidents/hard_eval_labels.json --output artifacts/eval_hard.json
 
-echo "==> Building React dashboard..."
+echo "==> 3. Building React dashboard..."
 (cd frontend && (npm ci || npm install) && npm run build)
 
-echo "==> Running tests..."
-uv run pytest -q
+echo "==> 4. Running full verification & evaluation suite..."
+uv run sentinelrca verify --no-generate --output artifacts/verification_report.json
 
 echo "==> Done! Launch dashboard with: uv run sentinelrca serve"

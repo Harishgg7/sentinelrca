@@ -1,0 +1,40 @@
+{
+  "bundle_id": "UNSEEN-003",
+  "metadata": {
+    "title": "Batch exporter container stopped unexpectedly",
+    "environment": "production",
+    "platform": "batch-worker",
+    "triggered_at": "2026-12-24T08:10:00Z",
+    "telemetry_completeness": "partial"
+  },
+  "alerts": [
+    {
+      "alert_id": "UALT-3",
+      "timestamp": "2026-12-24T08:10:00Z",
+      "component": "shipment_sync_worker",
+      "severity": "high",
+      "title": "Shipment sync halted",
+      "message": "Container terminated with non-zero exit status."
+    }
+  ],
+  "logs": [
+    {
+      "log_id": "ULOG-3",
+      "timestamp": "2026-12-24T08:08:00Z",
+      "component": "shipment_sync_worker",
+      "level": "ERROR",
+      "message": "process exited unexpectedly"
+    }
+  ],
+  "pipeline_runs": [
+    {
+      "run_id": "URUN-3",
+      "pipeline": "shipment_sync_job",
+      "component": "shipment_sync_worker",
+      "status": "failed",
+      "started_at": "2026-12-24T08:05:00Z",
+      "ended_at": "2026-12-24T08:08:00Z",
+      "error_summary": "process exited unexpectedly"
+    }
+  ]
+}

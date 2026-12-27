@@ -103,7 +103,15 @@ export const api = {
       { method: 'POST', body: fd },
     );
   },
-  submitDecision: (id: string, run_id: string, action: HumanAction, reviewer: string, notes: string) =>
+  submitDecision: (
+    id: string,
+    run_id: string,
+    action: HumanAction,
+    reviewer: string,
+    notes: string,
+    package_id?: string | null,
+    remediation_digest?: string | null,
+  ) =>
     fetchJson<{
       decision: HumanDecision;
       applied: false;
@@ -113,6 +121,14 @@ export const api = {
     }>(`/api/incidents/${encodeURIComponent(id)}/decision`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ run_id, action, reviewer, notes, reinvestigate_on_request: true }),
+      body: JSON.stringify({
+        run_id,
+        action,
+        reviewer,
+        notes,
+        reinvestigate_on_request: true,
+        ...(package_id ? { package_id } : {}),
+        ...(remediation_digest ? { remediation_digest } : {}),
+      }),
     }),
 };

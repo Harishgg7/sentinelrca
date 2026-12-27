@@ -1,0 +1,35 @@
+{
+  "UNSEEN-001": {
+    "expected_class_id": "sql_transformation_error",
+    "expected_first_component": "warehouse_margin_model",
+    "is_false_alarm": false
+  },
+  "UNSEEN-002": {
+    "expected_class_id": "infra_config_change",
+    "expected_first_component": "catalog_db_worker",
+    "is_false_alarm": false
+  },
+  "UNSEEN-003": {
+    "expected_class_id": "data_pipeline_failure",
+    "expected_first_component": "shipment_sync_worker",
+    "is_false_alarm": false,
+    "expect_uncertain": true
+  },
+  "UNSEEN-004": {
+    "expected_class_id": "data_pipeline_failure",
+    "expected_first_component": "telemetry_compactor",
+    "is_false_alarm": false,
+    "expect_uncertain": true
+  },
+  "UNSEEN-005": {
+    "expected_class_id": "auth_permissions_connectivity",
+    "expected_first_component": "shared_egress_router",
+    "is_false_alarm": false
+  },
+  "UNSEEN-006": {
+    "expected_class_id": "generic_fallback",
+    "expected_first_component": "wal_segment_writer",
+    "is_false_alarm": false,
+    "expect_uncertain": true
+  }
+}

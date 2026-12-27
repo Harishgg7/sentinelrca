@@ -12,6 +12,7 @@ export type PackageStatus =
 export interface RiskAssessment {
   description: string;
   likelihood: 'low' | 'medium' | 'high';
+  impact?: 'low' | 'medium' | 'high';
   mitigation: string;
 }
 
@@ -317,6 +318,7 @@ export interface ApprovalPackage {
   human_gate: {
     mandatory: true;
     allowed_actions: HumanAction[];
+    remediation_digest?: string | null;
     gate_notice: string;
     latest_decision: HumanDecision | null;
     decision_history: HumanDecision[];

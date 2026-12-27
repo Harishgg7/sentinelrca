@@ -1,0 +1,54 @@
+{
+  "bundle_id": "UNSEEN-002",
+  "metadata": {
+    "title": "Storefront API returning DB backend exhaustion errors",
+    "environment": "production",
+    "platform": "k8s-api",
+    "triggered_at": "2026-12-24T06:15:00Z",
+    "repository": "acme/storefront-service"
+  },
+  "alerts": [
+    {
+      "alert_id": "UALT-2",
+      "timestamp": "2026-12-24T06:15:00Z",
+      "component": "catalog_edge_api",
+      "severity": "critical",
+      "title": "Catalog lookups timing out",
+      "message": "Downstream storefront endpoints timing out waiting on catalog DB responses."
+    }
+  ],
+  "lineage_edges": [
+    {"source": "catalog_db_worker", "target": "catalog_edge_api", "relation": "feeds"}
+  ],
+  "logs": [
+    {
+      "log_id": "ULOG-2",
+      "timestamp": "2026-12-24T06:09:00Z",
+      "component": "catalog_db_worker",
+      "level": "ERROR",
+      "message": "RuntimeError: queuepool limit reached — too many clients / connection pool exhausted"
+    }
+  ],
+  "changes": [
+    {
+      "change_id": "UCHG-2",
+      "timestamp": "2026-12-24T06:00:00Z",
+      "component": "catalog_db_worker",
+      "change_type": "config_change",
+      "summary": "Reduce catalog DB pool_size for memory tuning",
+      "repository": "acme/storefront-service",
+      "file_path": "deploy/catalog_pool.yaml",
+      "diff": "--- a/deploy/catalog_pool.yaml\n+++ b/deploy/catalog_pool.yaml\n@@ -1,1 +1,1 @@\n-pool_size: 32\n+pool_size: 4\n"
+    }
+  ],
+  "slas": [
+    {
+      "sla_id": "USLA-2",
+      "component": "catalog_edge_api",
+      "business_service": "Catalog API",
+      "criticality": "critical",
+      "freshness_target_minutes": 15,
+      "breach_minutes": 12.0
+    }
+  ]
+}

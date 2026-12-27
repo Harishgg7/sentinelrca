@@ -191,7 +191,15 @@ export default function App() {
   async function decide(action: HumanAction, reviewer: string, notes: string) {
     if (!pkg || busy) return;
     await perform(action === 'request_more_investigation' ? 'Investigating reviewer request…' : 'Recording review…', async () => {
-      const result = await api.submitDecision(pkg.incident_id, pkg.run_id, action, reviewer, notes);
+      const result = await api.submitDecision(
+        pkg.incident_id,
+        pkg.run_id,
+        action,
+        reviewer,
+        notes,
+        pkg.package_id,
+        pkg.human_gate.remediation_digest,
+      );
       loadedRunRef.current = `${pkg.incident_id}:${result.package.run_id}`;
       setSnapshot({ package: result.package, trace: result.trace ?? trace });
       const feedbackNote = result.reinvestigated ? result.package.previous_run_diff?.human_feedback_outcome : null;

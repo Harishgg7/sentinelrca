@@ -20,6 +20,7 @@ from sentinelrca.models.package import (
     DECISION_STATUS_MAP,
     ApprovalPackage,
     HumanGateInfo,
+    compute_remediation_digest,
     gate_actions_for,
 )
 from sentinelrca.models.trace import ReasoningTrace
@@ -59,6 +60,9 @@ def _attach_decisions(pkg: ApprovalPackage, decision_store: DecisionStore) -> Ap
         allowed_actions=gate_actions_for(
             remediation=pkg.remediation,
             is_false_alarm=pkg.detection.is_false_alarm,
+        ),
+        remediation_digest=compute_remediation_digest(
+            pkg.remediation if pkg.outcome_level == "outcome_02" else None
         ),
         latest_decision=latest,
         decision_history=decisions,
@@ -375,6 +379,14 @@ def record_decision(incident_id: str, req: DecisionRequest) -> JSONResponse:
 
     if req.run_id != pkg.run_id:
         raise HTTPException(status_code=409, detail="This run has been superseded. Reload before reviewing.")
+    if req.package_id is not None and req.package_id != pkg.package_id:
+        raise HTTPException(status_code=409, detail="Stale approval rejected: package ID has changed. Reload before reviewing.")
+    current_digest = compute_remediation_digest(pkg.remediation if pkg.outcome_level == "outcome_02" else None)
+    if req.remediation_digest is not None and req.remediation_digest != current_digest:
+        raise HTTPException(
+            status_code=409,
+            detail="Stale approval rejected: remediation proposal was modified after review began. Reload before approving.",
+        )
     allowed_actions = gate_actions_for(
         remediation=pkg.remediation,
         is_false_alarm=pkg.detection.is_false_alarm,

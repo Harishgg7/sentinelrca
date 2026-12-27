@@ -22,3 +22,5 @@ class DecisionRequest(BaseModel):
     reviewer: str = Field(default="on-call-engineer", min_length=1, max_length=120)
     notes: str = Field(default="", max_length=2000)
     reinvestigate_on_request: bool = True
+    package_id: str | None = None
+    remediation_digest: str | None = None

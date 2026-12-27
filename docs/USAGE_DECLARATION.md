@@ -13,20 +13,20 @@ Team Tafuna Yatsura · SHAASTRA 2027 · Harish GG and Harshini Arun
 
 | Incident and run | Mode | Wall time | Model calls | Tool calls | Tokens |
 | --- | --- | --- | --- | --- | --- |
-| INC-001 · run-d2f0f5c2 | Offline | 0.035 s | 0 | 12 | 0 |
-| INC-010 · run-146e3ae8 | Offline | 0.009 s | 0 | 11 | 0 |
-| INC-013 · run-1c157ac8 | Offline | 0.013 s | 0 | 14 | 0 |
-| R2-201 · run-fbaf1499 | Offline | 0.017 s | 0 | 12 | 0 |
-| R2-202 · run-37276a6c | Offline | 0.024 s | 0 | 14 | 0 |
-| R2-203 · run-1bbd5fdd | Offline | 0.009 s | 0 | 12 | 0 |
-| R2-204 · run-917fdd5f | Offline | 0.016 s | 0 | 14 | 0 |
+| INC-001 · run-6928670a | Offline | 0.016 s | 0 | 12 | 0 |
+| INC-010 · run-230eb295 | Offline | 0.000 s | 0 | 11 | 0 |
+| INC-013 · run-aed687a7 | Offline | 0.000 s | 0 | 14 | 0 |
+| R2-201 · run-e60841fe | Offline | 0.015 s | 0 | 12 | 0 |
+| R2-202 · run-832531ff | Offline | 0.000 s | 0 | 14 | 0 |
+| R2-203 · run-2bc68abc | Offline | 0.016 s | 0 | 12 | 0 |
+| R2-204 · run-52460969 | Offline | 0.000 s | 0 | 14 | 0 |
 | DEMO-101 · run-969a0bb3 | Adaption | 137.750 s | 5 | 12 | 21,060 |
 | DEMO-102 · run-fc90d843 | Adaption | 55.938 s | 5 | 14 | 10,273 |
 | R2-201 · run-c2549bd4 | Adaption | 115.485 s | 5 | 12 | 19,189 |
 | LIVE-CERT-VALIDITY · run-9c620f85 | Adaption | 58.985 s | 5 | 11 | 10,149 |
 | LIVE-POOL-LIMIT · run-926f60ea (unsaved) | Adaption | 86.188 s | 5 | 12 | 12,006 |
 
-All seven offline rows (`0.009`–`0.035 s`, `0` model calls, `0` tokens) and all saved live Adaption runs reflect executions on the current codebase. Times are recorded wall clock. Model calls count completed requests, including capped planner replies (`DEMO-101` hit one planner completion cap and continued tool planning locally, while diagnosis and remediation completed via Adaption). `LIVE-CERT-VALIDITY` (`server cert past its validity date`) passed in live Adaption mode (`0.70` confidence, cert renewal proposed) while offline mode (`run-7df88d52`, unsaved) safely escalated with `approve` blocked. `LIVE-POOL-LIMIT` resolved lowered `pool_size` (`40` to `2`) without a `configs` snapshot at `0.91` confidence. The saved usage reports split input and completion tokens. All cases use synthetic data.
+All seven offline rows (`0.000`–`0.016 s` per Windows timer resolution, `0` model calls, `0` tokens) were regenerated on the final build, and the saved live Adaption snapshots were validated against the current schema. Times are recorded wall clock. Model calls count completed requests, including capped planner replies (`DEMO-101` hit one planner completion cap and continued tool planning locally, while diagnosis and remediation completed via Adaption). `LIVE-CERT-VALIDITY` (`server cert past its validity date`) passed in live Adaption mode (`0.70` confidence, cert renewal proposed) while offline mode (`run-7df88d52`, unsaved) safely escalated with `approve` blocked. `LIVE-POOL-LIMIT` resolved lowered `pool_size` (`40` to `2`) without a `configs` snapshot at `0.91` confidence. The saved usage reports split input and completion tokens. All cases use synthetic data.
 
 ## Originality and attribution
 

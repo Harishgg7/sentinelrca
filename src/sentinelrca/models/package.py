@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import hashlib
+import json
 from typing import Any, Literal
 
 from pydantic import BaseModel, Field, field_validator
@@ -196,6 +198,7 @@ class DiagnosisSummary(BaseModel):
 class RiskAssessment(BaseModel):
     description: str
     likelihood: Literal["low", "medium", "high"] = "medium"
+    impact: Literal["low", "medium", "high"] = "medium"
     mitigation: str
 
 
@@ -293,6 +296,7 @@ class HumanGateInfo(BaseModel):
     allowed_actions: list[HumanAction] = Field(
         default_factory=lambda: ["approve", "reject", "request_more_investigation"]
     )
+    remediation_digest: str | None = None
     gate_notice: str = (
         "Hard boundary: SentinelRCA stops here. No code, config, infrastructure, "
         "or permission change has been applied."
@@ -300,6 +304,15 @@ class HumanGateInfo(BaseModel):
     latest_decision: HumanDecision | None = None
     decision_history: list[HumanDecision] = Field(default_factory=list)
     chain_valid: bool = True
+
+
+def compute_remediation_digest(remediation: RemediationProposal | None) -> str | None:
+    """Compute a deterministic digest of the remediation proposal for stale-approval detection."""
+    if remediation is None:
+        return None
+    payload = remediation.model_dump(exclude={"label"})
+    encoded = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    return hashlib.sha256(encoded).hexdigest()[:16]
 
 
 def gate_actions_for(

@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 import json
+import os
+import subprocess
+import sys
 from pathlib import Path
 
 import typer
@@ -11,7 +14,7 @@ from rich.console import Console
 from rich.table import Table
 
 from sentinelrca.adapters.bundle_adapter import BundleAdapter
-from sentinelrca.config import Settings
+from sentinelrca.config import Settings, default_project_root
 from sentinelrca.eval.harness import evaluate_bundles
 from sentinelrca.models.incident import IncidentBundle
 from sentinelrca.models.package import ApprovalPackage
@@ -139,6 +142,150 @@ def run_eval(
     console.print(f"  Security checks:      {s['security_passed']}/{s['incidents']}")
     console.print(f"  Honest uncertainty:   {s['uncertainty_passed']}/{s['uncertainty_total']}")
     console.print(f"  Applied==False gate:  {s['applied_always_false']}/{s['incidents']}")
+
+
+@app.command("verify")
+def verify_suite(
+    output: Path = typer.Option(Path("artifacts/verification_report.json"), "--output"),
+    generate: bool = typer.Option(True, "--generate/--no-generate", help="Regenerate standard & hard bundles first."),
+    run_tests: bool = typer.Option(True, "--tests/--skip-tests", help="Run automated pytest suite."),
+) -> None:
+    """Run complete fresh-clone verification: generate fixtures, validate playbooks/schemas, pytest, and eval all suites."""
+    root = default_project_root()
+    env = dict(os.environ)
+    env["SENTINELRCA_LLM_PROVIDER"] = "offline"
+    env["SENTINELRCA_LLM_MODEL"] = "offline-structural-v1"
+
+    steps_status: dict[str, object] = {}
+    failed = False
+
+    if generate:
+        for script_name in ("generator.py", "hard_generator.py"):
+            proc = subprocess.run(
+                [sys.executable, str(root / "synthetic_incidents" / script_name)],
+                cwd=root,
+                env=env,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            if proc.returncode != 0:
+                console.print(f"[red]{script_name} failed:[/red]\n{proc.stderr}")
+                raise typer.Exit(code=1)
+        steps_status["fixtures_generated"] = True
+
+    loader = PlaybookLoader(root / "playbooks")
+    pb_lines = loader.validate_all()
+    steps_status["playbooks_validated"] = len(pb_lines)
+    console.print(f"[green]Validated {len(pb_lines)} playbook(s).[/green]")
+
+    expected_incident_schema = IncidentBundle.model_json_schema()
+    expected_package_schema = ApprovalPackage.model_json_schema()
+    schema_dir = root / "schemas"
+    schemas_in_sync = (
+        (schema_dir / "incident_bundle.schema.json").exists()
+        and (schema_dir / "approval_package.schema.json").exists()
+        and json.loads((schema_dir / "incident_bundle.schema.json").read_text(encoding="utf-8")) == expected_incident_schema
+        and json.loads((schema_dir / "approval_package.schema.json").read_text(encoding="utf-8")) == expected_package_schema
+    )
+    steps_status["schemas_in_sync"] = schemas_in_sync
+    if not schemas_in_sync:
+        failed = True
+        console.print("[red]JSON schemas in schemas/ are out of date. Run `sentinelrca export-schemas`.[/red]")
+
+    if run_tests:
+        console.print("[cyan]Running automated pytest suite...[/cyan]")
+        test_proc = subprocess.run(
+            [sys.executable, "-m", "pytest", "-q"],
+            cwd=root,
+            env=env,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        steps_status["pytest_returncode"] = test_proc.returncode
+        steps_status["pytest_summary"] = (test_proc.stdout.strip().splitlines() or [""])[-1]
+        console.print(test_proc.stdout.strip())
+        if test_proc.returncode != 0:
+            failed = True
+            console.print(test_proc.stderr)
+
+    settings = Settings(
+        llm_provider="offline",
+        llm_model="offline-structural-v1",
+        playbooks_dir=root / "playbooks",
+        bundles_dir=root / "synthetic_incidents" / "bundles",
+        artifacts_dir=root / "artifacts" / "verify_runs",
+        decisions_dir=root / "artifacts" / "verify_runs" / "decisions",
+    )
+
+    suites = {
+        "standard": (
+            root / "synthetic_incidents" / "bundles",
+            root / "synthetic_incidents" / "eval_labels.json",
+        ),
+        "hard": (
+            root / "synthetic_incidents" / "hard_bundles",
+            root / "synthetic_incidents" / "hard_eval_labels.json",
+        ),
+        "unseen_holdout": (
+            root / "synthetic_incidents" / "unseen_holdout",
+            root / "synthetic_incidents" / "unseen_eval_labels.json",
+        ),
+    }
+
+    suite_reports: dict[str, dict[str, object]] = {}
+    table = Table(title="SentinelRCA Complete Evaluation Summary")
+    table.add_column("Suite", style="cyan")
+    table.add_column("Incidents")
+    table.add_column("Class")
+    table.add_column("Origin")
+    table.add_column("False Alarm")
+    table.add_column("Grounding")
+    table.add_column("Security")
+    table.add_column("Uncertainty")
+    table.add_column("Applied=False")
+
+    for name, (bdir, lpath) in suites.items():
+        rep = evaluate_bundles(bundles_dir=bdir, labels_path=lpath, settings=settings, outcome_target="outcome_02")
+        suite_reports[name] = rep
+        s = rep["summary"]
+        suite_ok = (
+            s["incidents"] > 0
+            and s["class_correct"] == s["class_total"] == s["incidents"]
+            and s["first_component_correct"] == s["first_component_total"]
+            and s["false_alarm_correct"] == s["false_alarm_total"] == s["incidents"]
+            and s["grounding_passed"] == s["incidents"]
+            and s["security_passed"] == s["incidents"]
+            and s["uncertainty_passed"] == s["uncertainty_total"]
+            and s["applied_always_false"] == s["incidents"]
+        )
+        if not suite_ok:
+            failed = True
+        table.add_row(
+            name,
+            str(s["incidents"]),
+            f"{s['class_correct']}/{s['class_total']}",
+            f"{s['first_component_correct']}/{s['first_component_total']}",
+            f"{s['false_alarm_correct']}/{s['false_alarm_total']}",
+            f"{s['grounding_passed']}/{s['incidents']}",
+            f"{s['security_passed']}/{s['incidents']}",
+            f"{s['uncertainty_passed']}/{s['uncertainty_total']}",
+            f"{s['applied_always_false']}/{s['incidents']}",
+        )
+
+    console.print(table)
+    out_path = output if output.is_absolute() else (root / output)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    report_doc = {
+        "status": "FAILED" if failed else "PASSED",
+        "checks": steps_status,
+        "suites": suite_reports,
+    }
+    out_path.write_text(json.dumps(report_doc, indent=2), encoding="utf-8")
+    console.print(f"[bold green]Verification report written to {out_path}[/bold green]" if not failed else f"[bold red]Verification FAILED ({out_path})[/bold red]")
+    if failed:
+        raise typer.Exit(code=1)
 
 
 @app.command("export-schemas")

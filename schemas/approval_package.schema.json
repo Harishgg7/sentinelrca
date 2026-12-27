@@ -507,6 +507,18 @@
           "title": "Allowed Actions",
           "type": "array"
         },
+        "remediation_digest": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Remediation Digest"
+        },
         "gate_notice": {
           "default": "Hard boundary: SentinelRCA stops here. No code, config, infrastructure, or permission change has been applied.",
           "title": "Gate Notice",
@@ -1224,6 +1236,16 @@
             "high"
           ],
           "title": "Likelihood",
+          "type": "string"
+        },
+        "impact": {
+          "default": "medium",
+          "enum": [
+            "low",
+            "medium",
+            "high"
+          ],
+          "title": "Impact",
           "type": "string"
         },
         "mitigation": {

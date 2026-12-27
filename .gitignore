@@ -25,6 +25,8 @@ artifacts/runs/
 artifacts/decisions/
 artifacts/uploads/
 artifacts/eval_*.json
+artifacts/verification_*.json
+artifacts/verify_runs/
 
 # Generated real nested .git repo (recreated by synthetic_incidents/hard_generator.py)
 synthetic_incidents/bundles/INC-014/

@@ -49,7 +49,7 @@ Return {"choice": <integer id>} using the exact id from choices, or {"choice": n
 to defer further tool selection to the local engine. Do not supply tool arguments.""",
     ),
     "recommend_remediation": (
-        "1.4.0",
+        "1.5.0",
         """Based on the verified diagnosis and evidence, propose the MINIMAL grounded action.
 If has_change_evidence is true, prefer a safe forward fix (e.g., backward-compatible alias,
 NULLIF guard, quarantine gate) when reverting would break intentional changes; otherwise propose a minimal revert.
@@ -68,7 +68,7 @@ Return a JSON object with keys:
 - expected_downtime (string): expected service/pipeline downtime during validation and rollout
 - minimal_diff (string or null): unified diff showing proposed fix when backed by a real target file/diff, else null (NEVER applied)
 - impact_assessment (object): {scope (string), sla_impact (string), operational_effect (string), inaction_consequence (string)}
-- risks (array of objects): each with description (string), likelihood (low|medium|high), and mitigation (string)
+- risks (array of objects): each with description (string), likelihood (low|medium|high), impact (low|medium|high), and mitigation (string)
 - validation_plan (array of strings)
 - rollback_plan (array of strings)
 - supporting_evidence_ids (array of real EV-XXX IDs)""",

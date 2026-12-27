@@ -141,12 +141,30 @@ def run_recommend(state: InvestigationState) -> None:
                 # Redact any secrets that might appear inside LLM-suggested diff
                 if proposal.minimal_diff:
                     proposal.minimal_diff, _ = state.redactor.redact_text(proposal.minimal_diff)
-                    try:
-                        proposal.minimal_diff = validate_proposed_patch(state.bundle, proposal.target_file, proposal.minimal_diff)
-                    except ValueError as exc:
+                    has_file_snapshot = read_target_snapshot(state.bundle, proposal.target_file) is not None
+                    has_observed_diff = bool(
+                        proposal.target_file
+                        and (
+                            any(c.file_path == proposal.target_file and c.diff for c in upstream_changes)
+                            or any(proposal.target_file in cm.files_changed and cm.diff for cm in commits)
+                            or (git_fallback and git_fallback[2] == proposal.target_file)
+                        )
+                    )
+                    if not has_file_snapshot and not has_observed_diff:
                         proposal.minimal_diff = None
                         proposal.patch_strategy = "manual_action"
-                        state.emit("recommend", "verification_check", "Withheld model patch preview: " + str(exc))
+                        state.emit(
+                            "recommend",
+                            "verification_check",
+                            "Withheld model patch preview: missing file snapshot and observed diff for target.",
+                        )
+                    else:
+                        try:
+                            proposal.minimal_diff = validate_proposed_patch(state.bundle, proposal.target_file, proposal.minimal_diff)
+                        except ValueError as exc:
+                            proposal.minimal_diff = None
+                            proposal.patch_strategy = "manual_action"
+                            state.emit("recommend", "verification_check", "Withheld model patch preview: " + str(exc))
                 if not proposal.minimal_diff:
                     known_files = (
                         set(state.bundle.repo_files)

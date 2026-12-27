@@ -35,25 +35,45 @@ The [Round 2 holdout inputs](sample_inputs/round2/) and [saved rehearsal results
 - **Single Source of Truth Outputs**: Every run emits `diagnosis.json`, `approval_package.json`, standalone `approval_package.html`, `reasoning_trace.json`, `usage_report.json`, and `security_audit.json`, including `detection.duplicate_alert_ids`, structured `impact_assessment`, per-risk `likelihood`/`mitigation`, tailored `validation_plan`/`rollback_plan`, and SHA-256 hash-chained `human_gate` audit state.
 - **Reviewer-First Web Dashboard**: FastAPI + React/Vite/Tailwind UI with live SSE execution ticker, one-click Level 01 / Level 02 mode switch, one-screen summary, interactive SVG blast-radius DAG, unified diff viewer (`PROPOSED — NOT APPLIED`), 2×2 Impact/Risks/Validation/Rollback matrix, clickable evidence drawer, security audit banner, replayable reasoning trace, and mandatory Approve / Reject / Request More Investigation gate.
 
-## Quickstart (One-Command Setup)
+### Fresh-Clone Reproduction (Explicit 7-Step Procedure)
 
-### Windows (PowerShell)
-```powershell
-.\setup.ps1
-```
+> **Why `INC-014` is generated during setup:** `synthetic_incidents/bundles/INC-014/` contains a nested real `.git` repository (`repo/.git`) used to verify live read-only Git inspection, so it is gitignored and deterministically created on any fresh clone by `synthetic_incidents/hard_generator.py` in Step 3.
 
-### Linux / macOS
-```bash
-chmod +x setup.sh && ./setup.sh
-```
-
-### Docker Compose
-```bash
-docker compose up --build
-```
-Then open **http://127.0.0.1:8000**.
-
-The setup scripts use Python 3.12 via uv and build the dashboard with Node.js/npm. The Docker option requires Docker with Compose. Offline mode is the default and requires no environment variables or API key.
+1. **Clone repository:**
+   ```bash
+   git clone https://github.com/Harishgg7/sentinelrca.git && cd sentinelrca
+   ```
+2. **Run one-command setup** (or follow Steps 3–7 individually below; `./setup.ps1` on Windows / `./setup.sh` on macOS & Linux automates Steps 2–6):
+   ```powershell
+   .\setup.ps1        # Windows PowerShell
+   ```
+   ```bash
+   chmod +x setup.sh && ./setup.sh   # Linux / macOS
+   ```
+3. **Generate standard and hard incident bundles** (`INC-001`–`INC-014` + `HARD-001`–`HARD-006`):
+   ```bash
+   uv sync --locked --python 3.12 --extra dev
+   uv run python synthetic_incidents/generator.py
+   uv run python synthetic_incidents/hard_generator.py
+   ```
+4. **Validate all playbooks** (9 failure classes + fallback):
+   ```bash
+   uv run sentinelrca validate-playbooks
+   ```
+5. **Run automated tests** (unseen generalization, approval boundary, remediation quality, security boundaries, and end-to-end):
+   ```bash
+   uv run pytest -v
+   ```
+6. **Run the complete single-command verification & evaluation suite** (validates playbooks, schema parity, pytest, and evaluates `standard` [14], `hard` [6], and `unseen_holdout` [6], writing `artifacts/verification_report.json`):
+   ```bash
+   uv run sentinelrca verify --output artifacts/verification_report.json
+   ```
+7. **Start the dashboard:**
+   ```bash
+   cd frontend && npm ci && npm run build && cd ..
+   uv run sentinelrca serve
+   ```
+   Then open **http://127.0.0.1:8000** (or run `docker compose up --build` for Dockerized launch).
 
 ### Reproduce the submitted offline sample
 
@@ -71,19 +91,19 @@ uv sync --locked --python 3.12
 SENTINELRCA_LLM_PROVIDER=offline SENTINELRCA_LLM_MODEL=offline-structural-v1 uv run sentinelrca run sample_inputs/INC-001.json
 ```
 
-Add `--stop-after diagnose` for Outcome 01. The CLI prints the new run directory under `artifacts/runs/INC-001/`. Compare the diagnosis and proposal with the [saved demo run](generated_outputs/INC-001/run-d2f0f5c2/) (`0.035 s` wall time, `0` model calls, `12` tool calls, `0` tokens). Run IDs and timestamps are generated at execution time. For a live Adaption replay, set the provider, model and local key as described below, then run `uv run sentinelrca run sample_inputs/DEMO-101.json`, `uv run sentinelrca run sample_inputs/DEMO-102.json`, and `uv run sentinelrca run synthetic_incidents/bundles/INC-006.json`.
+Add `--stop-after diagnose` for Outcome 01. The CLI prints the new run directory under `artifacts/runs/INC-001/`. Compare the diagnosis and proposal with the [saved demo run](generated_outputs/INC-001/run-6928670a/) (`0.016 s` wall time, `0` model calls, `12` tool calls, `0` tokens). Run IDs and timestamps are generated at execution time. For a live Adaption replay, set the provider, model and local key as described below, then run `uv run sentinelrca run sample_inputs/DEMO-101.json`, `uv run sentinelrca run sample_inputs/DEMO-102.json`, and `uv run sentinelrca run synthetic_incidents/bundles/INC-006.json`.
 
 ### Recorded Sample Run Telemetry
 
 | Incident & saved run | Mode | Wall time | Model calls | Tool calls | Tokens |
 | --- | --- | --- | --- | --- | --- |
-| `INC-001` · [`run-d2f0f5c2`](generated_outputs/INC-001/run-d2f0f5c2/) | Offline | 0.035 s | 0 | 12 | 0 |
-| `INC-010` · [`run-146e3ae8`](generated_outputs/INC-010/run-146e3ae8/) | Offline | 0.009 s | 0 | 11 | 0 |
-| `INC-013` · [`run-1c157ac8`](generated_outputs/INC-013/run-1c157ac8/) | Offline | 0.013 s | 0 | 14 | 0 |
-| `R2-201` · [`run-fbaf1499`](generated_outputs/round2/R2-201/run-fbaf1499/) | Offline | 0.017 s | 0 | 12 | 0 |
-| `R2-202` · [`run-37276a6c`](generated_outputs/round2/R2-202/run-37276a6c/) | Offline | 0.024 s | 0 | 14 | 0 |
-| `R2-203` · [`run-1bbd5fdd`](generated_outputs/round2/R2-203/run-1bbd5fdd/) | Offline | 0.009 s | 0 | 12 | 0 |
-| `R2-204` · [`run-917fdd5f`](generated_outputs/round2/R2-204/run-917fdd5f/) | Offline | 0.016 s | 0 | 14 | 0 |
+| `INC-001` · [`run-6928670a`](generated_outputs/INC-001/run-6928670a/) | Offline | 0.016 s | 0 | 12 | 0 |
+| `INC-010` · [`run-230eb295`](generated_outputs/INC-010/run-230eb295/) | Offline | 0.000 s | 0 | 11 | 0 |
+| `INC-013` · [`run-aed687a7`](generated_outputs/INC-013/run-aed687a7/) | Offline | 0.000 s | 0 | 14 | 0 |
+| `R2-201` · [`run-e60841fe`](generated_outputs/round2/R2-201/run-e60841fe/) | Offline | 0.015 s | 0 | 12 | 0 |
+| `R2-202` · [`run-832531ff`](generated_outputs/round2/R2-202/run-832531ff/) | Offline | 0.000 s | 0 | 14 | 0 |
+| `R2-203` · [`run-2bc68abc`](generated_outputs/round2/R2-203/run-2bc68abc/) | Offline | 0.016 s | 0 | 12 | 0 |
+| `R2-204` · [`run-52460969`](generated_outputs/round2/R2-204/run-52460969/) | Offline | 0.000 s | 0 | 14 | 0 |
 | `DEMO-101` · [`run-969a0bb3`](generated_outputs/DEMO-101/run-969a0bb3/) | Adaption | 137.750 s | 5 | 12 | 21,060 |
 | `DEMO-102` · [`run-fc90d843`](generated_outputs/DEMO-102/run-fc90d843/) | Adaption | 55.938 s | 5 | 14 | 10,273 |
 | `R2-201` · [`run-c2549bd4`](generated_outputs/round2/R2-201/run-c2549bd4/) | Adaption | 115.485 s | 5 | 12 | 19,189 |
@@ -172,7 +192,7 @@ Running the [full INC-001 bundle](synthetic_incidents/bundles/INC-001.json) offl
 
 The heuristic score combines **25% evidence coverage**, **20% source diversity**, **30% hypothesis separation**, and **25% valid citations**. Missing critical sources, telemetry gaps, and verification warnings subtract from the result. The playbook sets an upper bound, the general floor is 0.10, and uncertain diagnoses are capped at 0.54. False alarms use a separate score based on the available healthy-signal sources, capped at 0.92. The package records the component scores and penalties.
 
-On our own labeled synthetic fixtures, offline classification matched **14/14 standard** and **6/6 hard** cases (`synthetic_incidents/bundles/INC-014/` is gitignored and generated by `synthetic_incidents/hard_generator.py`, so a fresh clone contains 13 standard bundles until `hard_generator.py` runs). The first affected component matched in **13/13** and **4/4** applicable cases, respectively. These results cover our test scenarios. Accuracy on unseen or production incidents remains unmeasured. The [usage declaration](docs/USAGE_DECLARATION.md) includes the replay counts and separate Adaption rehearsals.
+On our own labeled synthetic fixtures, offline classification matched **14/14 standard** (after generating `INC-014` via `synthetic_incidents/hard_generator.py`), **6/6 hard**, and **6/6 separate unseen holdout** (`synthetic_incidents/unseen_holdout/`) cases cleanly (`uv run sentinelrca verify`). The first affected component matched in **13/13** standard, **4/4** applicable hard, and **6/6** unseen holdout cases, respectively. These results cover our test scenarios; accuracy on live production incidents remains unmeasured. The [usage declaration](docs/USAGE_DECLARATION.md) includes the replay counts and separate Adaption rehearsals.
 
 ## Known Limitations
 

@@ -180,7 +180,7 @@ export const RemediationView: React.FC<Props> = ({ pkg, onInspectEvidence }) => 
               <li key={i} className="space-y-0.5">
                 <div className="flex items-start gap-2">
                   <span className="font-mono text-[10px] font-semibold uppercase text-[var(--sev-high)]">
-                    [{risk.likelihood}]
+                    [{risk.likelihood} · {risk.impact || 'medium'} impact]
                   </span>
                   <span>{risk.description}</span>
                 </div>

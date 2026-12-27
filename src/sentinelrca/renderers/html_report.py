@@ -75,7 +75,7 @@ def render_approval_package_html(package: ApprovalPackage, trace: ReasoningTrace
             <div><div class="muted-sm">Expected downtime</div><div>{_esc(r.expected_downtime or '—')}</div></div>
           </div>"""
         risks_html = "".join(
-            f'<li><span class="mono" style="font-size:10.5px;font-weight:600">[{_esc(risk.likelihood.upper())}]</span> '
+            f'<li><span class="mono" style="font-size:10.5px;font-weight:600">[{_esc(risk.likelihood.upper())}] · Impact: {_esc(risk.impact.upper())}</span> '
             f'{_esc(risk.description)}'
             f'<div class="muted-sm" style="margin-top:2px">Mitigation: {_esc(risk.mitigation)}</div></li>'
             for risk in r.risks

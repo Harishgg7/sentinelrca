@@ -19,9 +19,9 @@ Resolve evidence IDs against the same run's catalog. Saved proposals remain unap
 
 | Input | Mode and saved run |
 | --- | --- |
-| [INC-001](../sample_inputs/INC-001.json) | [Offline run-d2f0f5c2](INC-001/run-d2f0f5c2/) regenerated offline package |
-| [INC-010](../sample_inputs/INC-010.json) | [Offline run-146e3ae8](INC-010/run-146e3ae8/) false alarm (`approve` blocked) |
-| [INC-013](../sample_inputs/INC-013.json) | [Offline run-1c157ac8](INC-013/run-1c157ac8/) missing evidence escalation (`approve` blocked) |
+| [INC-001](../sample_inputs/INC-001.json) | [Offline run-6928670a](INC-001/run-6928670a/) updated offline package |
+| [INC-010](../sample_inputs/INC-010.json) | [Offline run-230eb295](INC-010/run-230eb295/) false alarm (`approve` blocked) |
+| [INC-013](../sample_inputs/INC-013.json) | [Offline run-aed687a7](INC-013/run-aed687a7/) missing evidence escalation (`approve` blocked) |
 | [DEMO-101](../sample_inputs/DEMO-101.json) | [Adaption run-969a0bb3](DEMO-101/run-969a0bb3/) cited diagnosis and proposed 1536Mi restore patch |
 | [DEMO-102](../sample_inputs/DEMO-102.json) | [Adaption run-fc90d843](DEMO-102/run-fc90d843/) cited symptom escalation (`approve` blocked) |
 | Novel cert phrasing (`server cert past its validity date`) | [Adaption run-9c620f85](LIVE-CERT-VALIDITY/run-9c620f85/) live model cert-renewal diagnosis and proposal (offline safely escalates) |

@@ -735,7 +735,7 @@ def test_adaption_strict_schema_yaml_py_patch_validation_hash_chain_and_cors(tmp
     assert schema["required"] == list(schema["properties"])
     risk_def = schema["$defs"]["RiskAssessment"]
     assert risk_def["additionalProperties"] is False
-    assert set(risk_def["required"]) == {"description", "likelihood", "mitigation"}
+    assert set(risk_def["required"]) == {"description", "likelihood", "impact", "mitigation"}
     assert "default" not in risk_def["properties"]["likelihood"]
     impact_def = schema["$defs"]["ImpactAssessment"]
     assert impact_def["additionalProperties"] is False

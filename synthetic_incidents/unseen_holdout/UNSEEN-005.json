@@ -1,0 +1,76 @@
+{
+  "bundle_id": "UNSEEN-005",
+  "metadata": {
+    "title": "Simultaneous downstream failures across multiple BI surfaces after DNS host update",
+    "environment": "production",
+    "platform": "cloud-networking",
+    "triggered_at": "2026-12-24T10:30:00Z",
+    "repository": "acme/edge-infra"
+  },
+  "alerts": [
+    {
+      "alert_id": "UALT-5A",
+      "timestamp": "2026-12-24T10:30:00Z",
+      "component": "consumer_alpha_portal",
+      "severity": "critical",
+      "title": "Consumer Alpha unreachable",
+      "message": "Upstream fetch failed with host lookup errors."
+    },
+    {
+      "alert_id": "UALT-5B",
+      "timestamp": "2026-12-24T10:31:00Z",
+      "component": "consumer_beta_portal",
+      "severity": "critical",
+      "title": "Consumer Beta unreachable",
+      "message": "Upstream fetch failed with host lookup errors."
+    },
+    {
+      "alert_id": "UALT-5A-DUP",
+      "timestamp": "2026-12-24T10:32:00Z",
+      "component": "consumer_alpha_portal",
+      "severity": "critical",
+      "title": "Consumer Alpha unreachable",
+      "message": "Upstream fetch failed with host lookup errors."
+    },
+    {
+      "alert_id": "UALT-5-NOISE",
+      "timestamp": "2026-12-24T10:33:00Z",
+      "component": "consumer_alpha_portal",
+      "severity": "info",
+      "title": "Healthcheck blip",
+      "message": "Transient ping jitter recovered.",
+      "recovered_at": "2026-12-24T10:34:00Z"
+    }
+  ],
+  "lineage_edges": [
+    {"source": "shared_egress_router", "target": "consumer_alpha_portal", "relation": "feeds"},
+    {"source": "shared_egress_router", "target": "consumer_beta_portal", "relation": "feeds"}
+  ],
+  "logs": [
+    {
+      "log_id": "ULOG-5A",
+      "timestamp": "2026-12-24T10:15:00Z",
+      "component": "consumer_alpha_portal",
+      "level": "ERROR",
+      "message": "Temporary failure in name resolution (EAI_AGAIN) resolving internal-api.mesh"
+    },
+    {
+      "log_id": "ULOG-5B",
+      "timestamp": "2026-12-24T10:16:00Z",
+      "component": "consumer_beta_portal",
+      "level": "ERROR",
+      "message": "getaddrinfo ENOTFOUND internal-api.mesh"
+    }
+  ],
+  "changes": [
+    {
+      "change_id": "UCHG-5",
+      "timestamp": "2026-12-24T10:05:00Z",
+      "component": "shared_egress_router",
+      "change_type": "config_change",
+      "summary": "Switched Route53 internal DNS endpoint host mapping for internal-api.mesh",
+      "repository": "acme/edge-infra",
+      "file_path": "dns/router.yaml"
+    }
+  ]
+}

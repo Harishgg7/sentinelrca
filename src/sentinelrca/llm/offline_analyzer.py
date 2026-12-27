@@ -349,28 +349,39 @@ def filter_contextual_risks(
 
 def _build_risk_assessment(text: str, fix_type: str, patch_strategy: str | None) -> RiskAssessment:
     low = text.lower()
-    if any(tok in low for tok in ("outage", "widen", "blast radius", "unverified", "data loss")):
-        likelihood = "medium"
-        mitigation = "Validate on a single staging partition or canary target first and halt immediately on error."
-    elif any(tok in low for tok in ("cost", "compute", "storage", "overhead")):
+    if any(tok in low for tok in ("outage", "widen", "blast radius", "unverified", "data loss", "violate", "unauthorized", "policy", "corrupt")):
+        likelihood = "low" if fix_type == "permission_change" else "medium"
+        impact = "high"
+        mitigation = (
+            "Verify least-privilege scope in staging before promoting the policy binding."
+            if fix_type == "permission_change"
+            else "Validate on a single staging partition or canary target first and halt immediately on error."
+        )
+    elif any(tok in low for tok in ("cost", "compute", "storage", "overhead", "spend")):
         likelihood = "low"
+        impact = "low"
         mitigation = "Scope the setting strictly to the affected job/schema and review resource utilization after 24h."
-    elif any(tok in low for tok in ("spike", "load", "backfill", "throttle", "rate")):
+    elif any(tok in low for tok in ("spike", "load", "backfill", "throttle", "rate", "ttl", "cache")):
         likelihood = "medium"
+        impact = "medium"
         mitigation = "Replay affected partitions in bounded batches with rate/concurrency caps enabled."
-    elif any(tok in low for tok in ("partial", "stale", "delay", "handoff")):
+    elif any(tok in low for tok in ("partial", "stale", "delay", "handoff", "quarantin", "miss")):
         likelihood = "medium"
+        impact = "medium"
         mitigation = "Notify downstream owners and verify SLA freshness recovery across two consecutive runs."
     elif fix_type == "permission_change":
         likelihood = "low"
+        impact = "high"
         mitigation = "Verify least-privilege scope in staging before promoting the policy binding."
     elif patch_strategy == "forward_fix":
         likelihood = "low"
+        impact = "medium"
         mitigation = "Test both legacy and new consumers against a staging payload before rollout."
     else:
         likelihood = "medium"
+        impact = "medium"
         mitigation = "Verify the change in staging first and execute the rollback plan if metrics regress."
-    return RiskAssessment(description=text, likelihood=likelihood, mitigation=mitigation)
+    return RiskAssessment(description=text, likelihood=likelihood, impact=impact, mitigation=mitigation)
 
 
 def _sla_validation_steps(bundle: IncidentBundle, impacted: list[str]) -> list[str]:
@@ -996,7 +1007,13 @@ class OfflineStructuralAnalyzer:
 
         # Crisp human-readable symptom summary (1 sentence)
         primary_alert = next((alert for alert in grouped_alerts if alert.component == primary_alerted), None)
-        if primary_alert:
+        extra_alerted = [c for c in alerted_components if c != primary_alerted]
+        if primary_alert and extra_alerted:
+            symptom_summary = (
+                f"{primary_alert.title} on {primary_alerted} (with simultaneous symptoms on {', '.join(extra_alerted)}). "
+                f"{primary_alert.message}"
+            )
+        elif primary_alert:
             symptom_summary = f"{primary_alert.title} on {primary_alerted}. {primary_alert.message}"
         else:
             symptom_summary = f"Telemetry indicates abnormal activity on {primary_alerted}. No alert was supplied."
@@ -1169,6 +1186,7 @@ class OfflineStructuralAnalyzer:
                     RiskAssessment(
                         description="The transient symptom may recur during monitoring.",
                         likelihood="low",
+                        impact="low",
                         mitigation="Re-evaluate immediately and escalate if the alert re-fires or SLA metrics drift.",
                     )
                 ],
@@ -1216,11 +1234,13 @@ class OfflineStructuralAnalyzer:
                     RiskAssessment(
                         description="A speculative patch without upstream logs/diffs risks widening the outage.",
                         likelihood="high",
+                        impact="high",
                         mitigation="Hold any mutation until missing logs/diffs are collected and re-investigated.",
                     ),
                     RiskAssessment(
                         description="Escalation adds brief handoff time.",
                         likelihood="medium",
+                        impact="low",
                         mitigation="Attach the collected evidence ledger and recommended checks directly to the escalation.",
                     ),
                 ],

@@ -1,0 +1,29 @@
+{
+  "bundle_id": "UNSEEN-006",
+  "metadata": {
+    "title": "Storage segment writer aborted on unfamiliar binary checksum mismatch",
+    "environment": "production",
+    "platform": "object-storage-engine",
+    "triggered_at": "2026-12-24T11:30:00Z",
+    "telemetry_completeness": "partial"
+  },
+  "alerts": [
+    {
+      "alert_id": "UALT-6",
+      "timestamp": "2026-12-24T11:30:00Z",
+      "component": "wal_segment_writer",
+      "severity": "critical",
+      "title": "WAL binary checksum verification fault",
+      "message": "Unfamiliar CRC32C trailer mismatch observed in storage segment flush."
+    }
+  ],
+  "logs": [
+    {
+      "log_id": "ULOG-6",
+      "timestamp": "2026-12-24T11:25:00Z",
+      "component": "wal_segment_writer",
+      "level": "CRITICAL",
+      "message": "WAL frame trailer CRC32C mismatch (expected 0x9f12a0c1, got 0x000044b2) — halting flush without recent deployment."
+    }
+  ]
+}

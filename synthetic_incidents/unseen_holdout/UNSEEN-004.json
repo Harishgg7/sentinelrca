@@ -1,0 +1,54 @@
+{
+  "bundle_id": "UNSEEN-004",
+  "metadata": {
+    "title": "Contradictory telemetry across batch completion and worker heap saturation",
+    "environment": "production",
+    "platform": "airflow",
+    "triggered_at": "2026-12-24T09:30:00Z"
+  },
+  "alerts": [
+    {
+      "alert_id": "UALT-4",
+      "timestamp": "2026-12-24T09:30:00Z",
+      "component": "telemetry_compactor",
+      "severity": "high",
+      "title": "Compactor state inconsistent",
+      "message": "Compactor emitted memory alarm despite zero-error completion record."
+    }
+  ],
+  "pipeline_runs": [
+    {
+      "run_id": "URUN-4",
+      "pipeline": "telemetry_compactor",
+      "component": "telemetry_compactor",
+      "status": "succeeded",
+      "started_at": "2026-12-24T09:15:00Z",
+      "ended_at": "2026-12-24T09:18:00Z",
+      "duration_seconds": 180,
+      "baseline_duration_seconds": 200,
+      "rows_processed": 5000,
+      "expected_rows": 5000
+    }
+  ],
+  "logs": [
+    {
+      "log_id": "ULOG-4",
+      "timestamp": "2026-12-24T09:20:00Z",
+      "component": "telemetry_compactor",
+      "level": "ERROR",
+      "message": "Compactor worker did not receive downstream commit confirmation."
+    }
+  ],
+  "metrics": [
+    {
+      "metric_id": "UMET-4",
+      "component": "telemetry_compactor",
+      "name": "worker_memory_pct",
+      "unit": "%",
+      "threshold_upper": 85.0,
+      "points": [
+        {"timestamp": "2026-12-24T09:17:00Z", "value": 97.5}
+      ]
+    }
+  ]
+}

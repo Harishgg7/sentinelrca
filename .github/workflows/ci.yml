@@ -2,7 +2,7 @@ name: SentinelRCA CI
 
 on:
   push:
-    branches: [main]
+    branches: ["**"]
   pull_request:
 
 jobs:
@@ -18,6 +18,11 @@ jobs:
       - name: Install Python dependencies
         run: uv sync --locked --extra dev
 
+      - name: Generate standard and hard incident bundles (including real-Git INC-014)
+        run: |
+          uv run python synthetic_incidents/generator.py
+          uv run python synthetic_incidents/hard_generator.py
+
       - name: Lint with Ruff
         run: uv run ruff check
 
@@ -31,6 +36,9 @@ jobs:
 
       - name: Run full test suite
         run: uv run pytest -v
+
+      - name: Run complete multi-suite evaluation & generate verification report
+        run: uv run sentinelrca verify --no-generate --skip-tests --output artifacts/verification_report.json
 
       - uses: actions/setup-node@v4
         with:

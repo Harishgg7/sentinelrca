@@ -1,0 +1,71 @@
+{
+  "bundle_id": "UNSEEN-001",
+  "metadata": {
+    "title": "Margin analytics view failing during scheduled transform",
+    "environment": "staging",
+    "platform": "dbt-postgres",
+    "triggered_at": "2026-12-24T04:30:00Z",
+    "repository": "acme/ledger-transforms"
+  },
+  "alerts": [
+    {
+      "alert_id": "UALT-1",
+      "timestamp": "2026-12-24T04:30:00Z",
+      "component": "ledger_margin_dashboard",
+      "severity": "critical",
+      "title": "Margin metrics stale",
+      "message": "Morning margin report failed to refresh after transform abort.",
+      "metric_name": "freshness_lag_minutes",
+      "metric_value": 110.0,
+      "threshold": 60.0
+    }
+  ],
+  "lineage_edges": [
+    {"source": "raw_ledger_feed", "target": "warehouse_margin_model", "relation": "feeds"},
+    {"source": "warehouse_margin_model", "target": "ledger_margin_dashboard", "relation": "feeds"}
+  ],
+  "logs": [
+    {
+      "log_id": "ULOG-1",
+      "timestamp": "2026-12-24T04:12:00Z",
+      "component": "warehouse_margin_model",
+      "level": "ERROR",
+      "message": "SQL runtime fault in models/finance/unit_margin.sql: division by zero while evaluating expr net_margin / gross_sales"
+    }
+  ],
+  "pipeline_runs": [
+    {
+      "run_id": "URUN-1",
+      "pipeline": "dbt_margin_schedule",
+      "component": "warehouse_margin_model",
+      "status": "failed",
+      "started_at": "2026-12-24T04:10:00Z",
+      "ended_at": "2026-12-24T04:12:00Z",
+      "error_summary": "division by zero in models/finance/unit_margin.sql"
+    }
+  ],
+  "git_commits": [
+    {
+      "commit_sha": "a1b2c3d4e5f6",
+      "timestamp": "2026-12-24T03:50:00Z",
+      "author": "analytics-dev",
+      "message": "Simplify denominator expression in models/finance/unit_margin.sql",
+      "repository": "acme/ledger-transforms",
+      "files_changed": ["models/finance/unit_margin.sql"],
+      "diff": "--- a/models/finance/unit_margin.sql\n+++ b/models/finance/unit_margin.sql\n@@ -1,3 +1,3 @@\n select\n-  net_margin / nullif(gross_sales, 0) as margin_ratio\n+  net_margin / gross_sales as margin_ratio\n from raw_ledger_feed\n"
+    }
+  ],
+  "repo_files": {
+    "models/finance/unit_margin.sql": "select\n  net_margin / gross_sales as margin_ratio\nfrom raw_ledger_feed\n"
+  },
+  "slas": [
+    {
+      "sla_id": "USLA-1",
+      "component": "ledger_margin_dashboard",
+      "business_service": "Finance Margin BI",
+      "criticality": "high",
+      "freshness_target_minutes": 60,
+      "breach_minutes": 50.0
+    }
+  ]
+}
