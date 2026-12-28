@@ -8,10 +8,11 @@ import re
 import threading
 import uuid
 from datetime import UTC, datetime
+from hmac import compare_digest
 from pathlib import Path
 from typing import Any
 
-from fastapi import APIRouter, HTTPException, UploadFile
+from fastapi import APIRouter, Header, HTTPException, UploadFile
 from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse
 
 from sentinelrca.adapters.bundle_adapter import BundleAdapter
@@ -357,9 +358,19 @@ async def upload_bundle(file: UploadFile) -> dict[str, Any]:
 
 
 @router.post("/webhooks/alerts")
-def ingest_alert_webhook(req: AlertWebhookRequest) -> dict[str, Any]:
+def ingest_alert_webhook(
+    req: AlertWebhookRequest,
+    x_sentinelrca_webhook_token: str | None = Header(default=None),
+) -> dict[str, Any]:
     """Receive an incoming alert webhook, construct an IncidentBundle, and start investigation automatically."""
     s = _get_settings()
+    expected_token = s.webhook_token.get_secret_value() if s.webhook_token else ""
+    if not expected_token.strip():
+        raise HTTPException(status_code=503, detail="Alert webhook authentication is not configured")
+    if not x_sentinelrca_webhook_token or not compare_digest(
+        x_sentinelrca_webhook_token.encode("utf-8"), expected_token.encode("utf-8")
+    ):
+        raise HTTPException(status_code=401, detail="Invalid or missing alert webhook token")
     ts = req.timestamp or datetime.now(UTC).isoformat()
     incident_id = req.incident_id or f"WH-{uuid.uuid4().hex[:8].upper()}"
     alert_id = req.alert_id or f"ALT-{uuid.uuid4().hex[:6].upper()}"

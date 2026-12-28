@@ -232,7 +232,9 @@ In brief:
 3. Run **INC-010** to show the false-alarm verdict, then **INC-013** / **R2-204** to show missing or contradictory telemetry, low confidence, and the absence of a patch.
 4. Run **INC-011** and trigger **Test read-only guardrail** to show blocked prompt injections and blocked write attempts in the security audit.
 5. Run `uv run pytest -q tests/test_no_hardcoding.py` to show the existing regression check that renames incident IDs, components, and fields before running the same engine.
-6. Optional live PostgreSQL + separate failure injector + automatic webhook demo (`POST /api/webhooks/alerts`, read-only `sentinelrca_readonly` role): see [`examples/live_db_demo/README.md`](examples/live_db_demo/README.md).
+6. The optional PostgreSQL demo sends a failed pipeline run to the authenticated alert webhook. SentinelRCA investigates the supplied evidence without connecting to PostgreSQL. See [the demo setup](examples/live_db_demo/README.md).
+
+The alert webhook requires a local `SENTINELRCA_WEBHOOK_TOKEN` on the server and the matching `X-SentinelRCA-Webhook-Token` request header. Requests with missing or invalid credentials receive HTTP 401. The endpoint returns HTTP 503 if the server has no token configured.
 
 ## Optional Real LLM Configuration
 

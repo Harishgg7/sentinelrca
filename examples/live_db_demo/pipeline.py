@@ -9,7 +9,7 @@ import urllib.request
 
 
 def run_psql(sql: str) -> subprocess.CompletedProcess[str]:
-    dsn = os.environ.get("DEMO_WRITER_DSN", "postgresql://postgres:postgres@localhost:5432/sentinel_demo")
+    dsn = os.environ.get("DEMO_WRITER_DSN", "postgresql://postgres@localhost:5432/sentinel_demo")
     return subprocess.run(
         ["psql", dsn, "-v", "ON_ERROR_STOP=1", "-c", sql],
         capture_output=True,
@@ -20,6 +20,9 @@ def run_psql(sql: str) -> subprocess.CompletedProcess[str]:
 
 def send_webhook(error_message: str, severity: str = "critical") -> None:
     webhook_url = os.environ.get("SENTINELRCA_WEBHOOK_URL", "http://127.0.0.1:8000/api/webhooks/alerts")
+    webhook_token = os.environ.get("SENTINELRCA_WEBHOOK_TOKEN")
+    if not webhook_token or not webhook_token.strip():
+        raise SystemExit("Set SENTINELRCA_WEBHOOK_TOKEN before sending demo alerts.")
     payload = {
         "title": "Orders daily ETL pipeline failed against PostgreSQL warehouse",
         "component": "orders_daily_etl",
@@ -40,7 +43,7 @@ def send_webhook(error_message: str, severity: str = "critical") -> None:
     req = urllib.request.Request(
         webhook_url,
         data=json.dumps(payload).encode("utf-8"),
-        headers={"Content-Type": "application/json"},
+        headers={"Content-Type": "application/json", "X-SentinelRCA-Webhook-Token": webhook_token},
         method="POST",
     )
     with urllib.request.urlopen(req, timeout=30) as resp:

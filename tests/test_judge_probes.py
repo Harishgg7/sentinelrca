@@ -1653,10 +1653,15 @@ def test_approve_blocked_on_escalations_only_reject_or_investigate(tmp_path: Pat
     ('ERROR: column "discount_rate" does not exist in table orders', "schema_contract_change", ("column", "schema")),
     ('ERROR: relation "analytics.daily_orders" does not exist', "schema_contract_change", ("table", "schema")),
     ("Job failed while reading a renamed field legacy_amount", "schema_contract_change", ("renamed", "column")),
+    ("Unrecognized name: parcel_ref (BigQuery)", "schema_contract_change", ("alias scope", "schema")),
+    ("field parcel_ref was renamed to package_ref", "schema_contract_change", ("renamed", "column")),
     ("ERROR: deadlock detected while updating inventory_items", "sql_transformation_error", ("deadlock", "transaction")),
+    ("ORA-00060", "sql_transformation_error", ("lock-wait", "concurrent")),
     ("FATAL: remaining connection slots are reserved; too many connections", "infra_config_change", ("max_connections", "pool")),
     ("java.lang.OutOfMemoryError: Java heap space at com.acme.BatchJob.run", "data_pipeline_failure", ("-xmx", "heap")),
     ("OperationalError: connection to server at db.internal port 5432 failed: connection refused", "auth_permissions_connectivity", ("host", "port", "firewall")),
+    ("403 Access Denied", "auth_permissions_connectivity", ("service identity", "denied permission")),
+    ("exit code 137", "data_pipeline_failure", ("termination", "memory limit")),
 ])
 def test_common_single_log_errors_classify_and_give_specific_guidance(
     msg: str,
@@ -1690,6 +1695,7 @@ def test_common_single_log_errors_classify_and_give_specific_guidance(
     assert pkg.detection.failure_class_id == expected_class
     assert pkg.detection.is_fallback_playbook is False
     assert pkg.remediation is not None and pkg.remediation.applied is False
+    assert pkg.remediation.fix_type == "escalate"
     guidance_text = " ".join([
         pkg.remediation.title,
         pkg.remediation.change_description,

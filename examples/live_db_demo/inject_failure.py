@@ -11,7 +11,7 @@ import subprocess
 
 
 def run_psql(sql: str) -> None:
-    dsn = os.environ.get("DEMO_ADMIN_DSN", "postgresql://postgres:postgres@localhost:5432/sentinel_demo")
+    dsn = os.environ.get("DEMO_ADMIN_DSN", "postgresql://postgres@localhost:5432/sentinel_demo")
     proc = subprocess.run(["psql", dsn, "-v", "ON_ERROR_STOP=1", "-c", sql], capture_output=True, text=True, check=False)
     if proc.returncode != 0:
         raise RuntimeError(proc.stderr.strip() or proc.stdout.strip())

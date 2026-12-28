@@ -18,6 +18,7 @@ from sentinelrca.guardrails.evidence_verifier import (
     matching_lowered_limits,
 )
 from sentinelrca.llm.patch_validation import read_target_snapshot
+from sentinelrca.models.diagnostic_signals import DEADLOCK_ERROR, SCHEMA_ERROR
 from sentinelrca.models.incident import ChangeRecord, GitCommitRecord, IncidentBundle, telemetry_time
 from sentinelrca.models.package import (
     CausalLink,
@@ -404,7 +405,7 @@ def _tailor_uncertain_diagnostic_plan(
     first_component: str,
     impacted: list[str],
 ) -> tuple[str, str, list[str]] | None:
-    """Provide error-specific host/port/schema/lock/pool/heap checks when telemetry is incomplete."""
+    """Provide error-specific checks when telemetry is incomplete."""
     sla_steps = _sla_validation_steps(bundle, impacted)
     if re.search(
         r"\b(?:connection[\s_-]?refused|econnrefused|connection[\s_-]?timed[\s_-]?out|etimedout|"
@@ -425,26 +426,20 @@ def _tailor_uncertain_diagnostic_plan(
                 *sla_steps,
             ],
         )
-    if re.search(
-        r"\b(?:(?:column|relation|table|field)\b[^\n]{0,80}\b(?:does not exist|not found|missing|unknown|undefined)|"
-        r"no such (?:column|table|field)|(?:unknown|undefined|missing|dropped)\s+(?:column|field|relation)|"
-        r"(?:a\s+)?renamed\s+(?:field|column))\b",
-        fault_corpus,
-        re.I,
-    ):
+    if SCHEMA_ERROR.search(fault_corpus):
         return (
             f"Check table/column schema, DDL migrations, and field mappings on {first_component}",
             (
-                f"Missing column/relation or renamed-field errors on {first_component} lack source schema profiles and migration diffs. "
-                "Inspect the destination table schema, recent DDL migrations, and producer-consumer column mappings before modifying queries."
+                f"Name resolution or schema errors on {first_component} require the failing query and its schema context. "
+                "Inspect SQL alias scope, recent DDL migrations, and producer-consumer field mappings before modifying queries."
             ),
             [
                 f"Inspect target table/column definitions and recent DDL migrations referenced by {first_component}.",
-                "Compare producer schema fields against consumer SQL queries for dropped or renamed columns.",
+                "Compare producer schema fields against consumer SQL queries, including alias scope and renamed columns.",
                 *sla_steps,
             ],
         )
-    if re.search(r"\b(?:deadlock(?:\s+detected)?|lock[\s_-]?wait\s+timeout|serialization\s+failure)\b", fault_corpus, re.I):
+    if DEADLOCK_ERROR.search(fault_corpus):
         return (
             f"Inspect concurrent transactions, lock-wait graphs, and query order on {first_component}",
             (
@@ -485,6 +480,26 @@ def _tailor_uncertain_diagnostic_plan(
             [
                 f"Inspect JVM -Xmx/-Xms settings, container memory caps, and GC/heap diagnostics on {first_component}.",
                 "Compare current input batch size and data volume against healthy historical runs.",
+                *sla_steps,
+            ],
+        )
+    if re.search(r"\b403(?:\s*[:—-]\s*|\s+)(?:access\s+denied|forbidden)\b", fault_corpus, re.I):
+        return (
+            f"Check the service identity and denied permission for {first_component}",
+            "The request was denied. The available evidence does not identify the policy or permission that caused the denial.",
+            [
+                "Find the failed request in the access audit log and confirm its service identity, target resource, and denied permission.",
+                "Compare the scope of that permission with the approved policy for this service before proposing a change.",
+                *sla_steps,
+            ],
+        )
+    if re.search(r"\bexit\s+code\s*[:=]?\s*137\b", fault_corpus, re.I):
+        return (
+            f"Check termination reason and peak memory for {first_component}",
+            "Exit code 137 indicates a SIGKILL. Confirm the termination reason before diagnosing memory exhaustion.",
+            [
+                "Inspect worker termination events for an OOM kill, eviction, or an external stop.",
+                "Compare peak worker memory usage with the configured container memory limit around the failure.",
                 *sla_steps,
             ],
         )

@@ -87,13 +87,20 @@ _SECRET_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
     (
         "kv_secret",
         re.compile(
-            r"(?i)(\b(?:password|passphrase|pass[_-]?phrase|passwd|pwd|secret|token|api[_-]?key|access[_-]?token|auth[_-]?token|"
+            r"(?i)(\b(?:db[ _-]+pass|password|passphrase|pass[_-]?phrase|passwd|pwd|secret|token|api[_-]?key|access[_-]?token|auth[_-]?token|"
             r"client[_-]?secret|service[_-]?account[_-]?key|aws_secret_access_key)[\"']?"
             r"(?:[ \t]*[:=][ \t]*|"
             r"(?:[ \t]+(?!(?:is|was|set)\b)[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*){1,5}[ \t]*:[ \t]*|"
             r"(?:[ \t]+(?!(?:is|was|set)\b)[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*){0,5}"
             r"[ \t]+(?:(?:is|was)\s+set\s+to|is|was|set\s+to)(?:[ \t]*[:=][ \t]*|[ \t]+)))"
             r"(?:\"([^\"]{4,})\"|'([^']{4,})'|([^\s\"',;}{)]{4,}))"
+        ),
+    ),
+    (
+        "kv_secret",
+        re.compile(
+            r"((?i:\bmysql(?:\.exe)?\b)[^;\r\n|&]*?[ \t]+-p)"
+            r'(?:"([^"\r\n]+)"|\'([^\'\r\n]+)\'|([^\s"\';|&]+))'
         ),
     ),
     (
@@ -124,7 +131,7 @@ _ENTROPY_KV_RE = re.compile(
 )
 
 _SENSITIVE_FIELD = re.compile(
-    r"(?i)^(?:password|passphrase|pass[_-]?phrase|passwd|pwd|secret|token|api[_-]?key|access[_-]?token|auth[_-]?token|"
+    r"(?i)^(?:db[ _-]+pass|password|passphrase|pass[_-]?phrase|passwd|pwd|secret|token|api[_-]?key|access[_-]?token|auth[_-]?token|"
     r"client[_-]?secret|service[_-]?account[_-]?key|aws_secret_access_key|authorization|"
     r"email|phone|ssn|private[_-]?key)$"
 )

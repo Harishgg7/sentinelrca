@@ -232,28 +232,39 @@ def test_alert_webhook_starts_investigation_automatically(tmp_path: Path, monkey
         llm_provider="offline",
         artifacts_dir=tmp_path / "artifacts",
         decisions_dir=tmp_path / "decisions",
+        webhook_token="test-webhook-token",
     )
     monkeypatch.setattr(routes, "_get_settings", lambda: settings)
     client = TestClient(create_app())
 
+    url = "/api/webhooks/alerts"
+    payload = {
+        "incident_id": "WH-DB-501",
+        "title": "Orders ETL failed on missing column",
+        "component": "orders_daily_etl",
+        "severity": "critical",
+        "message": 'ERROR: column "discount_rate" does not exist; db pass: Hunter2Winter',
+        "logs": [
+            {
+                "log_id": "LOG-WH-1",
+                "timestamp": "2026-12-27T12:00:00Z",
+                "component": "orders_daily_etl",
+                "level": "ERROR",
+                "message": 'ERROR: column "discount_rate" does not exist in relation orders_raw; mysql -u root -pAnotherFakePassword',
+            }
+        ],
+    }
+    assert client.post(url, json=payload).status_code == 401
+    assert client.post(
+        url, json=payload, headers={"X-SentinelRCA-Webhook-Token": "wrong-token"}
+    ).status_code == 401
+    monkeypatch.setattr(routes, "_get_settings", lambda: settings.model_copy(update={"webhook_token": None}))
+    assert client.post(url, json=payload).status_code == 503
+    assert not list(settings.artifacts_dir.rglob("*"))
+
+    monkeypatch.setattr(routes, "_get_settings", lambda: settings)
     resp = client.post(
-        "/api/webhooks/alerts",
-        json={
-            "incident_id": "WH-DB-501",
-            "title": "Orders ETL failed on missing column",
-            "component": "orders_daily_etl",
-            "severity": "critical",
-            "message": 'ERROR: column "discount_rate" does not exist; pwd Hunter2Winter',
-            "logs": [
-                {
-                    "log_id": "LOG-WH-1",
-                    "timestamp": "2026-12-27T12:00:00Z",
-                    "component": "orders_daily_etl",
-                    "level": "ERROR",
-                    "message": 'ERROR: column "discount_rate" does not exist in relation orders_raw',
-                }
-            ],
-        },
+        url, json=payload, headers={"X-SentinelRCA-Webhook-Token": "test-webhook-token"}
     )
     assert resp.status_code == 200, resp.text
     data = resp.json()
@@ -264,5 +275,7 @@ def test_alert_webhook_starts_investigation_automatically(tmp_path: Path, monkey
     assert pkg["detection"]["failure_class_id"] == "schema_contract_change"
     assert pkg["remediation"]["applied"] is False
     assert "Hunter2Winter" not in json.dumps(pkg)
+    assert "AnotherFakePassword" not in json.dumps(pkg)
+    assert "test-webhook-token" not in resp.text
     snap = client.get("/api/incidents/WH-DB-501/snapshot").json()
     assert snap["package"]["run_id"] == data["run_id"]

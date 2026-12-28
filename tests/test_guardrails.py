@@ -9,6 +9,18 @@ from sentinelrca.models.playbook import EvidenceRequirement, Playbook
 from sentinelrca.models.trace import HypothesisRecord
 
 
+def test_db_pass_and_mysql_password_are_redacted():
+    redactor = SecretRedactor()
+    payload = "db pass: Hunter2Winter; mysql -u root -pHunter2Winter -P3306"
+    masked, _ = redactor.redact_text(payload)
+    assert "Hunter2Winter" not in masked
+    assert "db pass: [REDACTED" in masked
+    assert "mysql -u root -p[REDACTED" in masked
+    assert "-P3306" in masked
+    prompt = "mysql -u root -p -P3306"
+    assert redactor.redact_text(prompt)[0] == prompt
+
+
 def test_secret_redactor_masks_all_categories():
     redactor = SecretRedactor()
     sample = (

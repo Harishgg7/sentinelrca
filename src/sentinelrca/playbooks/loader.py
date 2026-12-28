@@ -7,6 +7,7 @@ from pathlib import Path
 
 import yaml
 
+from sentinelrca.models.diagnostic_signals import DEADLOCK_ERROR, SCHEMA_ERROR
 from sentinelrca.models.incident import IncidentBundle
 from sentinelrca.models.playbook import Playbook
 
@@ -163,13 +164,8 @@ class PlaybookLoader:
         has_gcp_terms = bool(re.search(r"\b(?:slot|quota|resourceexhausted)\b", corpus))
         has_gcp_signal = has_gcp_cloud or (has_gcp_terms and not has_config_change)
         has_sql_err = bool(re.search(r"\b(?:division by zero|divide by zero|safe_divide|nullif|sql|dbt|join|cartesian|fanout|cast)\b", corpus))
-        has_deadlock_err = bool(re.search(r"\b(?:deadlock\s+detected|deadlock\b|lock[\s_-]?wait\s+timeout|could\s+not\s+serialize\s+access|serialization\s+failure)\b", corpus))
-        has_schema_log_err = bool(re.search(
-            r"\b(?:(?:column|relation|table|field)\b[^\n]{0,80}\b(?:does not exist|not found|missing|unknown|undefined)|"
-            r"no such (?:column|table|field)|(?:unknown|undefined|missing|dropped)\s+(?:column|field|relation)|"
-            r"(?:a\s+)?renamed\s+(?:field|column))\b",
-            corpus,
-        ))
+        has_deadlock_err = bool(DEADLOCK_ERROR.search(corpus))
+        has_schema_log_err = bool(SCHEMA_ERROR.search("\n".join(chunks)))
         has_pool_conn_err = bool(re.search(
             r"\b(?:too\s+many\s+(?:connections|clients)|remaining\s+connection\s+slots|"
             r"connection\s+pool\s+(?:exhausted|full|timeout|starved)|connection\s+limit\s+(?:reached|exceeded)|max_connections)\b",
@@ -205,7 +201,7 @@ class PlaybookLoader:
                     reasons.append("schema_migration change record present")
                 if has_schema_log_err:
                     raw += 0.36
-                    reasons.append("missing/renamed column or relation error in logs")
+                    reasons.append("schema or SQL name resolution error")
             elif pb.id == "data_quality_source":
                 if has_dq_anomaly and not has_schema_diff:
                     raw += 0.42
@@ -228,7 +224,12 @@ class PlaybookLoader:
                     raw += 0.42
                     reasons.append("HTTP 429/5xx or rate-limit signal")
             elif pb.id == "gcp_service_degradation":
-                if has_gcp_signal and not has_cert_or_auth_err and not has_network_dns_err:
+                if (
+                    has_gcp_signal
+                    and not has_cert_or_auth_err
+                    and not has_network_dns_err
+                    and (not has_schema_log_err or has_gcp_terms)
+                ):
                     raw += 0.35
                     reasons.append("GCP service/quota signal")
             elif pb.id == "sql_transformation_error":

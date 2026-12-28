@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Literal
 
-from pydantic import Field
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 LLMProvider = Literal["offline", "gemini", "openai", "anthropic", "ollama", "adaption"]
@@ -61,6 +61,7 @@ class Settings(BaseSettings):
     # Server
     host: str = "127.0.0.1"
     port: int = 8000
+    webhook_token: SecretStr | None = Field(default=None, repr=False)
 
     def config_snapshot(self) -> dict[str, object]:
         """Return a secret-free reproducible config snapshot for audit packages."""
