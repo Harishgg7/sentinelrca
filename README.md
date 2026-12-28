@@ -101,13 +101,13 @@ uv sync --locked --python 3.12
 SENTINELRCA_LLM_PROVIDER=offline SENTINELRCA_LLM_MODEL=offline-structural-v1 uv run sentinelrca run sample_inputs/INC-001.json
 ```
 
-Add `--stop-after diagnose` for Level 1. The CLI prints the new run directory under `artifacts/runs/INC-001/`. Compare the diagnosis and proposal with the [saved demo run](generated_outputs/INC-001/run-16b39f84/) (`0.047 s` wall time, `0.0469 s` CPU, `46.72 MiB` peak RSS, `0` model calls, `12` tool calls, `0` tokens). Run IDs and timestamps are generated at execution time. For a live Adaption replay, set the provider, model and local key as described below, then run `uv run sentinelrca run sample_inputs/DEMO-101.json`, `uv run sentinelrca run sample_inputs/DEMO-102.json`, and `uv run sentinelrca run synthetic_incidents/bundles/INC-006.json`.
+Add `--stop-after diagnose` for Level 1. The CLI prints the new run directory under `artifacts/runs/INC-001/`. Compare the diagnosis and proposal with the [saved demo run](generated_outputs/INC-001/run-c8a7fcba/) (`0.015 s` wall time, `0.0156 s` CPU, `48.69 MiB` peak RSS, `0` model calls, `12` tool calls, `0` tokens). Run IDs and timestamps are generated at execution time. For a live Adaption replay, set the provider, model and local key as described below, then run `uv run sentinelrca run sample_inputs/DEMO-101.json`, `uv run sentinelrca run sample_inputs/DEMO-102.json`, and `uv run sentinelrca run synthetic_incidents/bundles/INC-006.json`.
 
 ### Recorded Sample Run Telemetry
 
 | Incident & saved run | Mode | Wall time | Model calls | Tool calls | Tokens |
 | --- | --- | --- | --- | --- | --- |
-| `INC-001` · [`run-16b39f84`](generated_outputs/INC-001/run-16b39f84/) | Offline | 0.047 s | 0 | 12 | 0 |
+| `INC-001` · [`run-c8a7fcba`](generated_outputs/INC-001/run-c8a7fcba/) | Offline | 0.015 s | 0 | 12 | 0 |
 | `INC-010` · [`run-52cf905f`](generated_outputs/INC-010/run-52cf905f/) | Offline | 0.000 s | 0 | 11 | 0 |
 | `INC-013` · [`run-8cf12598`](generated_outputs/INC-013/run-8cf12598/) | Offline | 0.016 s | 0 | 14 | 0 |
 | `R2-201` · [`run-a2522821`](generated_outputs/round2/R2-201/run-a2522821/) | Offline | 0.016 s | 0 | 12 | 0 |

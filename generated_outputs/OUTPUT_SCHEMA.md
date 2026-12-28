@@ -19,7 +19,7 @@ Resolve evidence IDs against the same run's catalog. Saved proposals remain unap
 
 | Input | Mode and saved run |
 | --- | --- |
-| [INC-001](../sample_inputs/INC-001.json) | [Offline run-16b39f84](INC-001/run-16b39f84/) updated offline package |
+| [INC-001](../sample_inputs/INC-001.json) | [Offline run-c8a7fcba](INC-001/run-c8a7fcba/) offline package with the revised memory-limit rollback |
 | [INC-010](../sample_inputs/INC-010.json) | [Offline run-52cf905f](INC-010/run-52cf905f/) false alarm (`approve` blocked) |
 | [INC-013](../sample_inputs/INC-013.json) | [Offline run-8cf12598](INC-013/run-8cf12598/) missing evidence escalation (`approve` blocked) |
 | [DEMO-101](../sample_inputs/DEMO-101.json) | [Adaption run-7aa626e8](DEMO-101/run-7aa626e8/) cited diagnosis and proposed 1536Mi restore patch |
