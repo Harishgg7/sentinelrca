@@ -6,7 +6,9 @@ import json
 import os
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
+from xml.etree import ElementTree
 
 import typer
 import uvicorn
@@ -194,16 +196,36 @@ def verify_suite(
         failed = True
         console.print("[red]JSON schemas in schemas/ are out of date. Run `sentinelrca export-schemas`.[/red]")
 
+    approval_tests: dict[str, object] = {"status": "SKIPPED"}
     if run_tests:
         console.print("[cyan]Running automated pytest suite...[/cyan]")
-        test_proc = subprocess.run(
-            [sys.executable, "-m", "pytest", "-q"],
-            cwd=root,
-            env=env,
-            capture_output=True,
-            text=True,
-            check=False,
-        )
+        with tempfile.TemporaryDirectory(prefix="sentinelrca-verify-") as test_dir:
+            junit_path = Path(test_dir) / "pytest.xml"
+            test_proc = subprocess.run(
+                [sys.executable, "-m", "pytest", "-q", "--junitxml", str(junit_path)],
+                cwd=root,
+                env=env,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            cases = (
+                [case for case in ElementTree.parse(junit_path).iter("testcase")
+                 if case.get("classname", "").rsplit(".", 1)[-1] == "test_human_approval_boundary"]
+                if junit_path.exists() else []
+            )
+            passed = sum(
+                all(case.find(tag) is None for tag in ("failure", "error", "skipped")) for case in cases
+            )
+            skipped = sum(case.find("skipped") is not None for case in cases)
+            approval_ok = passed > 0 and passed + skipped == len(cases)
+            approval_tests = {
+                "status": "PASSED" if approval_ok else "FAILED",
+                "passed": passed,
+                "total": len(cases),
+                "skipped": skipped,
+            }
+            failed |= not approval_ok
         steps_status["pytest_returncode"] = test_proc.returncode
         steps_status["pytest_summary"] = (test_proc.stdout.strip().splitlines() or [""])[-1]
         console.print(test_proc.stdout.strip())
@@ -337,6 +359,7 @@ def verify_suite(
         "standard_evaluation": suite_reports.get("standard", {}).get("summary", {}),
         "hard_case_evaluation": suite_reports.get("hard", {}).get("summary", {}),
         "unseen_holdout_evaluation": suite_reports.get("unseen_holdout", {}).get("summary", {}),
+        "human_approval_boundary": approval_tests,
         "root_cause_classification": {
             "passed": sum(int(rep["summary"]["class_correct"]) for rep in suite_reports.values()),
             "total": sum(int(rep["summary"]["class_total"]) for rep in suite_reports.values()),

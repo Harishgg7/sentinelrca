@@ -28,7 +28,7 @@ Open **http://127.0.0.1:8000**. Verify the sidebar footer displays `Read-only` a
    - Point out the **Live execution** SSE ticker streaming `observe_detect`, read-only tool calls, `investigate`, `diagnose`, and `package`.
 3. Show **Overview** & **Findings**:
    - Alert grouping + suppressed noise (`ALT-102` excluded).
-   - Origin identification (`orders_airflow_dag`) vs alerted symptom (`exec_orders_dashboard`) and SLA breach (`75 min` on `Executive Revenue BI`).
+   - The first affected component is `orders_airflow_dag`. The alert is on `exec_orders_dashboard`. Say: “The Executive Revenue BI dashboard has not refreshed for 135 minutes. The SLA is 60 minutes, so it is 75 minutes past its freshness target.”
    - Causal chain with clickable evidence badges (`EV-XXX`) opening the redacted **Evidence Drawer**, plus hypothesis evaluation and confidence breakdown.
 4. Show **Timeline & lineage**: chronological timeline and SVG blast-radius DAG (`first_affected` -> `downstream` -> `alerted_symptom`).
 5. Open **Exports** and click **`Level 1 (diagnosis.json)`** to show the 15-field `diagnosis.json` deliverable (`remediation: null`, `status: DIAGNOSIS_COMPLETE`).

@@ -1,5 +1,7 @@
 # SentinelRCA — Self-Healing Platform (SHAASTRA 2027 Hackathon)
 
+[![SentinelRCA CI](https://github.com/Harishgg7/sentinelrca/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Harishgg7/sentinelrca/actions/workflows/ci.yml?query=branch%3Amain)
+
 **Team Tafuna Yatsura:** Harish GG and Harshini Arun
 
 **SentinelRCA** is an autonomous, **strictly read-only** AI Incident Intelligence & Approval Package framework. Given an abnormal signal (incident bundle) from a data platform, it works through five connected responsibilities—**Observe & Detect → Investigate → Diagnose (RCA) → Recommend Remediation → Prepare Approval Package**—with recorded feedback loops, declarative failure-class playbooks, hard security guardrails, and a mandatory human-in-the-loop approval gate.
@@ -70,6 +72,7 @@ The [Round 2 holdout inputs](sample_inputs/round2/) and [saved rehearsal results
    ```bash
    uv run sentinelrca verify --output artifacts/verification_report.json
    ```
+   Check `summary` for classification, first affected component, evidence grounding, the approval-boundary test results, and the active zero-write probe. The `suites` section records false-alarm and security results and per-incident outcomes, including the synthetic `unseen_holdout` cases.
 7. **Build and start the dashboard (plus live demo CLI checks):**
    ```bash
    cd frontend && npm ci && npm run build && cd ..
@@ -161,7 +164,7 @@ Use a symptom-only bundle title. The application displays that title and exclude
     "timestamp": "2026-12-20T03:45:00Z",
     "component": "exec_orders_dashboard",
     "title": "Dashboard freshness SLA breached",
-    "message": "Dashboard has not refreshed in 135 minutes.",
+    "message": "Dashboard has not refreshed in 135 minutes (60-minute SLA, exceeded by 75 minutes).",
     "metric_name": "freshness_lag_minutes",
     "metric_value": 135,
     "threshold": 60

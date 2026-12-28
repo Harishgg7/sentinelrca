@@ -26,7 +26,7 @@ Team Tafuna Yatsura · SHAASTRA 2027 · Harish GG and Harshini Arun
 | LIVE-CERT-VALIDITY · run-2e95c758 | Adaption | 69.797 s | 5 | 11 | 10,533 |
 | LIVE-POOL-LIMIT · run-e930ac7b | Adaption | 95.219 s | 5 | 12 | 14,344 |
 
-All seven offline runs (0.000–0.047 s wall time, 0.0000–0.0469 s CPU, 46.72–48.61 MiB peak RSS) and all five live Adaption runs (69.797–135.844 s wall time, 1.5781–5.1094 s CPU, 55.72 MiB peak RSS) were regenerated and saved on the final build. LIVE-CERT-VALIDITY (server cert past its validity date) passed in live Adaption mode (0.70 confidence, cert renewal proposed) while offline mode (UNSEEN-001–UNSEEN-007 plus CERT-VALIDITY-ESC) escalates safely on unseen wording with approve blocked. LIVE-POOL-LIMIT resolved lowered pool_size (40 to 2) without a configs snapshot (0.65 confidence, restore diff generated). Saved usage reports record split tokens, CPU time, and peak memory. All cases use synthetic data.
+All seven offline runs (0.000–0.047 s wall time, 0.0000–0.0469 s CPU, 46.72–48.61 MiB peak RSS) and all five live Adaption runs (69.797–135.844 s wall time, 1.5781–5.1094 s CPU, 55.72 MiB peak RSS) are saved reference runs. Reruns record new run IDs and measurements. LIVE-CERT-VALIDITY (server cert past its validity date) passed in live Adaption mode (0.70 confidence, cert renewal proposed) while offline mode (UNSEEN-001–UNSEEN-007 plus CERT-VALIDITY-ESC) escalates safely on unseen wording with approve blocked. LIVE-POOL-LIMIT resolved lowered pool_size (40 to 2) without a configs snapshot (0.65 confidence, restore diff generated). Saved usage reports record split tokens, CPU time, and peak memory. All cases use synthetic data.
 
 ## Originality and attribution
 
