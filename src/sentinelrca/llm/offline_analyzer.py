@@ -585,6 +585,7 @@ def _tailor_remediation_plan(
             "memory" if param_name and "mem" in param_name.lower() else None
         )
         if param_name and restored_val:
+            is_memory_limit = limit_cat == "memory" or "memory" in param_name.lower()
             title = f"Restore {param_name} to {restored_val}"
             desc = (
                 f"Restore {param_name}"
@@ -614,7 +615,7 @@ def _tailor_remediation_plan(
             else:
                 condition = (
                     "zero OOM exits and no skipped downstream runs"
-                    if limit_cat == "memory" or "memory" in param_name.lower()
+                    if is_memory_limit
                     else "zero 429 throttling spikes and no skipped downstream runs"
                     if playbook.id == "api_ratelimit_dependency"
                     else "zero failures and no skipped downstream runs"
@@ -630,6 +631,11 @@ def _tailor_remediation_plan(
                 + (f" ({prev_bad_val})" if prev_bad_val else "")
                 + f" and pause retries on {first_component}.",
             ]
+            if is_memory_limit and prev_bad_val:
+                rollback[1:] = [
+                    f"If the restored limit is unstable, pause retries on {first_component} and escalate to the on-call engineer.",
+                    f"Reverting to {prev_bad_val} restores the prior configuration, but the same workload may be OOM-killed again. Keep retries paused until a safe limit is validated.",
+                ]
             return title, desc, validation, rollback
 
     if playbook.id == "sql_transformation_error":
