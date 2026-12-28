@@ -413,7 +413,7 @@ def test_readonly_database_role_and_engine_block_mutations(tmp_path: Path):
 
     from sentinelrca.tools.db_readonly import execute_readonly_db_query
 
-    db_file = tmp_path / "demo_warehouse.db"
+    db_file = tmp_path / "demo # warehouse %.db"
     setup_conn = sqlite3.connect(db_file)
     setup_conn.execute("CREATE TABLE orders (id INTEGER PRIMARY KEY, total REAL)")
     setup_conn.execute("INSERT INTO orders (id, total) VALUES (1, 99.5)")

@@ -14,6 +14,7 @@ The [Round 2 holdout inputs](sample_inputs/round2/) and [saved rehearsal results
 
 | Artifact | Contents |
 | --- | --- |
+| [Level 2 presentation](docs/SENTINELRCA_LEVEL2_PRESENTATION.pdf) | Approval receipt, verification results, and measured offline and live runtimes |
 | [Technical design document](docs/TECHNICAL_DESIGN_DOCUMENT.pdf) | Workflow, tooling, playbooks, guardrails and limitations |
 | [Usage declaration](docs/USAGE_DECLARATION.md) · [One-page PDF](docs/USAGE_DECLARATION.pdf) | Models, services, per-run telemetry, compute and attribution |
 | [Sample inputs](sample_inputs/) · [Input schema](sample_inputs/INPUT_SCHEMA.md) | Five tested incident bundles |

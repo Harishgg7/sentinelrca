@@ -50,10 +50,21 @@ def _lineage_neighbors(bundle: IncidentBundle, root: str | None = None) -> dict[
 
 def _safe_git_readonly(enforcer: ReadOnlyEnforcer, repo_path: str, args: list[str]) -> str:
     enforcer.assert_git_command_readonly(args)
-    cmd = ["git", "--no-pager", "-C", repo_path, *args]
-    proc = subprocess.run(cmd, capture_output=True, text=True, timeout=10, check=False)
+    root = Path(repo_path).resolve()
+    if not (root / ".git").exists():
+        return ""
+    root_args = ["rev-parse", "--show-toplevel"]
+    enforcer.assert_git_command_readonly(root_args)
+    cmd = ["git", "--no-pager", "-C", str(root)]
+    try:
+        probe = subprocess.run([*cmd, *root_args], capture_output=True, text=True, timeout=10, check=False)
+        if probe.returncode != 0 or Path(probe.stdout.strip()).resolve() != root:
+            return ""
+        proc = subprocess.run([*cmd, *args], capture_output=True, text=True, timeout=10, check=False)
+    except (FileNotFoundError, subprocess.TimeoutExpired):
+        return ""
     if proc.returncode != 0:
-        return f"git error: {proc.stderr.strip()}"
+        return ""
     return proc.stdout.strip()
 
 

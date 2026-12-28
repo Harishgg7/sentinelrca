@@ -464,8 +464,27 @@ def test_repo_read_guardrails(tmp_path: Path, check_symlink: bool):
         assert all("OUTSIDE_SECRET" not in ev.content for ev in ledger.items)
     else:
         log_res = registry.call("git_log_readonly", limit="99999")
-        assert "evidence_ids" in log_res
+        assert log_res["evidence_ids"] == []
         assert not enforcer.violations
+
+
+def test_git_inspection_timeout_yields_no_evidence(tmp_path, monkeypatch):
+    import subprocess
+
+    from sentinelrca.tools.builtin_tools import _safe_git_readonly
+
+    (tmp_path / ".git").mkdir()
+    calls = []
+
+    def run(command, **_kwargs):
+        calls.append(command)
+        if len(calls) == 1:
+            return subprocess.CompletedProcess(command, 0, stdout=str(tmp_path), stderr="")
+        raise subprocess.TimeoutExpired(command, 10)
+
+    monkeypatch.setattr(subprocess, "run", run)
+    assert _safe_git_readonly(ReadOnlyEnforcer(), str(tmp_path), ["log", "-n1"]) == ""
+    assert len(calls) == 2
 
 
 def test_recommend_rejects_empty_llm_plans(tmp_path: Path):

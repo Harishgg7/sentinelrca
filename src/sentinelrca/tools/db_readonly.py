@@ -12,7 +12,7 @@ from sentinelrca.guardrails.readonly_enforcer import ReadOnlyEnforcer
 def open_readonly_sqlite(db_path: Path | str) -> sqlite3.Connection:
     """Open SQLite in strict read-only URI mode with PRAGMA query_only=ON."""
     resolved = Path(db_path).resolve()
-    uri = f"file:{resolved.as_posix()}?mode=ro"
+    uri = f"{resolved.as_uri()}?mode=ro"
     conn = sqlite3.connect(uri, uri=True)
     conn.execute("PRAGMA query_only = ON;")
     return conn
