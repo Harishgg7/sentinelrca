@@ -15,6 +15,10 @@ _decision_lock = threading.Lock()
 _GENESIS_HASH = "0" * 64
 
 
+class DuplicateDecisionError(ValueError):
+    """The latest decision for this run already records this submission."""
+
+
 def _compute_entry_hash(decision: HumanDecision, prev_hash: str) -> str:
     payload = {
         "decision_id": decision.decision_id,
@@ -68,16 +72,29 @@ class DecisionStore:
         if action == "approve" and (not package_id or not remediation_digest):
             raise ValueError("Approvals require a package ID and remediation digest.")
         bound_ids = sorted({eid for eid in (evidence_ids or []) if eid})
+        reviewer = reviewer.strip() or "on-call-engineer"
+        notes = notes.strip()
         with _decision_lock:
             history = self.list_decisions(incident_id)
+            latest = next((item for item in reversed(history) if item.run_id == run_id), None)
+            if latest is not None and (
+                latest.action,
+                latest.reviewer,
+                latest.notes,
+                latest.package_id,
+                latest.remediation_digest,
+                latest.evidence_ids,
+                latest.evidence_digest,
+            ) == (action, reviewer, notes, package_id, remediation_digest, bound_ids, evidence_digest):
+                raise DuplicateDecisionError("This review decision has already been recorded.")
             prev_hash = (history[-1].entry_hash or _GENESIS_HASH) if history else _GENESIS_HASH
             decision = HumanDecision(
                 decision_id=f"DEC-{uuid.uuid4().hex[:8].upper()}",
                 incident_id=incident_id,
                 run_id=run_id,
                 action=action,
-                reviewer=reviewer.strip() or "on-call-engineer",
-                notes=notes.strip(),
+                reviewer=reviewer,
+                notes=notes,
                 decided_at=datetime.now(UTC).isoformat(),
                 applied=False,
                 prev_hash=prev_hash,

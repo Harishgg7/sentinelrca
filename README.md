@@ -73,6 +73,7 @@ The [Round 2 holdout inputs](sample_inputs/round2/) and [saved rehearsal results
    uv run sentinelrca verify --output artifacts/verification_report.json
    ```
    Check `summary` for classification, first affected component, evidence grounding, the approval-boundary test results, and the active zero-write probe. The `suites` section records false-alarm and security results and per-incident outcomes, including the synthetic `unseen_holdout` cases.
+   CI publishes the JSON from successful verification runs as the `sentinelrca-verification` workflow artifact.
 7. **Build and start the dashboard (plus live demo CLI checks):**
    ```bash
    cd frontend && npm ci && npm run build && cd ..
@@ -202,7 +203,7 @@ Running the [full INC-001 bundle](synthetic_incidents/bundles/INC-001.json) offl
 
 The heuristic score combines **25% evidence coverage**, **20% source diversity**, **30% hypothesis separation**, and **25% valid citations**. Missing critical sources, telemetry gaps, and verification warnings subtract from the result. The playbook sets an upper bound, the general floor is 0.10, and uncertain diagnoses are capped at 0.54. False alarms use a separate score based on the available healthy-signal sources, capped at 0.92. The package records the component scores and penalties.
 
-On our own labeled synthetic fixtures, offline classification matched **14/14 standard** (after generating `INC-014` via `synthetic_incidents/hard_generator.py`), **6/6 hard**, and **7/7 separate unseen holdout** (`synthetic_incidents/unseen_holdout/`) cases cleanly (`uv run sentinelrca verify`). The first affected component matched in **13/13** standard, **4/4** applicable hard, and **7/7** unseen holdout cases, respectively. These results cover our test scenarios; accuracy on live production incidents remains unmeasured. The [usage declaration](docs/USAGE_DECLARATION.md) includes the replay counts and separate Adaption rehearsals.
+On our own labeled synthetic fixtures, offline classification matched **14/14 standard** (after generating `INC-014` via `synthetic_incidents/hard_generator.py`), **6/6 hard**, and **7/7 separate holdout** (`synthetic_incidents/unseen_holdout/`) cases (`uv run sentinelrca verify`). The first affected component matched in **13/13** standard, **4/4** applicable hard, and **7/7** holdout cases, respectively. The team supplied the holdout fixtures, which have separate labels and incident IDs. A pre-run rule freeze is undocumented. These are synthetic regression results. The [usage declaration](docs/USAGE_DECLARATION.md) includes the replay counts and separate Adaption rehearsals.
 
 ## Known Limitations
 

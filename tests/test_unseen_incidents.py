@@ -18,8 +18,12 @@ def _replace_identifiers(raw: dict, mapping: dict[str, str]) -> dict:
     return json.loads(blob)
 
 
-def test_separate_unseen_holdout_suite_generalizes_without_playbook_tuning(tmp_path: Path):
-    """Evaluate the separate holdout set that was never used to tune playbooks."""
+def test_separate_unseen_holdout_suite(tmp_path: Path):
+    """Evaluate the team's separate synthetic regression fixtures."""
+    fixture_dir = Path("synthetic_incidents")
+    holdout_ids = set(json.loads((fixture_dir / "unseen_eval_labels.json").read_text(encoding="utf-8")))
+    for name in ("eval_labels.json", "hard_eval_labels.json"):
+        assert holdout_ids.isdisjoint(json.loads((fixture_dir / name).read_text(encoding="utf-8")))
     settings = Settings(
         llm_provider="offline",
         artifacts_dir=tmp_path / "artifacts",

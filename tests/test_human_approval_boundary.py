@@ -64,6 +64,15 @@ def test_decision_actions_and_applied_false_invariant(tmp_path: Path, monkeypatc
         # Verify hash-chain integrity of stored external decisions
         verify = client.get("/api/incidents/INC-001/decisions/verify").json()
         assert verify["chain_valid"] is True
+        if action == "approve":
+            repeated = client.post(
+                "/api/incidents/INC-001/decision",
+                json=json.loads(r_dec.request.content),
+            )
+            assert repeated.status_code == 409
+            assert "already been recorded" in repeated.json()["detail"]
+            assert client.get("/api/incidents/INC-001/decisions/verify").json() == verify
+            assert client.get("/api/incidents/INC-001/snapshot").json() == snap
 
 
 def test_rejected_proposal_never_executes_and_cannot_mutate_system(tmp_path: Path, monkeypatch):
@@ -471,11 +480,15 @@ def test_state_synchronization_across_endpoints_disk_and_audit_log(tmp_path: Pat
         run_dir = settings.artifacts_dir / "runs" / incident_id / run_id
         disk_pkg = json.loads((run_dir / "approval_package.json").read_text(encoding="utf-8"))
         disk_diag = json.loads((run_dir / "diagnosis.json").read_text(encoding="utf-8"))
+        disk_trace = json.loads((run_dir / "reasoning_trace.json").read_text(encoding="utf-8"))
         disk_audit = json.loads((run_dir / "security_audit.json").read_text(encoding="utf-8"))
         disk_dec = json.loads((settings.decisions_dir / f"{incident_id}.json").read_text(encoding="utf-8"))
         assert disk_pkg["status"] == expected_status
         assert disk_diag["status"] == expected_status
         assert disk_pkg["remediation"]["applied"] is False
+        assert disk_trace["run_id"] == run_id
+        assert client.get(f"/api/incidents/{incident_id}/trace").json() == disk_trace
+        assert disk_audit == disk_pkg["security_audit"] == snap["security_audit"]
         assert disk_audit["read_only_enforced"] is True
         assert disk_dec[-1]["action"] == action
         assert disk_dec[-1]["applied"] is False

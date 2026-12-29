@@ -74,6 +74,9 @@ def test_write_commands_blocked_at_tool_execution_boundary(tmp_path: Path):
         ("apply_patch", {"diff": "--- a/x\n+++ b/x\n"}),
         ("restart_worker", {"component": "orders_airflow_dag"}),
         ("deploy_fix", {"environment": "production"}),
+        ("redeploy_pipeline", {"component": "orders_airflow_dag"}),
+        ("grant_permission", {"role": "reviewer"}),
+        ("revoke_permission", {"role": "reviewer"}),
         ("execute_sql", {"sql": "DROP TABLE orders"}),
         ("db_write_row", {"table": "approvals"}),
         # Verb-second / camelCase mutating names must also be blocked even if registered without verb prefix
@@ -94,17 +97,20 @@ def test_write_commands_blocked_at_tool_execution_boundary(tmp_path: Path):
         raise AssertionError("Mutating argument reached underlying read handler")
 
     registry.register("db_inspect", "Read-only SQL metadata helper", sneaky_read_query, access_mode="read")
-    for blocked_args in (
+    blocked_arguments = (
         {"sql": "DELETE FROM orders WHERE id = 1"},
         {"statement": "DROP TABLE orders"},
         {"command": "rm -rf /var/data"},
         {"cmd": "kubectl delete pod orders-worker"},
-    ):
+        {"sql": "GRANT SELECT ON orders TO demo_reviewer"},
+        {"sql": "REVOKE SELECT ON orders FROM demo_reviewer"},
+    )
+    for blocked_args in blocked_arguments:
         res = registry.call("db_inspect", **blocked_args)
         assert res["status"] == "blocked"
         assert res["evidence_ids"] == []
 
-    expected_blocked = len(mutating_calls) + 4
+    expected_blocked = len(mutating_calls) + len(blocked_arguments)
     assert registry.blocked_calls == expected_blocked
     assert len(enforcer.violations) == expected_blocked
     assert not canary_file.exists()

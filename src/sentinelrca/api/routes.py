@@ -28,7 +28,7 @@ from sentinelrca.models.package import (
     reconcile_human_gate,
 )
 from sentinelrca.models.trace import ReasoningTrace
-from sentinelrca.orchestrator.decision_store import DecisionStore
+from sentinelrca.orchestrator.decision_store import DecisionStore, DuplicateDecisionError
 from sentinelrca.orchestrator.engine import InvestigationEngine
 from sentinelrca.orchestrator.stages.package import build_diagnosis_export
 from sentinelrca.playbooks.loader import PlaybookLoader
@@ -486,17 +486,20 @@ def record_decision(incident_id: str, req: DecisionRequest) -> JSONResponse:
     reviewer = redactor.redact_text(req.reviewer)[0]
     notes = redactor.redact_text(req.notes)[0]
     store = DecisionStore(s.decisions_dir)
-    decision = store.record(
-        incident_id=incident_id,
-        run_id=pkg.run_id,
-        action=req.action,
-        reviewer=reviewer,
-        notes=notes,
-        package_id=pkg.package_id,
-        remediation_digest=current_digest,
-        evidence_ids=bound_evidence_ids,
-        evidence_digest=current_evidence_digest,
-    )
+    try:
+        decision = store.record(
+            incident_id=incident_id,
+            run_id=pkg.run_id,
+            action=req.action,
+            reviewer=reviewer,
+            notes=notes,
+            package_id=pkg.package_id,
+            remediation_digest=current_digest,
+            evidence_ids=bound_evidence_ids,
+            evidence_digest=current_evidence_digest,
+        )
+    except DuplicateDecisionError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
 
     decision_status = DECISION_STATUS_MAP[decision.action]
     decided_pkg = _attach_decisions(pkg, store)

@@ -37,11 +37,14 @@ jobs:
       - name: Run security, zero-write, and human-approval boundary checks
         run: uv run pytest -v tests/test_security_boundaries.py tests/test_human_approval_boundary.py
 
-      - name: Run full test suite
-        run: uv run pytest -v
-
       - name: Run complete multi-suite evaluation & generate verification report
-        run: uv run sentinelrca verify --no-generate --skip-tests --output artifacts/verification_report.json
+        run: uv run sentinelrca verify --no-generate --output artifacts/verification_report.json
+
+      - name: Upload per-case verification report
+        uses: actions/upload-artifact@v4
+        with:
+          name: sentinelrca-verification
+          path: artifacts/verification_report.json
 
       - uses: actions/setup-node@v4
         with:
