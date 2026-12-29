@@ -73,7 +73,7 @@ The [Round 2 holdout inputs](sample_inputs/round2/) and [saved rehearsal results
    uv run sentinelrca verify --output artifacts/verification_report.json
    ```
    Check `summary` for classification, first affected component, evidence grounding, the approval-boundary test results, and the active zero-write probe. The `suites` section records false-alarm and security results and per-incident outcomes, including the synthetic `unseen_holdout` cases.
-   CI publishes the JSON from successful verification runs as the `sentinelrca-verification` workflow artifact.
+   CI publishes the JSON from successful verification runs as the `sentinelrca-verification` workflow artifact. The presentation's Windows run passed 132 tests with one symlink test skipped. The Linux CI run passed all 133 tests.
 7. **Build and start the dashboard (plus live demo CLI checks):**
    ```bash
    cd frontend && npm ci && npm run build && cd ..
@@ -120,6 +120,8 @@ Add `--stop-after diagnose` for Level 1. The CLI prints the new run directory un
 | `R2-201` · [`run-b34ad0dc`](generated_outputs/round2/R2-201/run-b34ad0dc/) | Adaption | 116.063 s | 5 | 12 | 17,987 |
 | `LIVE-CERT-VALIDITY` · [`run-2e95c758`](generated_outputs/LIVE-CERT-VALIDITY/run-2e95c758/) | Adaption | 69.797 s | 5 | 11 | 10,533 |
 | `LIVE-POOL-LIMIT` · [`run-e930ac7b`](generated_outputs/LIVE-POOL-LIMIT/run-e930ac7b/) | Adaption | 95.219 s | 5 | 12 | 14,344 |
+
+Slide 11 reports **48.22 MiB peak local RSS** for the offline [R2-201 comparison run](generated_outputs/round2/R2-201/run-a2522821/usage_report.json). The **48.69 MiB** above is from the separate [INC-001 demo run](generated_outputs/INC-001/run-c8a7fcba/usage_report.json).
 
 ## Manual CLI Usage
 

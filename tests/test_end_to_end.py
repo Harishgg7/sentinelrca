@@ -186,6 +186,29 @@ def test_api_run_and_human_gate_flow(tmp_path, monkeypatch):
         for lp in body["package"]["investigation"]["loop_history"]
     )
     assert json.loads(json.dumps(body["decision"]))["applied"] is False
+    updated = body["package"]
+    assert updated["run_id"] != pkg["run_id"]
+    assert updated["status"] == "AWAITING_HUMAN_APPROVAL"
+
+    def approve(package):
+        gate = package["human_gate"]
+        return client.post("/api/incidents/INC-002/decision", json={
+            "action": "approve",
+            "reviewer": "judge-1",
+            "run_id": package["run_id"],
+            "package_id": package["package_id"],
+            "remediation_digest": gate["remediation_digest"],
+            "evidence_digest": gate["evidence_digest"],
+        })
+
+    assert approve(pkg).status_code == 409
+    approved = approve(updated)
+    assert approved.status_code == 200, approved.text
+    assert approved.json()["status"] == "APPROVED_NOT_APPLIED"
+    assert approved.json()["applied"] is False
+    audit = client.get("/api/incidents/INC-002/decisions/verify").json()
+    assert audit["chain_valid"] is True
+    assert audit["decision_count"] == 2
 
 
 def test_verify_cli_produces_consolidated_report(tmp_path: Path):
@@ -274,6 +297,11 @@ def test_alert_webhook_starts_investigation_automatically(tmp_path: Path, monkey
     pkg = data["package"]
     assert pkg["detection"]["failure_class_id"] == "schema_contract_change"
     assert pkg["remediation"]["applied"] is False
+    assert pkg["status"] == "AWAITING_HUMAN_APPROVAL"
+    assert pkg["security_audit"]["read_only_enforced"] is True
+    assert pkg["human_gate"]["decision_history"] == []
+    audit = client.get("/api/incidents/WH-DB-501/decisions/verify").json()
+    assert audit["decision_count"] == 0
     assert "Hunter2Winter" not in json.dumps(pkg)
     assert "AnotherFakePassword" not in json.dumps(pkg)
     assert "test-webhook-token" not in resp.text

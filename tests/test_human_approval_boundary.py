@@ -280,6 +280,12 @@ def test_mismatched_incident_id_and_evidence_ids_block_stale_approval(tmp_path: 
         },
     )
     assert r_bad_inc.status_code == 409
+    wrong_package = json.loads(r_bad_inc.request.content)
+    wrong_package.update(incident_id="INC-001", package_id="PKG-WRONG")
+    r_bad_package = client.post("/api/incidents/INC-001/decision", json=wrong_package)
+    assert r_bad_package.status_code == 409
+    assert "package ID" in r_bad_package.json()["detail"]
+    assert client.get("/api/incidents/INC-001/decisions/verify").json()["decision_count"] == 0
 
     # Mismatched cited evidence_ids -> 409
     r_bad_ev_ids = client.post(
