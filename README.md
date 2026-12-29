@@ -8,15 +8,12 @@
 
 > **Advisor, never an operator:** SentinelRCA reads, reasons, verifies, and recommends. It never writes, restarts, redeploys, alters permissions, or marks a remediation as applied.
 
-**[Watch the 1:20 demo](https://drive.google.com/file/d/1xDcM6-BwiFVBf7I_rNNITGkp658k-Q8_/view)** · [View the presentation](https://drive.google.com/file/d/1GoC_GHkag3dI-_gI-4aDHGQp0u99o41a/view?usp=sharing)
-
 ## Submission Artifacts
 
 The [Round 2 holdout inputs](sample_inputs/round2/) and [saved rehearsal results](generated_outputs/round2/RESULTS.md) cover deduplication, missing evidence, recovery, and contradictory telemetry.
 
 | Artifact | Contents |
 | --- | --- |
-| [Level 2 presentation](docs/SENTINELRCA_LEVEL2_PRESENTATION.pdf) | Approval receipt, verification results, and measured offline and live runtimes |
 | [Technical design document](docs/TECHNICAL_DESIGN_DOCUMENT.pdf) | Workflow, tooling, playbooks, guardrails and limitations |
 | [Usage declaration](docs/USAGE_DECLARATION.md) · [One-page PDF](docs/USAGE_DECLARATION.pdf) | Models, services, per-run telemetry, compute and attribution |
 | [Sample inputs](sample_inputs/) · [Input schema](sample_inputs/INPUT_SCHEMA.md) | Five tested incident bundles |
